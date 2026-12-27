@@ -326,6 +326,8 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		d.draw_rect(Rect2(o.x, o.y + 4, roundf(70 * clampf(barres[i][1], 0, 1)), 3), barres[i][2] if barres[i][1] > 0.25 or i > 1 else Jeu.ENNEMI)
 	if convoi is Surface and convoi.porteur and is_instance_valid(convoi.porteur.escadrille):
 		aide.append("{drones} drones")
+	if convoi is Surface and convoi.machines.size() > 1:
+		aide.append("{ordres} ordres")
 	aide.append("{regarder} regarder autour")
 	aide.append("{vue} vue d'ensemble")
 	var ligne := Touches.texte("   ".join(aide))

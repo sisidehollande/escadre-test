@@ -22,9 +22,10 @@ const ACTIONS := {
 	"monter": [0, "Vaisseau : monter", VOL, [KEY_SPACE, 0]],
 	"plonger": [0, "Vaisseau : descendre", VOL, [KEY_CTRL, 0]],
 	"turbo": [0, "Turbo, ou capacité", PARTOUT, [KEY_E, 0]],
-	"sauter": [0, "Mécha : sauter. Speeder : turbo", MACHINE, [KEY_SPACE, -3]],
+	"sauter": [0, "Mécha : sauter. Speeder : turbo", MACHINE, [KEY_SPACE, 0]],
 	"regarder": [0, "Regarder autour", CONDUITE, [KEY_C, 0]],
 	"vue": [0, "Vue d'ensemble, ou conduire", PARTOUT, [KEY_V, 0]],
+	"ordres": [1, "Roue d'ordres (garder enfoncé)", CONDUITE, [-3, KEY_SHIFT]],
 	"tirer": [1, "Tirer, utiliser l'outil", CONDUITE, [-1, 0]],
 	"suivante": [1, "Arme suivante", CONDUITE, [-5, 0]],
 	"precedente": [1, "Arme précédente", CONDUITE, [-4, 0]],
@@ -44,7 +45,8 @@ const ACTIONS := {
 	"arme_9": [2, "Arme ou outil 9", PARTOUT, [KEY_9, KEY_KP_9]],
 	"accoster": [3, "Accoster, parler", CONDUITE, [KEY_F, 0]],
 	"atterrir": [3, "Descendre, ou remonter en orbite", PARTOUT, [KEY_G, 0]],
-	"lancer": [3, "Lancer ou rentrer un vaisseau", ESPACE, [KEY_L, 0]],
+	"lancer": [3, "Lancer ou rappeler un vaisseau", ESPACE, [KEY_L, 0]],
+	"choix_pont": [3, "Choisir le vaisseau à lancer", ESPACE, [KEY_K, 0]],
 	"changer": [3, "Changer de vaisseau", ESPACE, [KEY_TAB, 0]],
 	"recycler": [3, "Recycler air et carburant", ESPACE, [KEY_R, 0]],
 	"payer": [3, "Payer les bandits", ESPACE, [KEY_P, 0]],
@@ -63,7 +65,7 @@ const NOMS_TOUCHES := {KEY_SPACE: "Espace", KEY_CTRL: "Ctrl", KEY_SHIFT: "Maj", 
 	KEY_UP: "Haut", KEY_DOWN: "Bas", KEY_LEFT: "Gauche", KEY_RIGHT: "Droite", KEY_KP_ADD: "Pavé +", KEY_KP_SUBTRACT: "Pavé -", KEY_KP_MULTIPLY: "Pavé *", KEY_KP_DIVIDE: "Pavé /", KEY_KP_PERIOD: "Pavé ."}
 const NOMS_SOURIS := {-1: "Clic gauche", -2: "Clic droit", -3: "Clic molette", -4: "Molette haut", -5: "Molette bas", -8: "Souris 4", -9: "Souris 5"}
 ## Une touche tenue ne peut pas être un cran de molette.
-const TENUES := ["avancer", "reculer", "gauche", "droite", "monter", "plonger", "sauter", "regarder", "tirer", "turbo"]
+const TENUES := ["avancer", "reculer", "gauche", "droite", "monter", "plonger", "sauter", "regarder", "tirer", "turbo", "ordres"]
 const FLECHES := {"avancer": KEY_UP, "reculer": KEY_DOWN, "gauche": KEY_LEFT, "droite": KEY_RIGHT}
 ## Place des lettres d'un clavier français, si le système ne sait pas nommer ses touches.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}

@@ -16,4 +16,4 @@ equipes = Array[String](["Chacun pour soi", "Équipe bleue", "Équipe orange", "
 degats_joueurs = 1.0
 part_pillage = 0.8
 blocs_pillage = 14
-periode_meteo = 230.0
+periode_meteo = 570.0

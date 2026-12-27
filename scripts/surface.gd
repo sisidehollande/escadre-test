@@ -1203,9 +1203,13 @@ func _surveiller_limite(delta: float) -> void:
 		commandes.selectionner([porteur])
 		porteur.aller(PackedVector3Array([relief.depart]))
 
+## Ordres de la roue.
+var consignes := ConsignesSol.new(self)
+
 func _process(delta: float) -> void:
 	super(delta)
 	_surveiller_limite(delta)
+	consignes.avancer(delta)
 	for m in machines:
 		if m.atelier > 0.0: # l'atelier des machines soigne aussi les bâtiments
 			for b in batiments:

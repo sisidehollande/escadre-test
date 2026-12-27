@@ -12,6 +12,8 @@ var _textes: Array[Dictionary] = []
 func surface() -> Surface:
 	return convoi
 
+var roue: RoueOrdres
+
 func ordres() -> CommandesSurface:
 	return convoi.commandes
 
@@ -20,6 +22,9 @@ func installer(c: Convoi) -> void:
 	x_fiches = 107.0
 	largeur_fiche = 67.0
 	super(c)
+	roue = RoueOrdres.new()
+	roue.consignes = surface().consignes
+	_racine.add_child(roue)
 	_radio.offset_bottom = -108
 	_creer_largage()
 	_remonter = Button.new()
@@ -222,6 +227,15 @@ func _process(delta: float) -> void:
 		b.b.add_theme_color_override("font_color", Jeu.ACCENT if ordres().a_poser == b.f else Jeu.TEXTE)
 		b.l.add_theme_color_override("font_color", Color("5c6b83") if b.b.disabled else Jeu.ACCENT)
 
+## Les autres machines, et ce qu'elles font.
+func _equipe(d: Control, m: Machine) -> void:
+	var l := []
+	for x in surface().machines:
+		if x != m and x.vivant and not (x is Porteur and surface().en_transit):
+			l.append({"nom": x.fiche.nom, "part": x.coque / x.fiche.coque, "id": ConsignesSol.consigne_de(x), "couleur": Jeu.TEXTE if x.coque > x.fiche.coque * 0.3 else Jeu.ENNEMI})
+	if not l.is_empty():
+		RoueOrdres.liste(d, Vector2(d.size.x - 108, 72), "Équipe", l)
+
 func _cercle(centre: Vector3, rayon: float, c: Color, points := 48) -> void:
 	for i in points:
 		var p := centre + Vector3(sin(TAU * i / points), 0, cos(TAU * i / points)) * rayon
@@ -254,6 +268,7 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 	if Jeu.aventure:
 		_dessiner_drones(d, Vector2(172, d.size.y - 52))
 		_radar(d, m)
+		_equipe(d, m)
 		_bases_des_colons(d, true)
 		_suivi_contrats(d, 28.0)
 	for t in _textes:

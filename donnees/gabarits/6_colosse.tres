@@ -20,3 +20,4 @@ soute = 1.2
 se_pose = false
 orbite_seulement = true
 encombrement = 0
+escadre = Array[String](["p_moucheron", "p_moucheron", "q_lynx", "r_cogneur"])

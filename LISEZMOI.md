@@ -35,7 +35,9 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 | R | recycler glace, propergol ou air comprimé |
 | F / G | accoster à un habitat / descendre sur une planète (ou fonce dessus) |
 | P | payer les bandits (la moitié de ta soute) |
-| L / Tab | lancer un vaisseau du pont ou apponter / changer de vaisseau |
+| L / K | lancer ou rappeler un vaisseau du pont / choisir lequel. Tu gardes les commandes du géant |
+| Clic molette ou Maj, maintenu | roue d'ordres : pousse la souris vers un ordre, relâche. La molette choisit à qui, clic droit annule |
+| Tab, ou V et clic | changer de vaisseau : Tab passe au suivant, V montre tout le monde, clic choisit, V reprend les commandes |
 | H | éteindre un feu, réparer les pièces cassées |
 | X / T | mode furtif / lancer ou rappeler les drones, si ton vaisseau a la pièce |
 | V / Échap | vue d'ensemble / menu |
@@ -66,7 +68,8 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 - **Au sol :** les blocs tombent et roulent. Le mécha les ramasse, les met dans sa hotte et les vide dans la benne que ton vaisseau descend au bout d'un câble. Un mécha détruit répand son chargement.
 
 **Survivre**
-- L'oxygène baisse tout le temps, le carburant quand tu accélères. À sec, il reste des moteurs auxiliaires très lents.
+- Le **support de vie** fabrique l'air du bord : tant qu'il marche, tu n'as rien à surveiller. Critique ou détruit, l'équipage vit sur la réserve, qui baisse. Répare-le avant la fin (**H**).
+- Le carburant baisse quand tu accélères. À sec, il reste des moteurs auxiliaires très lents.
 - **Éruption solaire :** passe derrière une planète ou un astéroïde, ou cache-toi dans une nébuleuse ou près d'un habitat.
 - **Orage ionique :** plus de bouclier, plus de carte, et les canons ne suivent plus ton viseur.
 - **Bandits :** paie, fuis au turbo ou combats. Plus ta soute vaut cher, plus ils sont nombreux.
@@ -180,6 +183,11 @@ Si la chaleur dépasse ce que le vaisseau évacue, la poussée est bridée.
 | Sextant | Explorateur | 4800 | réserves et scanner doublés, fort bouclier, drones mineurs |
 | Enclume | Escorteur | 5600 | sept armes, blindage partout, presque pas de soute |
 | Albatros | Porte-vaisseaux | 15 000 | douze places de pont, ne se pose pas sans astroport |
+| Moucheron | Chasseur de bord | 420 | minuscule, une place de pont |
+| Lynx | Intercepteur de bord | 1100 | deux missiles infrarouges |
+| Cogneur | Bombardier de bord | 1900 | torpilles, lent et solide, deux places de pont |
+| Fouine | Éclaireur de bord | 1500 | camouflé, voit loin |
+| Taupin | Ouvrier de bord | 1600 | foreuse, grappin et grande soute, deux places de pont |
 | Bastion | Cuirassé | 19 000 | vingt-neuf armes dont trois tourelles géantes, ne quitte jamais l'espace |
 
 La **Sagaie** (vedette lance-missiles, 6400 crédits) porte les cinq sortes de missiles, seize salves de chaque leurre et deux lasers de défense.
@@ -187,6 +195,20 @@ La **Sagaie** (vedette lance-missiles, 6400 crédits) porte les cinq sortes de m
 Les raids ont eux aussi deux nouveaux navires : l'**Écorcheur**, rapide, et le **Casseur**, blindé, qui ne vient que dans les plus gros raids.
 
 **Le Colosse** mesure plus de deux fois l'amiral. Il porte 40 tourelles (canons titan, lance solaire, batteries lourdes, torpilles, lasers de défense), huit places de pont et huit drones. Il broie les petits astéroïdes sur son passage.
+**Roue d'ordres**, pendant que tu pilotes. Hors multijoueur, le temps ralentit quand elle est ouverte.
+
+| Ordre | Dans l'espace | Au sol |
+|---|---|---|
+| Attaquer | l'ennemi que tu vises, sinon le plus proche | pareil |
+| Attaque libre | ils cherchent l'ennemi autour de toi et reviennent | pareil |
+| M'escorter, me suivre | formation autour de toi | pareil |
+| Tenir ici | ils gardent le point que tu vises | pareil |
+| Miner | l'astéroïde visé, avec livraison au géant (foreuse obligatoire) | le minerai visé (méchas) |
+| Patrouiller / Explorer | ils tournent autour du point et attaquent ce qui approche | sonde les environs (sonar obligatoire) |
+| Rentrer / Au vaisseau | retour au pont | recharger et attendre |
+| Tout lancer / Appeler le vaisseau | toute l'escadre décolle | il vient au-dessus de toi |
+
+**Escadre de bord :** chaque géant est livré avec ses propres petits vaisseaux, en plus des tiens. L'amiral : deux Moucherons et une Fouine. Le Colosse : deux Moucherons, un Lynx, un Cogneur. L'Albatros : deux Moucherons, deux Lynx, une Fouine, un Cogneur, un Taupin. Un vaisseau lancé t'escorte. Sur la vue d'ensemble, un clic droit l'envoie où tu veux.
 **L'amiral** a quatre places de pont : un chasseur en prend une, un polyvalent ou un bombardier deux. Un pont d'envol de plus = deux places de plus.
 Les vaisseaux lancés que tu ne pilotes pas t'escortent. L'air, le carburant et la soute sont communs.
 Pour descendre : lance un petit vaisseau, ou finance l'astroport de la planète (1500 crédits).
@@ -369,7 +391,8 @@ Un piqué fait gagner de la vitesse, une chandelle en fait perdre. Le vaisseau r
 | Chiffres, ou molette | choisir une arme, la foreuse ou la capacité |
 | F | parler aux habitants d'une base |
 | Clic gauche | utiliser l'outil choisi |
-| Clic molette, ou Espace | speeder : turbo. Mécha : sauter |
+| Espace | speeder : turbo. Mécha : sauter |
+| Clic molette ou Maj, maintenu | roue d'ordres pour les autres machines et le vaisseau |
 | E | capacité, sans changer d'outil |
 | B | ouvrir la base |
 
@@ -425,7 +448,7 @@ Sélectionne-en un, puis appuie sur **V** ou clique sur **[V] Conduire**. V ou �
 | Clic droit maintenu | avancer (ZQSD marche aussi) |
 | Clic gauche | tirer ou forer |
 | E | capacité spéciale, turbo |
-| Clic molette maintenu, ou Espace | sauter avec les propulseurs (méchas) |
+| Espace | sauter avec les propulseurs (méchas) |
 | Espace / Ctrl | monter / descendre (vaisseaux) |
 | C maintenu | regarder autour sans changer de cap |
 
@@ -518,7 +541,7 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 
 | Fichier ou dossier | Contenu |
 |---|---|
-| `donnees/gabarits/` | tailles de vaisseaux : grille, prix, bonus, place sur un pont |
+| `donnees/gabarits/` | tailles de vaisseaux : grille, prix, bonus, place sur un pont, `escadre` livrée avec |
 | `donnees/modules/` | pièces de vaisseau : dessin lettre par lettre, hauteurs, puissance, masse, prix |
 | `donnees/marques/` | fabricants : couleurs, genres de pièces vendus, multiplicateurs |
 | `donnees/recettes/` | recettes des raffineries : entrées, sortie, durée |
@@ -630,6 +653,8 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `drone.gd`, `escadrille.gd`, `escadrille_sol.gd` | drones : vol, métiers, ordres |
 | `commandes.gd`, `camera_tactique.gd` | souris, clavier, caméra |
 | `terrain.gd` | création de la carte spatiale |
+| `roue_ordres.gd` | la roue d'ordres : dessin et choix à la souris |
+| `consignes_vol.gd`, `consignes_sol.gd` | ce que fait chaque ordre, dans l'espace et au sol |
 | `limite.gd` | limite de la zone et compte à rebours (durée : `delai_limite` dans `donnees/pilotage.tres`) |
 | `convoi.gd` | mission au sol : météo, séismes, caches, victoire |
 | `surface.gd` | colonie : largage, réseau électrique, minerai, départ et arrivée |

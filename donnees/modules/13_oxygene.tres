@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-nom = "Serre à oxygène"
-description = "70 d'oxygène en plus."
+nom = "Support de vie"
+description = "Fabrique l'air du bord. S'il casse, il reste la réserve : 70 de plus."
 genre = 7
 valeur = 70.0
 masse = 3.0

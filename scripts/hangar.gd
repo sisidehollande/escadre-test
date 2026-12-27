@@ -79,7 +79,7 @@ func comptoir() -> DonneesComptoir:
 	return Profil.comptoirs()[Profil.comptoir]
 
 func _bienvenue(fiche: DonneesComptoir) -> void:
-	_message(fiche.nom, "Les mondes sont devenus toxiques. Leurs bases sont presque toutes vides,\net ce qui reste de nous tourne autour de l'étoile, dans des habitats.\n\nVoici la Luciole, ton premier vaisseau. Mine les astéroïdes,\nprends des contrats, et descends chercher ce qu'on a laissé en bas.\n\nSurveille ton oxygène et ton carburant : la glace les recharge.", "C'est parti")
+	_message(fiche.nom, "Les mondes sont devenus toxiques. Leurs bases sont presque toutes vides,\net ce qui reste de nous tourne autour de l'étoile, dans des habitats.\n\nVoici la Luciole, ton premier vaisseau. Mine les astéroïdes,\nprends des contrats, et descends chercher ce qu'on a laissé en bas.\n\nSurveille ton carburant : la glace le recharge.", "C'est parti")
 
 func _message(titre: String, texte: String, bouton: String) -> void:
 	if is_instance_valid(_fenetre):
@@ -822,8 +822,15 @@ func _flotte() -> void:
 		for i in embarques:
 			pris += Profil.flotte[i].plan.fiche_gabarit().encombrement
 		l.add_child(_label("Ponts d'envol de %s : %d places sur %d" % [Profil.plan.nom, pris, pont], Jeu.VERT))
-	for i in Profil.flotte.size():
+	var geant := int(Profil.flotte[Profil.actif].get("id", 0))
+	for i in Profil.flotte.size(): # l'escadre d'un géant n'apparaît qu'avec lui, juste en dessous
+		if Profil.est_de_l_escadre(i) and i != Profil.actif:
+			continue
 		_ligne_flotte(l, i, pont, i in embarques)
+		if i == Profil.actif and pont > 0:
+			for k in Profil.flotte.size():
+				if int(Profil.flotte[k].get("mere", 0)) == geant:
+					_ligne_flotte(l, k, pont, k in embarques)
 	l.add_child(_label("Acheter un vaisseau, avec ses modules de départ", Jeu.JOUEUR))
 	for id in Plan.tous_les_gabarits():
 		var g := Profil.fiche_gabarit(id)
@@ -853,6 +860,8 @@ func _ligne_flotte(l: Control, i: int, pont: int, embarque: bool) -> void:
 	h.add_child(v)
 	v.add_child(_label(f.plan.nom, Jeu.ACCENT if i == Profil.actif else Jeu.TEXTE))
 	v.add_child(_label("%s   Coque %d %%" % [g.nom, int(f.coque * 100.0)], Jeu.TEXTE_DOUX))
+	if Profil.est_de_l_escadre(i) and i != Profil.actif:
+		v.add_child(_label("Escadre de bord", Jeu.JOUEUR))
 	if i == Profil.actif:
 		v.add_child(_label("Vaisseau de sortie", Jeu.VERT))
 		return

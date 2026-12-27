@@ -235,14 +235,7 @@ func mine_proche(portee: float) -> Dictionary:
 	return mieux
 
 func extraire(m: Dictionary, q: float) -> float:
-	var r := partie().terrain.rochers[m.id]
-	q = minf(q, r.stock)
-	r.stock -= q
-	if Reseau.actif():
-		Reseau.roche_usee(m.id, r.stock)
-	if r.stock <= 0.01:
-		(partie() as Aventure)._epuiser(m.id)
-	return q
+	return (partie() as Aventure).extraire_roche(m.id, q)
 
 func a_soigner(portee: float) -> Node3D:
 	var mieux: Vaisseau = null

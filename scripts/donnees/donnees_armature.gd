@@ -31,7 +31,9 @@ extends Resource
 @export var descente_en_panne := 26.0
 ## Fuites, en unités par seconde quand le réservoir est détruit.
 @export var fuite_carburant := 1.1
-@export var fuite_oxygene := 0.9
+## Support de vie : air fabriqué par seconde quand il marche, et air perdu par seconde quand il est mort.
+@export var air_neuf := 3.0
+@export var air_en_panne := 0.9
 
 @export_group("Feu")
 @export var feu_duree := 9.0

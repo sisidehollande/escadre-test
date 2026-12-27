@@ -244,7 +244,64 @@ def sagaie():
     d.module("12_reservoir", 25, 67); d.module("15_scanner", 26, 26); d.module("06_foreuse_taupe", 26, 74)
     d.finir("o_sagaie", "Sagaie")
 
+# ------------------------------------------------------------------ escadre de bord (version 20) : les petits vaisseaux que les géants emportent
+def moucheron():
+    """Chasseur de bord : une goutte et trois ailerons plats. Fait en série, jamais seul."""
+    d = Navire("i_chasseur_de_bord", 24, 26)
+    d.forme([(0, 3), (2, 4), (4, 9), (4, 18), (3, 21), (0, 21)], GRIS, True, 4)
+    d.forme([(3, 9), (9, 5), (11, 7), (11, 15), (9, 18), (3, 16)], (13, 15, 16), True, 2, False)
+    d.trait(6, 8, 7, 12, 26); d.trait(14, 15, 7, 12, 26); d.trait(8, 14, 10, 11, 20); d.trait(5, 9, 0, 2, BLEUTE, 6); d.trait(9, 10, 0, 3, 11)
+    d.paire("01_moteur_etincelle", 8, 19, 4); d.paire("03_canon_leger", 3, 9, 3)
+    d.finir("p_moucheron", "Moucheron")
+
+def lynx():
+    """Intercepteur de bord : deux longs crocs qui portent chacun un missile, et le poste entre les deux."""
+    d = Navire("j_intercepteur_de_bord", 28, 32)
+    d.forme([(4, 2), (7, 1), (10, 6), (12, 16), (12, 25), (8, 28), (4, 26), (3, 12)], SARCELLE, True, 3)
+    d.forme([(0, 11), (3, 12), (5, 18), (5, 27), (0, 27)], NACRE, True, 4)
+    d.trait(3, 5, 5, 9, ORANGE); d.trait(22, 24, 6, 13, 26); d.trait(12, 15, 0, 2, CYAN, 6); d.trait(15, 16, 0, 3, 11); d.trait(8, 20, 11, 12, 21)
+    d.module("02_moteur_comete@2_voltane", 11, 25); d.paire("01_moteur_etincelle", 5, 25, 4)
+    d.paire("2c_missile_infrarouge", 4, 11, 6); d.module("03_canon_leger@4_cerbere", 12, 17); d.module("2g_lance_leurres", 12, 21)
+    d.finir("q_lynx", "Lynx")
+
+def cogneur():
+    """Bombardier de bord : une tête de marteau pleine de torpilles sur un manche court."""
+    d = Navire("k_bombardier_de_bord", 40, 38)
+    d.forme([(0, 6), (14, 4), (18, 7), (18, 16), (13, 19), (0, 19)], KAKI, True, 4)
+    d.forme([(0, 17), (7, 17), (8, 24), (7, 32), (0, 32)], (24, 43, 44), True, 3, False)
+    d.plaques(40, [43, 44, 44, 45, 25], 31)
+    for k in range(0, 18, 4): d.trait(5, 7, k, k + 2, 26); d.trait(5, 7, k + 2, k + 4, 1)
+    d.trait(8, 11, 0, 3, JAUNE, 6); d.trait(11, 12, 0, 4, 41); d.trait(16, 18, 14, 17, ROUGE_L); d.trait(27, 29, 3, 8, 26)
+    d.paire("02_moteur_comete@1_ferrand", 13, 30, 6)
+    d.paire("17_torpilles", 4, 9, 6); d.module("21_dispersion", 18, 13); d.module("11_bouclier", 17, 20); d.paire("38_blindage@1_ferrand", 11, 13, 5)
+    d.finir("r_cogneur", "Cogneur")
+
+def fouine():
+    """Éclaireur de bord : un croissant noir et mince. Il voit loin et on ne le voit pas."""
+    d = Navire("l_eclaireur_de_bord", 34, 26)
+    d.forme([(0, 3), (3, 4), (9, 8), (15, 15), (16, 21), (13, 18), (8, 16), (5, 20), (0, 21)], PRUNE, True, 3)
+    d.trait(4, 7, 0, 2, ROSE, 6); d.trait(7, 8, 0, 3, 34); d.trait(16, 18, 14, 16, ROSE); d.trait(10, 11, 7, 11, 34); d.trait(13, 14, 10, 14, 34)
+    d.module("02_moteur_comete@5_nebula", 14, 18); d.module("15_scanner", 15, 4); d.module("27_camouflage", 14, 11); d.paire("05_laser@3_plume", 6, 10, 4)
+    d.finir("s_fouine", "Fouine")
+
+def taupin():
+    """Ouvrier de bord : une barge carrée, une foreuse entre deux pinces. Il mine pendant que le géant attend."""
+    d = Navire("m_ouvrier_de_bord", 38, 40)
+    d.forme([(0, 10), (12, 10), (14, 13), (14, 31), (11, 34), (0, 34)], OCRE, True, 4)
+    d.forme([(9, 2), (14, 2), (16, 6), (16, 14), (12, 15), (12, 8), (9, 6)], (12, 13, 14), True, 3)
+    d.plaques(36, [24, 25, 26, 25, 44], 33)
+    d.trait(3, 5, 9, 14, 1); d.trait(3, 5, 11, 12, 26); d.trait(29, 31, 0, 15, 1); d.trait(29, 31, 3, 6, 26); d.trait(29, 31, 9, 12, 26)
+    d.trait(12, 15, 5, 9, CYAN, 6); d.trait(15, 16, 5, 10, 11); d.trait(20, 21, 12, 14, VERT_L)
+    d.paire("02_moteur_comete@1_ferrand", 7, 32, 6); d.module("07_foreuse_magma", 16, 11); d.module("10_grande_soute", 12, 20); d.module("09_soute", 21, 20)
+    d.module("08_grappin", 6, 8); d.module("03_canon_leger", 27, 14)
+    d.finir("t_taupin", "Taupin")
+
 GABARITS = {
+    "i_chasseur_de_bord": dict(nom="Chasseur de bord", description="Minuscule et bon marché. Tient partout sur un pont, et ne vient jamais seul.", largeur=24, longueur=26, pixels=340, prix=420, plan="p_moucheron", coque=0.75, vitesse=1.45, virage=1.6, degats=1.1, soute=0.2, autonomie=0.5, encombrement=1),
+    "j_intercepteur_de_bord": dict(nom="Intercepteur de bord", description="Deux missiles infrarouges et un moteur trop gros pour lui.", largeur=28, longueur=32, pixels=580, prix=1100, plan="q_lynx", coque=0.65, vitesse=1.6, virage=1.45, degats=1.15, soute=0.2, autonomie=0.6, encombrement=1),
+    "k_bombardier_de_bord": dict(nom="Bombardier de bord", description="Une tête pleine de torpilles. Lent, solide, fait pour les gros.", largeur=40, longueur=38, pixels=780, prix=1900, plan="r_cogneur", coque=1.3, vitesse=1.05, virage=1.05, degats=1.35, soute=0.3, autonomie=0.8, encombrement=2),
+    "l_eclaireur_de_bord": dict(nom="Éclaireur de bord", description="Camouflé, avec des yeux partout. Il passe devant pour voir ce qui attend.", largeur=34, longueur=26, pixels=440, prix=1500, plan="s_fouine", coque=0.6, vitesse=1.35, virage=1.4, soute=0.3, capteurs=1.5, furtif=1.5, encombrement=1),
+    "m_ouvrier_de_bord": dict(nom="Ouvrier de bord", description="Foreuse, grappin et grande soute : il mine pendant que le géant attend.", largeur=38, longueur=40, pixels=900, prix=1600, plan="t_taupin", coque=1.1, vitesse=0.95, virage=0.95, soute=1.5, encombrement=2),
     "7_intercepteur": dict(nom="Intercepteur", description="Le plus vif de tous, presque rien dans le réservoir. Fait pour chasser en meute.", largeur=32, longueur=36, pixels=420, prix=950, plan="e_harpie", coque=0.6, vitesse=1.75, virage=1.5, degats=1.15, soute=0.3, autonomie=0.6, encombrement=1),
     "8_chasseur_lourd": dict(nom="Chasseur lourd", description="Bouclier, torpilles et drone de secours : il part loin et il revient.", largeur=44, longueur=46, pixels=900, prix=2100, plan="f_requin", coque=1.15, virage=1.45, degats=1.25, soute=0.5, bouclier=1.2, encombrement=2),
     "9_contrebandier": dict(nom="Contrebandier", description="Un cargo trafiqué. Il a l'air d'une épave, et il sème tout le monde.", largeur=48, longueur=58, pixels=1400, prix=2600, plan="g_vagabond", coque=0.95, vitesse=1.15, virage=1.2, soute=1.4, autonomie=1.3, encombrement=0),
@@ -254,20 +311,23 @@ GABARITS = {
     "d_raider": dict(nom="Raider", description="S'approche camouflé, frappe à la torpille, disparaît. Ne supporte pas un long combat.", largeur=36, longueur=76, echelle=1.15, pixels=1400, prix=4600, plan="k_murene", coque=0.85, vitesse=1.2, virage=1.3, degats=1.4, soute=0.6, furtif=2.0, encombrement=0),
     "e_escorteur": dict(nom="Escorteur", description="Court, épais, et bien trop armé pour sa taille.", largeur=54, longueur=54, echelle=1.1, pixels=1900, prix=5600, plan="l_enclume", coque=1.7, vitesse=0.95, virage=0.9, degats=1.5, soute=0.5, encombrement=0),
     "h_vedette": dict(nom="Vedette lance-missiles", description="Neuf tubes, tous les guidages, et des leurres plein les flancs. Peu de canons.", largeur=56, longueur=96, echelle=1.15, pixels=3000, prix=6400, plan="o_sagaie", coque=0.95, vitesse=1.15, virage=1.1, degats=1.1, soute=0.5, encombrement=0),
-    "f_porteur": dict(nom="Porte-vaisseaux", description="Deux coques, six ponts d'envol. Il ne se bat pas : il envoie les autres.", largeur=92, longueur=116, echelle=1.7, pixels=6200, prix=15000, plan="m_albatros", coque=1.3, vitesse=0.4, virage=0.4, soute=1.6, bouclier=1.2, se_pose=False, encombrement=0),
+    "f_porteur": dict(nom="Porte-vaisseaux", description="Deux coques, six ponts d'envol. Il ne se bat pas : il envoie les autres.", largeur=92, longueur=116, echelle=1.7, pixels=6200, prix=15000, plan="m_albatros", coque=1.3, vitesse=0.4, virage=0.4, soute=1.6, bouclier=1.2, se_pose=False, encombrement=0, escadre=["p_moucheron", "p_moucheron", "q_lynx", "q_lynx", "s_fouine", "r_cogneur", "t_taupin"]),
     "g_cuirasse": dict(nom="Cuirassé", description="Trois proues, trois tourelles géantes. Fait pour affronter un autre géant. Ne quitte jamais l'orbite.", largeur=92, longueur=132, echelle=2.0, pixels=8000, prix=19000, plan="n_bastion", coque=2.0, vitesse=0.25, virage=0.35, degats=1.5, soute=0.6, se_pose=False, orbite_seulement=True, encombrement=0),
 }
 
 def gabarits():
-    f = lambda v: str(v).lower() if isinstance(v, bool) else '"%s"' % v if isinstance(v, str) else str(v)
+    f = lambda v: str(v).lower() if isinstance(v, bool) else '"%s"' % v if isinstance(v, str) else "Array[String]([%s])" % ", ".join('"%s"' % x for x in v) if isinstance(v, list) else str(v)
     for ident, k in GABARITS.items():
         k = dict(k, plan="res://donnees/plans/%s.json" % k["plan"])
         with open(os.path.join(SORTIE, "..", "gabarits", ident + ".tres"), "w") as o:
             o.write('[gd_resource type="Resource" script_class="DonneesGabarit" format=3]\n\n[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]\n\n[resource]\nscript = ExtResource("1")\n')
             o.write("".join("%s = %s\n" % (a, f(b)) for a, b in k.items()))
 
+def escadre():
+    moucheron(); lynx(); cogneur(); fouine(); taupin()
+
 if __name__ == "__main__":
-    gabarits()
+    gabarits(); escadre()
     harpie(); requin(); vagabond(); estafette(); crabe(); sextant(); murene(); enclume(); albatros(); bastion(); sagaie()
     harpie(KAKI, ROUGE_L, "bandit_3_ecorcheur", "Écorcheur", "03_canon_leger")
     enclume((43, 44, 44), 30, "bandit_4_casseur", "Casseur", "@6_rafistole", True)

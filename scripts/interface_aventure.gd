@@ -6,6 +6,7 @@ var _credits: Label
 var _etat: Label
 var _alerte: Label
 var _invite: Label
+var roue: RoueOrdres
 var _carte: PanelContainer
 
 func aventure() -> Aventure:
@@ -58,6 +59,12 @@ func installer(p: Partie) -> void:
 	_racine.add_child(_carte)
 	_carte.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 4)
 	_carte.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	roue = RoueOrdres.new()
+	roue.consignes = aventure().consignes
+	_racine.add_child(roue)
+	var f := FichesEscadre.new()
+	f.a = aventure()
+	_racine.add_child(f)
 	_creer_curseurs()
 	p.message.connect(afficher_message)
 
@@ -67,7 +74,7 @@ func _process(_d: float) -> void:
 	var a := aventure()
 	_credits.text = Profil.texte_credits()
 	_carte.modulate = Color(1, 1, 1, randf_range(0.05, 0.35)) if a.evenement == Aventure.Evenement.IONIQUE else Color.WHITE
-	_etat.text = Touches.texte("Vue d'ensemble : {vue} pour reprendre les commandes") if a.commandes.conduite == null and not a.fini else ""
+	_etat.text = Touches.texte("Vue d'ensemble : clique un vaisseau, puis {vue} pour le piloter") if a.commandes.conduite == null and not a.fini else ""
 	_alerte.text = ""
 	if a.fini:
 		_invite.text = ""

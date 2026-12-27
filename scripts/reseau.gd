@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "19"
+const VERSION := "20"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -1091,7 +1091,7 @@ func meteo() -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([Profil.graine, i])
 	var debut := i * duree + rng.randf_range(0.35, 0.75) * duree
-	var eruption := rng.randf() < 0.55
+	var eruption := rng.randf() < Aventure.PART_ERUPTION
 	var r := {"genre": "", "alerte": 0.0, "reste": 0.0}
 	if eruption and t >= debut and t < debut + 22.0:
 		r.genre = "eruption"

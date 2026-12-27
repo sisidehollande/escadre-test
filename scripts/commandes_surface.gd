@@ -10,8 +10,20 @@ var refus := ""
 func surface() -> Surface:
 	return convoi
 
+## La roue reste ouverte tant que la touche est tenue. Pendant ce temps, on ne tire pas.
+func _tenir_la_roue() -> void:
+	if convoi == null or roue() == null or not roue().ouverte:
+		return
+	if conduite == null or convoi.fini or get_tree().paused or surface().en_transit:
+		roue().fermer()
+		return
+	conduite.veut_agir = false
+	if not Touches.tenue("ordres"):
+		roue().valider()
+
 func _process(d: float) -> void:
 	super(d)
+	_tenir_la_roue()
 	if conduite:
 		surface().deposer_si_mecha(conduite, d) # la soute se vide toute seule près d'un dépôt
 		return
@@ -30,13 +42,19 @@ func _pres_des_habitants() -> bool:
 
 func conduire(m: Machine) -> void:
 	a_poser = null
+	m.remove_meta("consigne")
 	super(m)
 
 func choisir(f: Resource) -> void:
 	a_poser = null if a_poser == f else f
 	Sons.jouer("clic")
 
+func roue() -> RoueOrdres:
+	return (convoi.interface as InterfaceSurface).roue
+
 func ordre_aller(point: Vector3) -> void:
+	for m in selection: # un ordre donné ici remplace celui de la roue
+		m.remove_meta("consigne")
 	var tous := selection.duplicate()
 	var p := surface().porteur
 	if p in selection:
@@ -76,6 +94,9 @@ func _minerai_sous(p: Vector3) -> Dictionary:
 func _unhandled_input(e: InputEvent) -> void:
 	if convoi == null or surface().en_transit:
 		return
+	if conduite and roue().ouverte:
+		roue().entree(e)
+		return
 	var t := Touches.action(e, Touches.ENSEMBLE if conduite == null else (Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE))
 	if Jeu.aventure and t == "base":
 		convoi.interface.ouvrir_base()
@@ -88,6 +109,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if t == "reparer" and surface().porteur and (conduite == null or conduite is Porteur):
 		surface().porteur.basculer_reparation()
+		return
+	if conduite and t == "ordres":
+		if not roue().ouvrir():
+			convoi.message.emit("Personne à qui donner un ordre : largue une machine", Jeu.TEXTE_DOUX)
+			Sons.jouer("refus", 0.5)
 		return
 	if conduite:
 		if conduite is Porteur:

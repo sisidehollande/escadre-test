@@ -15,6 +15,7 @@ func _draw() -> void:
 	_soute(a)
 	_etat(a)
 	_bases()
+	_pont(a)
 	if a.commandes.conduite:
 		_machines(a)
 		a.limite.dessiner(self, a.camera, a.temps)
@@ -26,22 +27,54 @@ func _panneau(r: Rect2, bord: Color) -> void:
 func _largeur(t: String) -> float:
 	return Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
+## L'air ne se montre que s'il manque : tant que le support de vie marche, il n'y a rien à surveiller.
+func _air_visible(a: Aventure) -> bool:
+	return Profil.oxygene < a.reserves.oxygene * 0.995 or a.vaisseau.armature.rendement("8_oxygene") < 0.7
+
+func _haut_jauges(a: Aventure) -> float:
+	return 59.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0)
+
+## L'escadre du pont : qui est à bord, qui est dehors. Le triangle montre celui que la touche L lance ou rappelle.
+func _pont(a: Aventure) -> void:
+	var l := a.escadre()
+	if l.is_empty():
+		return
+	var x := size.x - 108.0
+	var y := 104.0
+	_panneau(Rect2(x, y, 102, 15 + l.size() * 10), Jeu.BORD)
+	_ecrire("Pont d'envol", Vector2(x + 5, y + 10), Jeu.TEXTE_DOUX)
+	var choix := a.choix_du_pont()
+	for i in l.size():
+		var o := y + 21 + i * 10
+		var dehors: bool = a.en_vol.has(l[i])
+		var nom: String = Profil.flotte[l[i]].plan.nom
+		var t := Jeu.JOUEUR if dehors else Jeu.TEXTE
+		if l[i] == choix:
+			draw_colored_polygon(PackedVector2Array([Vector2(x + 4, o - 6), Vector2(x + 8, o - 3), Vector2(x + 4, o)]), Jeu.ACCENT)
+		_ecrire(nom, Vector2(x + 11, o), t)
+		if dehors: # sa coque
+			var v: Vaisseau = a.en_vol[l[i]]
+			var part := clampf(v.coque / v.coque_max, 0.0, 1.0)
+			RoueOrdres.etat(self, Vector2(x + 66, o), ConsignesVol.consigne_de(v) if v != a.vaisseau else "", part)
+
 func _jauges(a: Aventure) -> void:
 	var v := a.vaisseau
-	var haut := 21.0 if v.fiche.furtivite > 0.0 else 11.0
+	var haut := _haut_jauges(a) - 58.0
 	var y := size.y - 76.0 - haut
 	_panneau(Rect2(6, y, 150, 58 + haut), Jeu.JOUEUR.darkened(0.3))
 	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
 	var alt := "%+d m" % int(v.hauteur)
 	_ecrire(alt, Vector2(150 - _largeur(alt), y + 10), Jeu.TEXTE if absf(v.hauteur) < v.plafond() else Jeu.ENNEMI)
 	var l := [["Coque", v.coque / v.coque_max, Jeu.VERT], ["Bouclier", v.bouclier / maxf(v.bouclier_max, 1.0), Jeu.JOUEUR],
-		["Oxygène", Profil.oxygene / a.reserves.oxygene, Color("b4f7f5")], ["Carburant", Profil.carburant / a.reserves.carburant, Jeu.ACCENT]]
+		["Carburant", Profil.carburant / a.reserves.carburant, Jeu.ACCENT]]
+	if _air_visible(a):
+		l.insert(2, ["Air", Profil.oxygene / a.reserves.oxygene, Color("b4f7f5")])
 	HudMissiles.reserve(self, v.reserve, Vector2(11, y + 64 + haut - 11))
 	if v.fiche.furtivite > 0.0:
 		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
 	for i in l.size():
 		var o := y + 21 + i * 10
-		var bas: bool = l[i][1] < 0.25 and i != 1 and i != 4
+		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif"]
 		_ecrire(l[i][0], Vector2(11, o), Jeu.ENNEMI if bas and fmod(a.temps, 0.7) < 0.4 else Jeu.TEXTE_DOUX)
 		draw_rect(Rect2(72, o - 5, 78, 4), Color("05060f"))
 		draw_rect(Rect2(72, o - 5, roundf(78 * clampf(l[i][1], 0, 1)), 4), Jeu.ENNEMI if bas else l[i][2])
@@ -69,7 +102,7 @@ func _bases() -> void:
 		_ecrire(t, Vector2(17, y + 10), Jeu.ENNEMI if alerte else Jeu.TEXTE)
 		y += 15.0
 	# contrats en cours, au-dessus des jauges
-	y = size.y - (103.0 if partie.vaisseau.fiche.furtivite > 0.0 else 93.0)
+	y = size.y - 24.0 - _haut_jauges(partie as Aventure)
 	for i in range(Profil.contrats.size() - 1, -1, -1):
 		var t := Contrats.suivi(Profil.contrats[i])
 		draw_rect(Rect2(6, y - 9, _largeur(t) + 14, 11), Color(Jeu.FOND, 0.75))
@@ -131,10 +164,15 @@ func _machines(a: Aventure) -> void:
 	if a.vaisseau != a.principal:
 		aide.append("{lancer} apponter")
 	elif Profil.pont() > 0:
-		aide.append("{lancer} lancer (%d)" % a.a_quai().size())
+		aide.append(("{lancer} rappeler" if a.en_vol.has(a.choix_du_pont()) else "{lancer} lancer") + (", {choix_pont} choisir" if a.escadre().size() > 1 else ""))
+	if a.en_vol.size() > 1 or not a.a_quai().is_empty():
+		aide.append("{ordres} ordres")
 	if a.en_vol.size() > 1:
 		aide.append("{changer} changer")
 	var ligne := Touches.texte("   ".join(aide))
+	while aide.size() > 1 and _largeur(ligne) > size.x - 12.0: # trop long : les plus évidents s'en vont
+		aide.remove_at(0)
+		ligne = Touches.texte("   ".join(aide))
 	_ecrire(ligne, Vector2(roundf((size.x - _largeur(ligne)) * 0.5), size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
 
 func _croix(c: Vector2, t: Color, e := 5) -> void:
@@ -308,7 +346,7 @@ func _indicateur(p: Vector3, c: Color, nom: String) -> void:
 		y += 12.0
 	_etiquettes.append(Rect2(0.5 if droite else -0.5, y - 5, 1.0, 10))
 	var t := "%s %d" % [nom, int(d.length() / 10.0)]
-	var x := size.x - 14.0 if droite else 8.0
+	var x := size.x - (14.0 if a.escadre().is_empty() else 122.0) if droite else 8.0 # à côté de la liste du pont
 	var s := 1.0 if droite else -1.0
 	draw_colored_polygon(PackedVector2Array([Vector2(x + 3 + s * 4, y - 3), Vector2(x + 3 - s * 2, y - 7), Vector2(x + 3 - s * 2, y + 1)]), c)
 	_ecrire(t, Vector2(x - 6 - _largeur(t) if droite else x + 12, y), c)

@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-nom = "Réserve d'air"
+nom = "Support de vie"
 court = "Air"
-panne = "L'oxygène s'échappe."
+panne = "Plus d'air neuf : l'équipage vit sur la réserve."
 couleur = Color(0.8471, 0.8941, 0.902, 1)
 genres = Array[String](["OXYGENE"])
 essentiel = true

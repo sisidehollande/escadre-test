@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Intercepteur de bord"
+description = "Deux missiles infrarouges et un moteur trop gros pour lui."
+largeur = 28
+longueur = 32
+pixels = 580
+prix = 1100
+plan = "res://donnees/plans/q_lynx.json"
+coque = 0.65
+vitesse = 1.6
+virage = 1.45
+degats = 1.15
+soute = 0.2
+autonomie = 0.6
+encombrement = 1

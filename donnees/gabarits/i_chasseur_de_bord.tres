@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Chasseur de bord"
+description = "Minuscule et bon marché. Tient partout sur un pont, et ne vient jamais seul."
+largeur = 24
+longueur = 26
+pixels = 340
+prix = 420
+plan = "res://donnees/plans/p_moucheron.json"
+coque = 0.75
+vitesse = 1.45
+virage = 1.6
+degats = 1.1
+soute = 0.2
+autonomie = 0.5
+encombrement = 1

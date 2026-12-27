@@ -23,7 +23,7 @@ const PRIX_MECHA := 5
 ## Le marchand itinérant vend à ce prix, par rapport au neuf.
 const REMISE_MARCHAND := 0.7
 
-## Tous les vaisseaux du joueur : {plan, coque (de 0 à 1), a_bord (transporté par l'amiral)}.
+## Tous les vaisseaux du joueur : {plan, coque (de 0 à 1), a_bord (transporté par l'amiral), id, mere (id du géant dont il est l'escadre, 0 sinon)}.
 var flotte: Array[Dictionary] = []
 ## Celui que l'on sort du hangar.
 var actif := 0
@@ -155,6 +155,26 @@ func _offrir(f: String) -> void:
 		stock[m.id] = int(stock.get(m.id, 8)) + 1
 	flotte.append({"plan": p, "coque": 1.0, "a_bord": true})
 
+## Chaque géant a sa propre escadre, livrée avec lui (« escadre » de son gabarit). À appeler quand la flotte change.
+func completer_escadres() -> void:
+	var haut := 0
+	for v in flotte:
+		haut = maxi(haut, int(v.get("id", 0)))
+	for v in flotte.duplicate():
+		if int(v.get("id", 0)) == 0:
+			haut += 1
+			v["id"] = haut
+		if v.get("garni", false):
+			continue
+		v["garni"] = true
+		for f: String in v.plan.fiche_gabarit().escadre if int(v.get("mere", 0)) == 0 else []:
+			var p := Plan.charger(Plan.DOSSIER_PLANS + f + ".json")
+			for m in p.modules:
+				stock[m.id] = int(stock.get(m.id, 0)) + 1
+				origine[m.id] = int(origine.get(m.id, 0)) + 1
+			haut += 1
+			flotte.append({"plan": p, "coque": 1.0, "a_bord": true, "id": haut, "mere": v.id, "garni": true})
+
 func partie_libre() -> void:
 	nouvelle_partie()
 	_credits = 250000
@@ -164,6 +184,7 @@ func partie_libre() -> void:
 	flotte.clear()
 	for f: String in ["c_colosse", "a_spectre", "9_guepe", "8_cyclone", "b_ruche", "1_luciole", "d_percheron"] + NOUVEAUX_17 + NOUVEAUX: # le premier est le vaisseau de sortie
 		_offrir(f)
+	completer_escadres()
 	for id in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
 		if id.genre in [DonneesMachine.Genre.MECHA, DonneesMachine.Genre.SPEEDER]:
 			mechas[id_mecha(id)] = 2
@@ -188,7 +209,7 @@ func sauver() -> void:
 	if f == null:
 		push_error("Sauvegarde impossible")
 		return
-	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {})}),
+	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false))}),
 		"actif": actif, "astroports": astroports, "credits": _credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
 		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "primes": primes,
 		"armes_sol": armes_sol, "equipement": equipement, "munitions": munitions, "reglages": reglages, "camps": camps,
@@ -203,7 +224,7 @@ func charger() -> bool:
 		return false
 	flotte.clear()
 	for v in d.flotte:
-		flotte.append({"plan": Plan.lire(v.plan), "coque": float(v.coque), "a_bord": bool(v.get("a_bord", true)), "organes": v.get("organes", {})})
+		flotte.append({"plan": Plan.lire(v.plan), "coque": float(v.coque), "a_bord": bool(v.get("a_bord", true)), "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false))})
 	actif = clampi(int(d.get("actif", 0)), 0, flotte.size() - 1)
 	astroports = d.get("astroports", {})
 	_credits = int(d.get("credits", 0))
@@ -257,6 +278,7 @@ func charger() -> bool:
 			stock[id] = maxi(int(stock.get(id, 0)), 12)
 		for id: String in Armurerie.armes_sol():
 			armes_sol[id] = true
+	completer_escadres()
 	return true
 
 ## Versions 14 et 19 : la carte de l'espace et celles des planètes ont grandi. On garde tout, sauf ce qui dépendait des anciennes places.
@@ -492,6 +514,7 @@ func acheter_vaisseau(id: String) -> bool:
 		stock[m.id] = int(stock.get(m.id, 0)) + 1
 		origine[m.id] = int(origine.get(m.id, 0)) + 1
 	flotte.append({"plan": p, "coque": 1.0, "a_bord": true})
+	completer_escadres()
 	return true
 
 func pont() -> int:
@@ -501,16 +524,22 @@ func pont() -> int:
 func vaisseau_amarre() -> int:
 	return amarre if amarre in embarques() and au_large.size() == 4 else actif
 
-## Numéros des vaisseaux transportés par l'actif, dans la limite de ses ponts.
+## Numéros des vaisseaux transportés par l'actif, dans la limite de ses ponts : son escadre d'abord, puis les autres.
 func embarques() -> Array[int]:
 	var l: Array[int] = []
 	var place := pont()
-	for i in flotte.size():
-		var e: int = flotte[i].plan.fiche_gabarit().encombrement
-		if i != actif and flotte[i].a_bord and e > 0 and e <= place and flotte[i].coque > 0.0:
-			place -= e
-			l.append(i)
+	for escadre in [true, false]:
+		for i in flotte.size():
+			var e: int = flotte[i].plan.fiche_gabarit().encombrement
+			if i != actif and est_de_l_escadre(i) == escadre and int(flotte[i].get("mere", 0)) in [0, int(flotte[actif].get("id", 0))] \
+					and flotte[i].a_bord and e > 0 and e <= place and flotte[i].coque > 0.0:
+				place -= e
+				l.append(i)
 	return l
+
+## Ce vaisseau a-t-il été livré avec un géant ?
+func est_de_l_escadre(i: int) -> bool:
+	return int(flotte[i].get("mere", 0)) > 0
 
 func cle_modele(i: int) -> String:
 	return "plan:joueur%d" % i

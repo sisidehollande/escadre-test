@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Ouvrier de bord"
+description = "Foreuse, grappin et grande soute : il mine pendant que le géant attend."
+largeur = 38
+longueur = 40
+pixels = 900
+prix = 1600
+plan = "res://donnees/plans/t_taupin.json"
+coque = 1.1
+vitesse = 0.95
+virage = 0.95
+soute = 1.5
+encombrement = 2

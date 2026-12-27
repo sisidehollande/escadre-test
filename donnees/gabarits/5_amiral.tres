@@ -19,3 +19,4 @@ degats = 1.2
 soute = 2.0
 se_pose = false
 encombrement = 0
+escadre = Array[String](["p_moucheron", "p_moucheron", "s_fouine"])

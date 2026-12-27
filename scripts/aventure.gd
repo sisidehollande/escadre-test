@@ -11,7 +11,6 @@ const SECTEUR := "res://donnees/secteurs/aventure_01.tres"
 const NOMS_OUTILS := ["Foreuse", "Canons", "Grappin", "Drones"]
 
 ## Réserves consommées par seconde.
-const AIR := 0.26
 const CARBURANT := 0.34
 const CARBURANT_TURBO := 1.1
 ## Forage : portée, et gain quand on vise la faille.
@@ -20,7 +19,9 @@ const GAIN_FAILLE := 3.0
 ## Distance pour accoster.
 const RAYON_COMPTOIR := 340.0
 ## Délais en secondes, au hasard entre les deux.
-const DELAI_EVENEMENT := Vector2(110, 190)
+const DELAI_EVENEMENT := Vector2(420, 720)
+## Part des événements qui sont des éruptions solaires. Les autres sont des orages ioniques.
+const PART_ERUPTION := 0.35
 const DELAI_RAID := Vector2(120, 200)
 const DEGATS_ERUPTION := 14.0
 ## Camouflé, il faut ce temps pour que les bandits abandonnent.
@@ -45,6 +46,7 @@ var reste_evenement := 0.0            ## temps avant la fin (ou le début, penda
 var alerte_eruption := 0.0
 var a_l_abri := true
 var raid_menace := 0.0                ## temps laissé par les bandits pour payer
+var consignes := ConsignesVol.new(self) ## ordres de la roue
 var limite := Limite.new()            ## compte à rebours quand on sort du secteur
 var _attente := 2.4                   ## temps laissé pour voir l'explosion
 var _cause := ""                      ## ce qui a détruit le vaisseau, si ce n'est ni un tir ni l'asphyxie
@@ -302,6 +304,8 @@ func _sortir(i: int, p: Vector3, angle: float) -> Vaisseau:
 
 func piloter(v: Vaisseau) -> void:
 	vaisseau = v
+	for m in ["rentre", "libre", "consigne"]:
+		v.remove_meta(m)
 	bilan = Profil.flotte[v.get_meta("numero")].plan.bilan()
 	groupe = ""
 	var l := _outils_possibles()
@@ -313,7 +317,58 @@ func piloter(v: Vaisseau) -> void:
 func a_quai() -> Array[int]:
 	return Profil.embarques().filter(func(i: int) -> bool: return not en_vol.has(i))
 
-## Touche L : l'amiral lance un vaisseau et le joueur en prend les commandes. Un petit vaisseau proche rentre au pont.
+## Vaisseau de l'escadre que la touche L lancera ou rappellera : son numéro dans Profil.flotte.
+var choix_pont := -1
+
+## L'escadre du pont : tous les vaisseaux transportés, sauf ceux qui sont détruits.
+func escadre() -> Array[int]:
+	return Profil.embarques() if Profil.pont() > 0 else ([] as Array[int])
+
+## Le choix de la touche L. S'il n'existe plus, le premier vaisseau à quai, sinon le premier de la liste.
+func choix_du_pont() -> int:
+	var l := escadre()
+	if not choix_pont in l:
+		var quai := a_quai()
+		choix_pont = quai[0] if not quai.is_empty() else (l[0] if not l.is_empty() else -1)
+	return choix_pont
+
+## Touche K : le vaisseau suivant de la liste.
+func choisir_sur_le_pont() -> void:
+	var l := escadre()
+	if l.size() < 2:
+		Sons.jouer("refus", 0.5)
+		return
+	choix_pont = l[(l.find(choix_du_pont()) + 1) % l.size()]
+	Sons.jouer("clic", 0.6)
+
+## Il rentre tout seul et se pose sur le pont.
+func rappeler(v: Vaisseau, dire := true) -> void:
+	v.set_meta("rentre", true)
+	for m in ["libre", "consigne"]:
+		v.remove_meta(m)
+	v.arreter()
+	if not dire:
+		return
+	message.emit("%s rentre au pont" % v.fiche.nom, Jeu.TEXTE_DOUX)
+	Sons.jouer("ordre", 0.6)
+
+## Ce que fait un vaisseau de l'escadre, pour l'affichage.
+func etat_de(i: int) -> String:
+	if not en_vol.has(i):
+		return "À bord"
+	var v: Vaisseau = en_vol[i]
+	if v == vaisseau and commandes.conduite == v:
+		return "Aux commandes"
+	if v.has_meta("rentre"):
+		return "Rentre"
+	if v.has_meta("consigne"):
+		return {"attaquer": "Attaque", "chasser": "Attaque libre", "tenir": "En poste", "patrouiller": "Patrouille", "miner": "Mine"}[v.get_meta("consigne").id]
+	if v.ordre == Vaisseau.Ordre.ATTAQUER:
+		return "Attaque"
+	return "En poste" if v.has_meta("libre") else "Escorte"
+
+## Touche L, depuis le géant : il lance le vaisseau choisi, qui l'escorte, ou il le rappelle. Le joueur garde ses commandes.
+## Depuis un petit vaisseau : il se pose sur le pont.
 func lancer_ou_apponter() -> void:
 	if not is_instance_valid(principal) or fini:
 		return
@@ -326,26 +381,37 @@ func lancer_ou_apponter() -> void:
 		piloter(principal)
 		_ranger_vaisseau(rentre)
 		return
-	var l := a_quai()
-	if l.is_empty():
-		var dehors := en_vol.values().filter(func(v: Vaisseau) -> bool: return v != principal and v.position.distance_to(principal.position) < principal.demi_long + 260.0)
-		if dehors.is_empty():
-			message.emit("Aucun vaisseau sur le pont" if Profil.pont() > 0 else "Il faut un pont d'envol pour transporter des vaisseaux", Jeu.TEXTE_DOUX)
-			Sons.jouer("refus")
-		for v in dehors: # plus rien à lancer : on rappelle l'escorte
-			_ranger_vaisseau(v)
+	var i := choix_du_pont()
+	if i < 0:
+		message.emit("Aucun vaisseau sur le pont" if Profil.pont() > 0 else "Il faut un pont d'envol pour transporter des vaisseaux", Jeu.TEXTE_DOUX)
+		Sons.jouer("refus")
 		return
+	if en_vol.has(i): # déjà dehors : L le fait rentrer, ou annule son retour
+		if en_vol[i].has_meta("rentre"):
+			en_vol[i].remove_meta("rentre")
+			Sons.jouer("ordre", 0.6)
+		else:
+			rappeler(en_vol[i])
+		return
+	lancer(i)
+
+## Le géant lance ce vaisseau. Faux si le pont est cassé.
+func lancer(i: int) -> bool:
 	if principal.armature.genre_mort(DonneesModule.Genre.PONT):
 		message.emit(Touches.texte("Pont d'envol en panne : répare ({reparer})"), Jeu.ENNEMI)
 		Sons.jouer("refus")
-		return
-	var cote := principal.avant().rotated(Vector3.UP, PI / 2.0 if l[0] % 2 else -PI / 2.0)
-	var v := _sortir(l[0], principal.position + cote * (principal.demi_large + 34.0) + Vector3.UP * 12.0, principal.cap)
+		return false
+	var k := en_vol.size() # en alternant les bords, pour que deux lancés de suite ne se touchent pas
+	var cote := principal.avant().rotated(Vector3.UP, PI / 2.0 if k % 2 else -PI / 2.0)
+	var v := _sortir(i, principal.position + cote * (principal.demi_large + 34.0) + principal.avant() * principal.demi_long * 0.3 * (k % 3 - 1) + Vector3.UP * 12.0, principal.cap)
 	v.vel = principal.vel + principal.avant() * 60.0
 	effets.onde(v.position, 60.0, Jeu.JOUEUR)
 	Sons.jouer("largage")
-	piloter(v)
-	conseil("escorte", "Les autres t'escortent. {changer} : changer, {lancer} : rentrer au pont")
+	var quai := a_quai() # prêt pour le suivant
+	if not quai.is_empty():
+		choix_pont = quai[0]
+	conseil("escorte", "Il t'escorte. Garde {ordres} enfoncé pour lui donner un ordre")
+	return true
 
 func _ranger_vaisseau(v: Vaisseau) -> void:
 	if v.escadrille:
@@ -367,11 +433,30 @@ func changer_de_vaisseau() -> void:
 		return
 	piloter(l[(l.find(vaisseau) + 1) % l.size()])
 
+## Vue d'ensemble : on prend les commandes du vaisseau sélectionné, comme au sol.
+func piloter_la_selection() -> void:
+	for v: Vaisseau in commandes.selection:
+		if v in en_vol.values():
+			piloter(v)
+			return
+	piloter(vaisseau)
+
 ## Les vaisseaux que l'on ne pilote pas suivent, sauf quand ils se battent.
 func _escorter() -> void:
 	var k := 0
 	for v: Vaisseau in en_vol.values():
 		if v == vaisseau or not v.vivant:
+			continue
+		if v.has_meta("rentre") and v != principal:
+			if v.position.distance_to(principal.position) < principal.demi_long + 190.0:
+				_ranger_vaisseau(v)
+			else:
+				v.aller(principal.position)
+				v.altitude = principal.hauteur
+			continue
+		if consignes.conduire(v):
+			continue
+		if v.has_meta("libre"): # il a reçu un ordre depuis la vue d'ensemble : il n'escorte plus
 			continue
 		k += 1
 		if v.ordre == Vaisseau.Ordre.ATTAQUER:
@@ -485,6 +570,7 @@ func _process(delta: float) -> void:
 	_approcher_monde(delta)
 	if en_descente:
 		return
+	consignes.avancer(delta)
 	_reparer_en_vol(delta)
 	_utiliser_outil(delta)
 	recolte.avancer(delta, vaisseau)
@@ -559,18 +645,21 @@ func comptoir_proche() -> Dictionary:
 	return {}
 
 func _survivre(delta: float) -> void:
-	if comptoir_proche().is_empty(): # près d'un comptoir, on respire son air
-		Profil.oxygene = maxf(Profil.oxygene - AIR * delta, 0.0)
 	var pousse := maxf(vaisseau.manette.y, 0.0) if vaisseau.conduit else (1.0 if vaisseau.vel.length() > 12.0 else 0.0)
 	Profil.carburant = maxf(Profil.carburant - (CARBURANT * pousse * masse_relative() * float(reserves.conso) + (CARBURANT_TURBO if vaisseau.boost > 0.0 else 0.0)) * delta, 0.0)
-	var o2 := vaisseau.armature.rendement("8_oxygene") # les fuites : un réservoir rafistolé ne perd presque plus rien
+	# le support de vie est un organe comme un autre : tant qu'il marche, on ne manque de rien. Critique ou mort, on vit sur la réserve.
+	var reg := Armature.reglages()
+	var o2 := vaisseau.armature.rendement("8_oxygene")
+	if o2 >= 0.7 or not comptoir_proche().is_empty():
+		Profil.oxygene = minf(Profil.oxygene + reg.air_neuf * delta, reserves.oxygene)
+	else:
+		Profil.oxygene = maxf(Profil.oxygene - reg.air_en_panne * lerpf(1.0, 0.45, o2 / 0.7) * delta, 0.0)
 	var brut := vaisseau.armature.rendement("7_reservoir")
-	Profil.oxygene = maxf(Profil.oxygene - Armature.reglages().fuite_oxygene * maxf(0.7 - o2, 0.0) * 1.4 * delta, 0.0)
 	Profil.carburant = maxf(Profil.carburant - Armature.reglages().fuite_carburant * maxf(0.7 - brut, 0.0) * 1.4 * delta, 0.0)
 	vaisseau.bonus_moteur = 1.0 if Profil.carburant > 0.0 else 0.3 # à sec, il reste les moteurs auxiliaires
 	if Profil.carburant <= 0.0:
 		vaisseau.boost = 0.0
-	for k in [[Profil.oxygene / reserves.oxygene, "air", "Oxygène bas : rentre, ou recycle de la glace ({recycler})"], [Profil.carburant / reserves.carburant, "carburant", "Carburant bas : rentre, ou recycle de la glace ({recycler})"]]:
+	for k in [[Profil.oxygene / reserves.oxygene, "air", "Bientôt plus d'air : répare le support de vie ({reparer})"], [Profil.carburant / reserves.carburant, "carburant", "Carburant bas : rentre, ou recycle de la glace ({recycler})"]]:
 		if k[0] < 0.25 and not _conseils.has(k[1]):
 			_conseils[k[1]] = true
 			message.emit(Touches.texte(k[2]), Jeu.ENNEMI)
@@ -799,6 +888,17 @@ func _detacher(p: Vector3, r: Dictionary, n: int) -> void:
 	recolte.semer(p + dehors * 4.0, r.matiere, n, (vers + dehors * 0.15 + Effets._hasard() * 0.13).normalized() * Recolte.reglages().ejection * randf_range(0.8, 1.2))
 	Sons.jouer_ici("chute", p, 0.5)
 
+## Un drone ou un équipier prend du minerai. Renvoie ce qu'il a vraiment pris.
+func extraire_roche(id: int, q: float) -> float:
+	var r := terrain.rochers[id]
+	q = minf(q, r.stock)
+	r.stock -= q
+	if Reseau.actif():
+		Reseau.roche_usee(id, r.stock)
+	if r.stock <= 0.01:
+		_epuiser(id)
+	return q
+
 func _epuiser(id: int) -> void:
 	var r := terrain.rochers[id]
 	for i in 2:
@@ -840,7 +940,7 @@ func _suivre_evenements(delta: float) -> void:
 	if evenement == Evenement.CALME and alerte_eruption <= 0.0:
 		_prochain_evenement -= delta
 		if _prochain_evenement <= 0.0:
-			if randf() < 0.55:
+			if randf() < PART_ERUPTION:
 				alerte_eruption = 13.0
 				message.emit("Éruption solaire dans 13 s : cache-toi derrière un astéroïde", Jeu.ENNEMI)
 				Sons.jouer("alerte")

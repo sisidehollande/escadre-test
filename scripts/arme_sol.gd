@@ -77,6 +77,9 @@ func actualiser(delta: float) -> void:
 		if _recherche <= 0.0:
 			_recherche = 0.3
 			cible = s.hostile_proche(ici, arme.portee * 0.95)
+			var proie: Variant = machine.proie # la roue d'ordres lui a montré quelqu'un
+			if is_instance_valid(proie) and proie.vivant and proie.position.distance_to(ici) < arme.portee * 0.95:
+				cible = proie
 		if cible == null or not is_instance_valid(cible) or not cible.vivant:
 			cible = null
 			_coups = 0

@@ -19,3 +19,4 @@ soute = 1.6
 bouclier = 1.2
 se_pose = false
 encombrement = 0
+escadre = Array[String](["p_moucheron", "p_moucheron", "q_lynx", "q_lynx", "s_fouine", "r_cogneur", "t_taupin"])

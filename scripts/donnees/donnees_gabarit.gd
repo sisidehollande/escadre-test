@@ -36,3 +36,5 @@ extends Resource
 @export var orbite_seulement := false
 ## Place prise sur un pont d'envol. 0 = ne peut pas être transporté.
 @export var encombrement := 1
+## Vaisseaux livrés avec celui-ci, sur ses ponts : noms de fichiers de donnees/plans/. Il ne les prête à personne.
+@export var escadre: Array[String] = []
