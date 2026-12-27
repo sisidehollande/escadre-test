@@ -6,8 +6,8 @@ Un jeu d'aventure et de survie dans l'espace, en 8 bits détaillé avec du relie
 
 ## Jouer (Windows)
 
-1. Ouvre la page [Releases](https://github.com/sisidehollande/escadre-test/releases/latest).
-2. Télécharge `Escadre.exe` et lance-le. Il n'y a rien à installer.
+1. **[Télécharge le jeu](https://github.com/sisidehollande/escadre-test/raw/telechargement/Escadre-Windows.zip)** (version 16, zip de 42 Mo).
+2. Décompresse le zip, puis lance `Escadre.exe`. Il n'y a rien à installer.
 
 Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Informations complémentaires**, puis **Exécuter quand même** : le jeu n'est pas signé.
 
