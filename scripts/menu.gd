@@ -6,24 +6,24 @@ const AIDE := [
 	["Clic gauche", "sélectionner (glisser : cadre)"],
 	["Clic droit", "déplacer ou attaquer"],
 	["Clic droit glissé", "choisir l'orientation"],
-	["R / A", "monter / descendre"],
-	["G", "descendre sur la planète"],
+	["{haut} / {bas}", "monter / descendre"],
+	["{atterrir}", "descendre sur la planète"],
 	["Molette", "zoom (clic : tourner, incliner)"],
-	["ZQSD ou flèches", "déplacer la vue"],
-	["E", "capacité spéciale, vers la souris"],
-	["V", "conduire le vaisseau à la souris"],
-	["Espace", "pause tactique"],
-	["Tab / F / X", "tout / suivre / stop"],
-	["Ctrl+1 à 9", "créer un groupe (1 à 9 : rappeler)"],
-	["M / F11 / Échap", "son / plein écran / menu"],
+	["{avancer} {gauche} {reculer} {droite}, ou flèches", "déplacer la vue"],
+	["{turbo}", "capacité spéciale, vers la souris"],
+	["{vue}", "conduire le vaisseau à la souris"],
+	["{pause}", "pause tactique"],
+	["{tout} / {suivre} / {stop}", "tout / suivre / stop"],
+	["Ctrl + {arme_1} à {arme_9}", "créer un groupe (sans Ctrl : rappeler)"],
+	["{son} / {plein_ecran} / Échap", "son / plein écran / menu"],
 ]
 const AIDE_SOL := [
 	["Clic droit", "rouler jusque-là, en colonne"],
 	["Clic gauche, 1 à 3", "choisir une machine"],
-	["E", "capacité de la machine choisie"],
-	["Tab / F / X", "tout le convoi / suivre / stop"],
+	["{turbo}", "capacité de la machine choisie"],
+	["{tout} / {suivre} / {stop}", "tout le convoi / suivre / stop"],
 	["Molette", "zoom (clic : tourner, incliner)"],
-	["Espace", "pause tactique"],
+	["{pause}", "pause tactique"],
 	["", ""],
 	["Barre verte", "coque"],
 	["Barre orange", "énergie : moteur et chauffage"],
@@ -37,9 +37,9 @@ const AIDE_BASE := [
 	["Bouton à droite", "choisir quoi larguer"],
 	["Clic gauche", "larguer (Maj : plusieurs)"],
 	["Clic droit", "annuler, ou déplacer la sélection"],
-	["R / A", "vaisseau : monter / descendre"],
-	["G", "remonter en orbite"],
-	["E", "capacité des machines"],
+	["{haut} / {bas}", "vaisseau : monter / descendre"],
+	["{atterrir}", "remonter en orbite"],
+	["{turbo}", "capacité des machines"],
 	["", ""],
 	["Générateur", "donne le courant autour de lui"],
 	["Foreuse", "se pose sur du minerai"],
@@ -51,15 +51,15 @@ const AIDE_BASE := [
 ]
 const AIDE_MECHA := [
 	["Clic droit sur minerai", "le mécha mine et livre tout seul"],
-	["V", "conduire n'importe quelle machine"],
+	["{vue}", "conduire n'importe quelle machine"],
 	["", ""],
 	["Souris", "regarder et viser"],
-	["Clic droit maintenu", "avancer (ou ZQSD)"],
-	["Clic gauche", "utiliser l'outil choisi"],
+	["{avancer} {gauche} {reculer} {droite}", "se déplacer (ou clic droit : avancer)"],
+	["{tirer}", "utiliser l'outil choisi"],
 	["Chiffres, ou molette", "armes, puis foreuse et capacité"],
-	["Clic molette, ou Espace", "mécha : sauter. Speeder : turbo"],
-	["Vaisseau", "les gaz restent. Espace, Ctrl : hauteur. E : turbo"],
-	["C maintenu", "regarder autour sans changer de cap"],
+	["{sauter}", "mécha : sauter. Speeder : turbo"],
+	["Vaisseau", "les gaz restent. {monter}, {plonger} : hauteur. {turbo} : turbo"],
+	["{regarder}, maintenu", "regarder autour sans changer de cap"],
 	["", ""],
 	["Cristaux violets", "seuls les méchas y grimpent"],
 	["Dépôt", "benne du vaisseau, abri, plateforme"],
@@ -67,25 +67,24 @@ const AIDE_MECHA := [
 ]
 
 const AIDE_AVENTURE := [
-	["Souris", "viser"],
-	["Clic droit maintenu", "avancer (ou ZQSD). Loin de tout : croisière"],
-	["Clic gauche maintenu", "utiliser la machine choisie"],
+	["{avancer}, ou clic droit", "avancer. Loin de tout : croisière"],
+	["{tirer}, maintenu", "utiliser la machine choisie"],
 	["Chiffres, ou molette", "choisir une arme ou un outil"],
-	["E", "turbo (brûle du carburant)"],
-	["R", "recycler : glace, propergol, air comprimé"],
-	["F", "accoster à un habitat, ou au marchand"],
-	["G, ou foncer dessus", "descendre sur une planète"],
-	["P", "lâcher du lest aux bandits"],
-	["L, puis Tab", "lancer un vaisseau du pont, changer de vaisseau"],
-	["X", "mode furtif (module de camouflage)"],
-	["T", "lancer ou rappeler les drones, au sol aussi"],
-	["V", "vue d'ensemble / reprendre les commandes"],
-	["C maintenu", "regarder autour sans changer de cap"],
-	["Espace / Ctrl", "monter / descendre à la verticale"],
-	["Au sol : chiffres", "armes d'abord, puis foreuse et capacité"],
-	["Vaisseau au sol", "les gaz restent. Reculer : ralentir. E : turbo"],
-	["Au sol : F, B", "parler aux habitants, gérer ta base"],
-	["H, à l'arrêt", "éteindre le feu, réparer les pièces cassées"],
+	["{turbo}", "turbo (brûle du carburant)"],
+	["{recycler}", "recycler : glace, propergol, air comprimé"],
+	["{accoster}", "accoster à un habitat, ou au marchand"],
+	["{atterrir}, ou foncer dessus", "descendre sur une planète"],
+	["{payer}", "lâcher du lest aux bandits"],
+	["{lancer}, puis {changer}", "lancer un vaisseau du pont, changer de vaisseau"],
+	["{leurres} / {paillettes}", "leurres contre la chaleur / contre les radars"],
+	["{furtif}", "mode furtif (module de camouflage)"],
+	["{drones}", "lancer ou rappeler les drones, au sol aussi"],
+	["{vue}", "vue d'ensemble / reprendre les commandes"],
+	["{regarder}, maintenu", "regarder autour sans changer de cap"],
+	["{monter} / {plonger}", "monter / descendre à la verticale"],
+	["Vaisseau au sol", "les gaz restent. Reculer : ralentir. {turbo} : turbo"],
+	["Au sol : {accoster}, {base}", "parler aux habitants, gérer ta base"],
+	["{reparer}, à l'arrêt", "éteindre le feu, réparer les pièces cassées"],
 	["Faille brillante", "vise-la : trois fois plus de minerai"],
 	["Blocs qui dérivent", "passe lentement : le bras les attrape"],
 	["Grappin", "clic : harponner. Clic maintenu : treuil"],
@@ -198,10 +197,10 @@ func _interface() -> void:
 				_fenetre.queue_free()
 			_fenetre = Interface.fenetre(r, "Commandes", Jeu.TEXTE, [["Fermer", func() -> void: _fenetre.queue_free()]], tableau_aide(c[1])))
 		bas.add_child(a)
-	var son := Button.new()
-	son.text = "Son"
-	son.pressed.connect(Jeu.ouvrir_son.bind(r))
-	bas.add_child(son)
+	var options := Button.new()
+	options.text = "Options"
+	options.pressed.connect(func() -> void: Options.ouvrir(r))
+	bas.add_child(options)
 	var q := Button.new()
 	q.text = "Quitter"
 	q.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -236,7 +235,7 @@ static func tableau_aide(aide: Array) -> GridContainer:
 	for ligne in aide:
 		for k in 2:
 			var l := Label.new()
-			l.text = ligne[k]
+			Touches.ecrire(l, ligne[k])
 			l.add_theme_color_override("font_color", [Jeu.JOUEUR, Jeu.TEXTE_DOUX][k])
 			g.add_child(l)
 	return g

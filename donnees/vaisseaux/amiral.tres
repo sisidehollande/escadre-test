@@ -25,3 +25,5 @@ capacite = 1
 recharge_capacite = 22.0
 degats_lance = 420.0
 charge_lance = 0.7
+leurres = 3
+paillettes = 3

@@ -734,7 +734,9 @@ func _fiche_arme(v: VBoxContainer) -> void:
 	if a.perce > 0: effets.append(("%d rebonds" if a.type == DonneesArme.Type.ARC else "Traverse %d") % a.perce)
 	if a.brulure > 0.0: effets.append("Feu %d/s" % int(a.brulure))
 	if a.ionisation > 0.0: effets.append("Ralentit %.1f s" % a.ionisation)
-	if a.type == DonneesArme.Type.MISSILE: effets.append("Guidé")
+	if a.type == DonneesArme.Type.MISSILE: effets.append(["Guidé", "Suit la chaleur", "Suit l'image", "Radar", "Radar du vaisseau", "Suit le viseur"][a.guidage])
+	if a.verrouillage > 0.0: effets.append("Verrouille en %.1f s" % a.verrouillage)
+	if a.antimissile: effets.append("Abat les missiles")
 	v.add_child(_label("   ".join(effets) if not effets.is_empty() else "Aucun effet spécial", a.couleur))
 	var achat := _bouton(v, ("Acheter : %d cr" if not possede else "En acheter un autre : %d cr") % prix if not possede or _module_vu != "" else "Tu as cette arme", "Une arme de vaisseau se pose ensuite dans l'atelier.", func() -> void:
 		if Profil.acheter_module(_module_vu) if _module_vu != "" else Profil.acheter_arme(id):
@@ -796,7 +798,7 @@ func _equipements(v: VBoxContainer) -> void:
 		h.add_child(n)
 		var l := Profil.armes_montees(m)
 		for i in l.size():
-			_bouton(h, "%d  %s" % [i + 1, Armurerie.fiche(l[i]).nom if l[i] != "" else "vide"], "Touche %d quand tu conduis" % (i + 1), func() -> void:
+			_bouton(h, "%d  %s" % [i + 1, Armurerie.fiche(l[i]).nom if l[i] != "" else "vide"], "Touche %s quand tu conduis" % Touches.nom("arme_%d" % (i + 1)), func() -> void:
 				Profil.changer_arme(m, i)
 				_achat_fait(), 132)
 	d.custom_minimum_size.y = minf(g.get_child_count() * 18.0, 54.0)

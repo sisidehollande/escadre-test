@@ -10,7 +10,8 @@ const PENTE_MAX := 6.5 ## différence de hauteur infranchissable entre deux case
 var trajet: DonneesTrajet
 var nx := 0
 var nz := 0
-var demi := Vector2.ZERO      ## moitié de la carte, en unités
+var demi := Vector2.ZERO      ## moitié du terrain, en unités
+var zone := Vector2.ZERO      ## moitié de la zone de jeu : au-delà, le terrain continue, mais le compte à rebours commence
 var depart := Vector3.ZERO
 var arrivee := Vector3.ZERO
 var caches: Array[Dictionary] = []     ## {pos, noeud, pleine}
@@ -19,7 +20,7 @@ var crevasses: Array[Dictionary] = []  ## {pos, rayon, angle, vue, noeud}
 var _h := PackedFloat32Array()
 var _expo := PackedFloat32Array()
 var _glace := PackedByteArray()
-## Côté d'une case de la grille des chemins, en cases de terrain : 2 sur les grandes cartes, pour rester léger.
+## Côté d'une case de la grille des chemins, en cases de terrain : 2 ou 3 sur les grandes cartes, pour rester léger.
 var _maille := 1
 var _grille := AStarGrid2D.new()
 var _grille_mecha := AStarGrid2D.new() ## les méchas grimpent là où les roues s'arrêtent
@@ -59,7 +60,8 @@ func _etapes(t: DonneesTrajet) -> Array[Callable]:
 	nx = t.longueur
 	nz = t.largeur
 	demi = Vector2(nx, nz) * CASE * 0.5
-	_maille = 2 if nx > 700 else 1
+	zone = demi - Vector2.ONE * (t.bordure if t is DonneesSurface else 0.0)
+	_maille = 3 if nx > 1500 and nx % 3 == 0 and nz % 3 == 0 else (2 if nx > 700 else 1)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = t.graine if t.graine != 0 else randi()
 	var l: Array[Callable] = [_sculpter.bind(rng), _calculer_exposition, _preparer_chemins, _placer_caches.bind(rng), _placer_crevasses.bind(rng)]
@@ -95,10 +97,10 @@ func _placer_gisements(rng: RandomNumberGenerator) -> void:
 	for essai in 4000:
 		if gisements.size() >= s.gisements:
 			break
-		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.88, 0, rng.randf_range(-demi.y, demi.y) * 0.88)
+		var p := Vector3(rng.randf_range(-zone.x, zone.x) * 0.95, 0, rng.randf_range(-zone.y, zone.y) * 0.95)
 		if gisements.size() < s.gisements_visibles: # les premiers sont près du point d'arrivée
 			p = depart + Vector3(rng.randf_range(-620, 620), 0, rng.randf_range(-620, 620))
-		if dans_un_poste(p, 60.0) or not praticable(p, 5) or sur_glace(p) or absf(p.x) > demi.x - 120.0 or absf(p.z) > demi.y - 120.0:
+		if dans_un_poste(p, 60.0) or not praticable(p, 5) or sur_glace(p) or absf(p.x) > zone.x - 120.0 or absf(p.z) > zone.y - 120.0:
 			continue
 		var libre := true
 		for g in gisements:
@@ -115,7 +117,7 @@ func _placer_gisements(rng: RandomNumberGenerator) -> void:
 	for essai in 6000:
 		if nb >= s.filons:
 			break
-		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.9, 0, rng.randf_range(-demi.y, demi.y) * 0.9)
+		var p := Vector3(rng.randf_range(-zone.x, zone.x) * 0.95, 0, rng.randf_range(-zone.y, zone.y) * 0.95)
 		if nb == 0:
 			p = depart + Vector3(rng.randf_range(-700, 700), 0, rng.randf_range(-700, 700))
 		if praticable(p, 1) or _grille_mecha.is_point_solid(_noeud(p)) or sur_glace(p):
@@ -136,7 +138,7 @@ func postes() -> Array:
 	if _postes.is_empty() and trajet is DonneesSurface:
 		for id: String in trajet.postes:
 			var f: DonneesPoste = load("res://donnees/postes/%s.tres" % id)
-			_postes.append([f, Vector3(f.place.x * demi.x, 0, f.place.y * demi.y)])
+			_postes.append([f, Vector3(f.place.x * zone.x, 0, f.place.y * zone.y)])
 	return _postes
 
 func dans_un_poste(p: Vector3, marge := 0.0) -> bool:
@@ -189,8 +191,7 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 			lacs.append([[0.17, 0.80, 0.42][i] + rng.randf_range(-0.05, 0.05), [0.30, 0.34, 0.12][i] + rng.randf_range(-0.04, 0.04), rng.randf_range(0.05, 0.085), rng.randf_range(0.045, 0.075)])
 	_sc["lacs"] = lacs
 	_colonnes.resize(nx)
-	var tache := WorkerThreadPool.add_group_task(_sculpter_colonne, nx, _fils(), not discret)
-	WorkerThreadPool.wait_for_group_task_completion(tache)
+	_ensemble(_sculpter_colonne, nx)
 	if annule:
 		return
 	for c in _colonnes:
@@ -289,19 +290,40 @@ func _calculer_exposition() -> void:
 		for z in nz:
 			ligne += _h[x * nz + z]
 			somme[(x + 1) * l + z + 1] = somme[x * l + z + 1] + ligne
-	_expo.resize(nx * nz)
+	_sc["somme"] = somme
+	_colonnes.resize(nx)
+	_ensemble(_exposer_colonne, nx)
+	_expo.clear()
+	if annule:
+		return
+	for c in _colonnes:
+		_expo.append_array(c)
+	_colonnes.clear()
+	_sc.erase("somme")
+
+## Fait n calculs en parallèle, et attend la fin.
+func _ensemble(quoi: Callable, n: int) -> void:
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(quoi, n, _fils(), not discret))
+
+func _exposer_colonne(x: int) -> void:
+	if annule:
+		return
+	var somme: PackedFloat32Array = _sc.somme
+	var l := nz + 1
 	var r := 14
-	for x in nx:
-		if annule:
-			return
-		var a := maxi(x - r, 0)
-		var b := mini(x + r + 1, nx)
-		for z in nz:
-			var c := maxi(z - r, 0)
-			var d := mini(z + r + 1, nz)
-			var moy := (somme[b * l + d] - somme[a * l + d] - somme[b * l + c] + somme[a * l + c]) / ((b - a) * (d - c))
-			var alti := clampf((_h[x * nz + z] - 60.0) / 160.0, -0.2, 0.5)
-			_expo[x * nz + z] = clampf(0.5 + (_h[x * nz + z] - moy) / 34.0 + alti, 0.0, 1.0)
+	var a := maxi(x - r, 0) * l
+	var b := mini(x + r + 1, nx) * l
+	var large := (b - a) / l
+	var i := x * nz
+	var s := PackedFloat32Array()
+	s.resize(nz)
+	for z in nz:
+		var c := maxi(z - r, 0)
+		var d := mini(z + r + 1, nz)
+		var y := _h[i + z]
+		var moy := (somme[b + d] - somme[a + d] - somme[b + c] + somme[a + c]) / (large * (d - c))
+		s[z] = clampf(0.5 + (y - moy) / 34.0 + clampf((y - 60.0) / 160.0, -0.2, 0.5), 0.0, 1.0)
+	_colonnes[x] = s
 
 func _preparer_chemins() -> void:
 	var gx := nx / _maille
@@ -316,27 +338,25 @@ func _preparer_chemins() -> void:
 	var raide := PackedByteArray()
 	raide.resize(gx * gz)
 	var bord := ceili(4.0 / _maille)
+	_colonnes.resize(gx)
+	_ensemble(_mesurer_pentes.bind(bord), gx)
+	if annule:
+		return
 	for x in range(bord, gx - bord):
-		if annule:
-			return
+		var pentes: PackedFloat32Array = _colonnes[x]
 		for z in range(bord, gz - bord):
-			var p := 0.0 # la plus forte pente des cases de terrain qu'elle couvre
-			var mortel := false
-			for a in _maille:
-				for b in _maille:
-					var i := (x * _maille + a) * nz + z * _maille + b
-					p = maxf(p, maxf(absf(_h[i + nz] - _h[i - nz]), absf(_h[i + 1] - _h[i - 1])) * 0.5)
-					mortel = mortel or _glace[i] == 1 and not trajet.lac_praticable
-			if p > PENTE_MECHA or mortel:
+			var p := absf(pentes[z])
+			if p > PENTE_MECHA:
 				_grille_mecha.set_point_solid(Vector2i(x, z))
 			else:
 				_grille_mecha.set_point_weight_scale(Vector2i(x, z), 1.0 + p * 0.22)
-			if p > PENTE_MAX or mortel:
+			if p > PENTE_MAX or pentes[z] < 0.0:
 				raide[x * gz + z] = 1
 			else:
 				_grille.set_point_weight_scale(Vector2i(x, z), 1.0 + p * 0.55)
+	_colonnes.clear()
 	# marge : un camion est plus large qu'une case
-	var marge := [0, 1, -1, gz, -gz, 2, -2, 2 * gz, -2 * gz, gz + 1, gz - 1, 1 - gz, -gz - 1] if _maille == 1 else [0, 1, -1, gz, -gz]
+	var marge := [0, 1, -1, gz, -gz, 2, -2, 2 * gz, -2 * gz, gz + 1, gz - 1, 1 - gz, -gz - 1] if _maille == 1 else ([0, 1, -1, gz, -gz] if _maille == 2 else [0]) # maille de 3 : la marge est déjà dans la mesure
 	for x in gx:
 		for z in gz:
 			var pris := x < bord or z < bord or x > gx - bord - 1 or z > gz - bord - 1
@@ -350,12 +370,45 @@ func _preparer_chemins() -> void:
 			if pris:
 				_grille.set_point_solid(Vector2i(x, z))
 
+## La plus forte pente sous chaque case d'une colonne de la grille des chemins. 99 = lac mortel, négatif = trop près d'une paroi.
+func _mesurer_pentes(x: int, bord: int) -> void:
+	var gz := nz / _maille
+	var s := PackedFloat32Array()
+	s.resize(gz)
+	_colonnes[x] = s
+	if annule or x < bord or x >= nx / _maille - bord:
+		return
+	var lac_mortel := not trajet.lac_praticable
+	for z in range(bord, gz - bord):
+		var p := 0.0
+		for a in _maille:
+			var i := (x * _maille + a) * nz + z * _maille
+			for b in _maille:
+				p = maxf(p, maxf(absf(_h[i + nz] - _h[i - nz]), absf(_h[i + 1] - _h[i - 1])) * 0.5)
+				if lac_mortel and _glace[i] == 1:
+					p = 99.0
+				i += 1
+		if _maille == 3 and p <= PENTE_MAX:
+			for a in range(-1, 4):
+				var i := (x * _maille + a) * nz + z * _maille - 1
+				for b in 5:
+					if absf(_h[i + nz] - _h[i - nz]) > PENTE_MAX * 2.0 or absf(_h[i + 1] - _h[i - 1]) > PENTE_MAX * 2.0 or lac_mortel and _glace[i] == 1:
+						s[z] = -p - 0.001
+						break
+					i += 1
+				if s[z] < 0.0:
+					break
+			if s[z] < 0.0:
+				continue
+		s[z] = p
+	_colonnes[x] = s
+
 func _placer_caches(rng: RandomNumberGenerator) -> void:
 	for i in trajet.caches:
-		var cx := lerpf(-demi.x + 700.0, demi.x - 600.0, (i + 0.5) / trajet.caches)
+		var cx := lerpf(-zone.x + 700.0, zone.x - 600.0, (i + 0.5) / trajet.caches)
 		for essai in 60:
 			# une sur deux en hauteur, une sur deux en bas
-			var z := rng.randf_range(-demi.y * 0.85, -demi.y * 0.2) if i % 2 == 0 else rng.randf_range(-demi.y * 0.1, demi.y * 0.8)
+			var z := rng.randf_range(-zone.y * 0.85, -zone.y * 0.2) if i % 2 == 0 else rng.randf_range(-zone.y * 0.1, zone.y * 0.8)
 			var p := Vector3(cx + rng.randf_range(-190, 190), 0, z)
 			if not praticable(p, 3) or dans_un_poste(p, 40.0) or not trajet is DonneesSurface and chemin(depart, p).is_empty():
 				continue
@@ -368,7 +421,7 @@ func _placer_crevasses(rng: RandomNumberGenerator) -> void:
 	var essais := 0
 	while crevasses.size() < trajet.crevasses and essais < 6000:
 		essais += 1
-		var p := Vector3(rng.randf_range(-demi.x + 560.0, demi.x - 520.0), 0, rng.randf_range(-demi.y * 0.9, demi.y * 0.93))
+		var p := Vector3(rng.randf_range(-zone.x + 560.0, zone.x - 520.0), 0, rng.randf_range(-zone.y * 0.9, zone.y * 0.93))
 		var sur_glace := _glace[_case(p)] == 1
 		if not sur_glace and rng.randf() < 0.86: # surtout sur le lac
 			continue
@@ -507,15 +560,19 @@ func _poser(nom: String, p: Vector3, angle: float, echelle: float) -> MeshInstan
 	return n
 
 # ------------------------------------------------------------------ maillage en marches
-## Une grande carte s'affiche en trois finesses selon la distance : cases de 8, de 16, puis de 32 unités.
+## Une grande carte s'affiche en quatre finesses selon la distance : cases de 8, de 16, de 32, puis de 64 unités.
 ## Le détail se calcule dans d'autres fils, au fur et à mesure que l'on avance.
-const FINESSES := [1, 2, 4]
+const FINESSES := [1, 2, 4, 8]
+const LOIN := 3 ## la plus grossière, toujours prête
 @export var distance_detail := 1150.0
 @export var distance_moyenne := 2700.0
+@export var distance_grossiere := 4600.0
 
 var _progressif := false       ## faux sur les petites cartes : tout est affiché en détail
-var _blocs: Array[Dictionary] = [] ## {centre, noeuds: [détail, moyen, loin], veut, montre}
+var _blocs: Array[Dictionary] = [] ## {centre, noeuds: un par finesse, veut, montre}
 var _bz := 0
+var _fins := {}                ## blocs affichés plus finement que LOIN
+var _horizon: Array = []       ## terrain très grossier autour de la carte : le monde ne s'arrête pas au bord
 var _verrou := Mutex.new()
 var _prets: Array = []         ## maillages calculés, à afficher : [bloc, finesse, tableaux]
 var _en_cours := 0
@@ -527,26 +584,38 @@ func _calculer_maillage() -> void:
 	_bz = ceili(float(nz) / BLOC)
 	_progressif = nx > 700
 	_tableaux.resize(bx * _bz)
-	var tache := WorkerThreadPool.add_group_task(_calculer_bloc, bx * _bz, _fils(), not discret)
-	WorkerThreadPool.wait_for_group_task_completion(tache)
+	_ensemble(_calculer_bloc, bx * _bz)
+	if _progressif and not annule:
+		_horizon = _tailler_horizon()
 
 func _calculer_bloc(num: int) -> void:
 	if annule:
 		return
-	var pres := _centre_bloc(num).distance_to(Vector3(depart.x, 0, depart.z)) < 700.0
-	_tableaux[num] = [_tailler(num, 0) if not _progressif or pres else null, _tailler(num, 2) if _progressif else null]
+	var d := _centre_bloc(num).distance_to(Vector3(depart.x, 0, depart.z))
+	_tableaux[num] = [_tailler(num, 0) if not _progressif or d < 700.0 else null, _tailler(num, 2) if _progressif and d < 3400.0 else null, _tailler(num, LOIN) if _progressif else null]
 
 func _centre_bloc(num: int) -> Vector3:
 	return Vector3(((num / _bz) + 0.5) * BLOC * CASE - demi.x, 0, ((num % _bz) + 0.5) * BLOC * CASE - demi.y)
 
 func _afficher_maillage() -> void:
 	for num in _tableaux.size():
-		_blocs.append({"centre": _centre_bloc(num), "noeuds": [null, null, null], "veut": 0, "montre": -1})
+		_blocs.append({"centre": _centre_bloc(num), "noeuds": [null, null, null, null], "veut": 0, "montre": -1})
+		if _tableaux[num][2]:
+			_monter_bloc(num, LOIN, _tableaux[num][2])
 		if _tableaux[num][1]:
 			_monter_bloc(num, 2, _tableaux[num][1])
 		if _tableaux[num][0]:
 			_monter_bloc(num, 0, _tableaux[num][0])
 	_tableaux.clear()
+	if not _horizon.is_empty():
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _horizon)
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		n.material_override = matiere
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		_horizon = []
 
 func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
 	var m := ArrayMesh.new()
@@ -554,7 +623,7 @@ func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
 	var n := MeshInstance3D.new()
 	n.mesh = m
 	n.material_override = matiere
-	if finesse == 2:
+	if finesse >= 2:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
 	_blocs[num].noeuds[finesse] = n
@@ -563,10 +632,14 @@ func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
 ## Un seul niveau visible à la fois.
 func _montrer(num: int, finesse: int) -> void:
 	var b := _blocs[num]
-	for k in 3:
+	for k in FINESSES.size():
 		if b.noeuds[k]:
 			b.noeuds[k].visible = k == finesse
 	b.montre = finesse
+	if finesse == LOIN:
+		_fins.erase(num)
+	else:
+		_fins[num] = true
 
 func _process(delta: float) -> void:
 	if not _progressif or _blocs.is_empty():
@@ -597,11 +670,21 @@ func _process(delta: float) -> void:
 func _choisir_finesses(oeil: Vector3) -> void:
 	var attente := []
 	var haut := maxf(oeil.y - 300.0, 0.0)
-	for num in _blocs.size():
+	var cote := BLOC * CASE
+	var tour := ceili((distance_grossiere + 200.0) / cote) + 1
+	var cx := floori((oeil.x + demi.x) / cote)
+	var cz := floori((oeil.z + demi.y) / cote)
+	var autour := {} # seulement les blocs proches, et ceux qu'il faut encore rendre grossiers
+	for x in range(maxi(cx - tour, 0), mini(cx + tour + 1, ceili(float(nx) / BLOC))):
+		for z in range(maxi(cz - tour, 0), mini(cz + tour + 1, _bz)):
+			autour[x * _bz + z] = true
+	autour.merge(_fins)
+	var seuils := [distance_detail, distance_moyenne, distance_grossiere]
+	for num: int in autour:
 		var b := _blocs[num]
 		var d := Vector3(oeil.x - b.centre.x, haut, oeil.z - b.centre.z).length()
-		var f := 0 if d < distance_detail else (1 if d < distance_moyenne else 2)
-		if b.montre == f - 1 and d < (distance_detail if f == 1 else distance_moyenne) + 200.0:
+		var f := 0 if d < distance_detail else (1 if d < distance_moyenne else (2 if d < distance_grossiere else LOIN))
+		if b.montre == f - 1 and d < seuils[f - 1] + 200.0:
 			f = b.montre # on ne change pas d'avis pour quelques mètres
 		b.veut = f
 		if b.montre != f:
@@ -609,9 +692,10 @@ func _choisir_finesses(oeil: Vector3) -> void:
 				_montrer(num, f)
 			else:
 				attente.append([d, num, f])
-		if d > distance_detail + 1500.0 and b.noeuds[0] and b.montre != 0: # le détail d'un coin quitté depuis longtemps
-			b.noeuds[0].queue_free()
-			b.noeuds[0] = null
+		for k in 2: # le détail d'un coin quitté depuis longtemps
+			if d > seuils[k] + 1500.0 and b.noeuds[k] and b.montre != k:
+				b.noeuds[k].queue_free()
+				b.noeuds[k] = null
 	attente.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
 	for a in attente:
 		if _en_cours >= 14:
@@ -690,6 +774,67 @@ func _tailler(num: int, finesse: int) -> Array:
 				for j in 4:
 					nor.append([Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][c])
 					cou.append(roche)
+					uvs.append(Vector2.ZERO)
+				ind.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = som
+	tab[Mesh.ARRAY_NORMAL] = nor
+	tab[Mesh.ARRAY_COLOR] = cou
+	tab[Mesh.ARRAY_TEX_UV] = uvs
+	tab[Mesh.ARRAY_INDEX] = ind
+	return tab
+
+## Le paysage au-delà du terrain, en cases de 128 unités. On ne peut pas y aller : il ferme l'horizon.
+const LARGEUR_HORIZON := 34
+func _tailler_horizon() -> Array:
+	var pas := 16
+	var gx := nx / pas
+	var gz := nz / pas
+	var l := LARGEUR_HORIZON
+	var haut := PackedFloat32Array()
+	var lz := gz + l * 2 + 2
+	haut.resize((gx + l * 2 + 2) * lz)
+	for x in range(-l - 1, gx + l + 1):
+		for z in range(-l - 1, gz + l + 1):
+			var cx := x * pas + pas / 2
+			var cz := z * pas + pas / 2
+			var bx := clampi(cx, 0, nx - 1)
+			var bz := clampi(cz, 0, nz - 1)
+			var d := Vector2(cx - bx, cz - bz).length() / 90.0
+			var crete := maxf(1.0 - absf(_sc.mont.get_noise_2d(cx, cz)) * 2.4 - 0.28, 0.0)
+			var y: float = 52.0 + _sc.ondul.get_noise_2d(cx, cz) * 34.0 + _sc.large.get_noise_2d(cx, cz) * 46.0 + trajet.hauteur_montagnes * 1.4 * pow(crete, 1.7)
+			haut[(x + l + 1) * lz + z + l + 1] = snappedf(maxf(lerpf(_h[bx * nz + bz] - 6.0, y, smoothstep(0.0, 1.0, d)), 4.0), PAS)
+	var som := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var cou := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var ind := PackedInt32Array()
+	var cote := pas * CASE
+	var tons := [trajet.sol_1, trajet.sol_2, trajet.sol_3]
+	for x in range(-l, gx + l):
+		for z in range(-l, gz + l):
+			if x >= 0 and x < gx and z >= 0 and z < gz:
+				continue
+			var i := (x + l + 1) * lz + z + l + 1
+			var y := haut[i]
+			var px := x * cote - demi.x
+			var pz := z * cote - demi.y
+			var teinte: Color = tons[clampi(int((y - 30.0) / 34.0), 0, 2)]
+			var faces := [[Vector3.UP, Vector3(px, y, pz), Vector3(px + cote, y, pz), Vector3(px + cote, y, pz + cote), Vector3(px, y, pz + cote)]]
+			for c in 4:
+				var bas: float = haut[i + [lz, -lz, 1, -1][c]]
+				if bas >= y:
+					continue
+				var a: Vector3 = [Vector3(px + cote, y, pz + cote), Vector3(px, y, pz), Vector3(px, y, pz + cote), Vector3(px + cote, y, pz)][c]
+				var b: Vector3 = [Vector3(px + cote, y, pz), Vector3(px, y, pz + cote), Vector3(px + cote, y, pz + cote), Vector3(px, y, pz)][c]
+				faces.append([[Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][c], a, b, Vector3(b.x, bas, b.z), Vector3(a.x, bas, a.z)])
+			for f in faces:
+				var k := som.size()
+				for j in 4:
+					som.append(f[j + 1])
+					nor.append(f[0])
+					cou.append(teinte if f[0] == Vector3.UP else trajet.roche_2)
 					uvs.append(Vector2.ZERO)
 				ind.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 	var tab := []

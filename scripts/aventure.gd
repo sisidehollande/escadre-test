@@ -45,6 +45,8 @@ var reste_evenement := 0.0            ## temps avant la fin (ou le début, penda
 var alerte_eruption := 0.0
 var a_l_abri := true
 var raid_menace := 0.0                ## temps laissé par les bandits pour payer
+var limite := Limite.new()            ## compte à rebours quand on sort du secteur
+var _cause := ""                      ## ce qui a détruit le vaisseau, si ce n'est ni un tir ni l'asphyxie
 var _bandits: Array[Vaisseau] = []
 var _prochain_evenement := 90.0
 var _prochain_raid := 100.0
@@ -260,7 +262,7 @@ func repartir() -> void:
 	piloter(vaisseau)
 	message.emit("%s, départ autorisé" % c.fiche.nom, Jeu.VERT)
 	if bilan.forage > 0.0:
-		conseil("mine", "Approche un astéroïde et tiens le clic gauche sur sa faille brillante")
+		conseil("mine", "Approche un astéroïde et garde {tirer} enfoncé sur sa faille brillante")
 
 ## Une balise plantée sur chaque planète où le joueur a une base : planète -> balise.
 var balises := {}
@@ -333,7 +335,7 @@ func lancer_ou_apponter() -> void:
 			_ranger_vaisseau(v)
 		return
 	if principal.armature.genre_mort(DonneesModule.Genre.PONT):
-		message.emit("Pont d'envol en panne : répare (H)", Jeu.ENNEMI)
+		message.emit(Touches.texte("Pont d'envol en panne : répare ({reparer})"), Jeu.ENNEMI)
 		Sons.jouer("refus")
 		return
 	var cote := principal.avant().rotated(Vector3.UP, PI / 2.0 if l[0] % 2 else -PI / 2.0)
@@ -342,7 +344,7 @@ func lancer_ou_apponter() -> void:
 	effets.onde(v.position, 60.0, Jeu.JOUEUR)
 	Sons.jouer("largage")
 	piloter(v)
-	conseil("escorte", "Les autres t'escortent. Tab : changer, L : rentrer au pont")
+	conseil("escorte", "Les autres t'escortent. {changer} : changer, {lancer} : rentrer au pont")
 
 func _ranger_vaisseau(v: Vaisseau) -> void:
 	if v.escadrille:
@@ -387,7 +389,7 @@ func masse_relative() -> float:
 func conseil(cle: String, texte: String) -> void:
 	if not Profil.primes.has("conseil:" + cle):
 		Profil.primes["conseil:" + cle] = true
-		message.emit(texte, Jeu.JOUEUR)
+		message.emit(Touches.texte(texte), Jeu.JOUEUR)
 
 func _appliquer_bonus(_v: Vaisseau, _neuf := false) -> void:
 	pass # les caractéristiques viennent du dessin
@@ -466,11 +468,17 @@ func _process(delta: float) -> void:
 	_voyager(delta)
 	_ambiance(delta)
 	if en_descente or fini or not is_instance_valid(vaisseau) or not vaisseau.vivant:
+		limite.arreter()
 		return
 	for n in Profil.avancer_colonies(delta):
 		message.emit(n[0], n[1])
 		Sons.jouer("alerte" if n[1] == Jeu.ENNEMI else "achat", 0.6)
 	_survivre(delta)
+	if limite.suivre(vaisseau.position, Vector3(secteur.taille * 0.5, vaisseau.plafond(), secteur.taille * 0.5), delta):
+		_cause = "Tu as quitté la zone."
+		limite.arreter()
+		vaisseau.coque = 0.0
+		vaisseau._mourir()
 	if fini or not is_instance_valid(vaisseau) or not vaisseau.vivant:
 		return
 	_approcher_monde(delta)
@@ -495,7 +503,7 @@ func _approcher_monde(delta: float) -> void:
 	if a.is_empty():
 		return
 	var h := Terrain.altitude_sur(a, vaisseau.position) - vaisseau.demi_long * 0.5
-	if h < 2400.0 and refus_vaisseau(vaisseau, a.fiche) == "":
+	if h < 4200.0 and refus_vaisseau(vaisseau, a.fiche) == "":
 		preparer_surface(a.fiche)
 	if h > Terrain.ORBITE * 0.75:
 		_entree_prete = true
@@ -561,10 +569,10 @@ func _survivre(delta: float) -> void:
 	vaisseau.bonus_moteur = 1.0 if Profil.carburant > 0.0 else 0.3 # à sec, il reste les moteurs auxiliaires
 	if Profil.carburant <= 0.0:
 		vaisseau.boost = 0.0
-	for k in [[Profil.oxygene / reserves.oxygene, "air", "Oxygène bas : rentre, ou recycle de la glace (R)"], [Profil.carburant / reserves.carburant, "carburant", "Carburant bas : rentre, ou recycle de la glace (R)"]]:
+	for k in [[Profil.oxygene / reserves.oxygene, "air", "Oxygène bas : rentre, ou recycle de la glace ({recycler})"], [Profil.carburant / reserves.carburant, "carburant", "Carburant bas : rentre, ou recycle de la glace ({recycler})"]]:
 		if k[0] < 0.25 and not _conseils.has(k[1]):
 			_conseils[k[1]] = true
-			message.emit(k[2], Jeu.ENNEMI)
+			message.emit(Touches.texte(k[2]), Jeu.ENNEMI)
 			Sons.jouer("alerte", 0.7)
 		elif k[0] > 0.4:
 			_conseils.erase(k[1])
@@ -603,7 +611,7 @@ func peut_reparer() -> bool:
 func _reparer_en_vol(delta: float) -> void:
 	var a := vaisseau.armature
 	if a.en_feu():
-		conseil("feu", "Au feu ! Touche H : l'équipage l'éteint, même en vol")
+		conseil("feu", "Au feu ! Touche {reparer} : l'équipage l'éteint, même en vol")
 	if not vaisseau.repare or not peut_reparer():
 		return
 	if a.a_reparer(_moyens()) == null:
@@ -694,7 +702,7 @@ func outil_en_panne() -> String:
 	if not outil in [Outil.FOREUSE, Outil.GRAPPIN]:
 		return ""
 	var genre := DonneesModule.Genre.FOREUSE if outil == Outil.FOREUSE else DonneesModule.Genre.GRAPPIN
-	return "%s en panne : répare (H)" % NOMS_OUTILS[outil] if vaisseau.armature.genre_mort(genre) else ""
+	return Touches.texte("%s en panne : répare ({reparer})") % NOMS_OUTILS[outil] if vaisseau.armature.genre_mort(genre) else ""
 
 ## Portée des ordres donnés aux drones.
 const PORTEE_DRONES := 900.0
@@ -918,6 +926,9 @@ func valeur_soute() -> int:
 		t += Profil.ressource(id).prix * int(Profil.cale[id])
 	return t
 
+func radars_brouilles() -> bool:
+	return evenement == Evenement.IONIQUE
+
 func _suivre_raid(delta: float) -> void:
 	_bandits = _bandits.filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.vivant)
 	if not _bandits.is_empty() and flotte_invisible() and not _bandits.any(func(b: Vaisseau) -> bool: return b.ordre == Vaisseau.Ordre.ATTAQUER):
@@ -993,7 +1004,7 @@ func _attaquer_joueur() -> void:
 		if not vaisseau.invisible_pour(b.position):
 			b.attaquer(vaisseau)
 	message.emit("Les bandits attaquent !", Jeu.ENNEMI)
-	conseil("canons", "Molette ou touche 1 : prends les canons. E : turbo pour fuir")
+	conseil("canons", "{suivante} ou {arme_1} : prends les canons. {turbo} : turbo pour fuir")
 
 func _detecter() -> void:
 	super()
@@ -1043,6 +1054,7 @@ func _perdre(v: Vaisseau) -> void:
 	if en_vol.is_empty():
 		_naufrage()
 		return
+	_cause = ""
 	message.emit("Vaisseau perdu : %s. Le port pourra le reconstruire" % v.fiche.nom, Jeu.ENNEMI)
 	if v == principal: # l'amiral est perdu : le petit continue avec ses propres réserves
 		principal = en_vol.values()[0]
@@ -1083,12 +1095,13 @@ func _naufrage() -> void:
 	fini = true
 	vaisseau.gachette = false
 	commandes.rendre_commandes()
-	var cause := "Tu as manqué d'oxygène." if Profil.oxygene <= 0.0 else "Ta coque n'a pas tenu."
-	if Reseau.actif() and Reseau.joueurs.has(vaisseau.dernier_tireur) and vaisseau.temps_tireur > Reseau.horloge() - 15.0:
+	var cause := _cause if _cause != "" else ("Tu as manqué d'oxygène." if Profil.oxygene <= 0.0 else "Ta coque n'a pas tenu.")
+	if _cause == "" and Reseau.actif() and Reseau.joueurs.has(vaisseau.dernier_tireur) and vaisseau.temps_tireur > Reseau.horloge() - 15.0:
 		cause = "%s t'a détruit." % Reseau.pseudo_de(vaisseau.dernier_tireur)
 	await get_tree().create_timer(2.4, false).timeout
 	if not is_inside_tree(): # le joueur est retourné au menu en route
 		return
+	_cause = ""
 	Profil.naufrage()
 	interface.naufrage(cause)
 
@@ -1133,11 +1146,11 @@ func refus_descente(v: Vaisseau) -> String:
 func refus_vaisseau(v: Vaisseau, f: DonneesSurface) -> String:
 	var g: DonneesGabarit = Profil.flotte[v.get_meta("numero")].plan.fiche_gabarit()
 	if v.armature.poussee() < 0.35:
-		return "Moteurs trop abîmés pour descendre : répare d'abord (H)"
+		return Touches.texte("Moteurs trop abîmés pour descendre : répare d'abord ({reparer})")
 	if g.orbite_seulement:
-		return "%s reste en orbite : lance un vaisseau du pont (L)" % v.fiche.nom
+		return Touches.texte("%s reste en orbite : lance un vaisseau du pont ({lancer})") % v.fiche.nom
 	if not g.se_pose and not Profil.astroports.has(Profil.planete_id(f)):
-		return "%s est trop grand : il faut un astroport, ou lance un petit vaisseau (L)" % v.fiche.nom
+		return Touches.texte("%s est trop grand : il faut un astroport, ou lance un petit vaisseau ({lancer})") % v.fiche.nom
 	return ""
 
 func descendre() -> void:

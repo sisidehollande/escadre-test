@@ -226,6 +226,24 @@ def bastion():
     d.paire("12_reservoir", 17, 96, 4); d.paire("12_reservoir", 17, 103, 4); d.paire("13_oxygene", 32, 103, 4); d.module("07_foreuse_magma", 41, 104); d.module("08_grappin", 48, 105)
     d.finir("n_bastion", "Bastion")
 
+def sagaie():
+    """Vedette lance-missiles : une lame, et deux râteliers de missiles qui avancent de chaque côté."""
+    d = Navire("h_vedette", 56, 96)
+    d.forme([(0, 6), (3, 10), (6, 26), (8, 40), (9, 70), (6, 82), (0, 82)], CLAIR, True, 4)
+    d.forme([(12, 14), (19, 10), (24, 18), (25, 48), (22, 62), (13, 60), (11, 40)], (12, 14, 16), True, 3)
+    for y in (24, 38, 52): d.forme([(5, y), (14, y - 1), (14, y + 4), (5, y + 6)], (11, 12, 13), True, 2, False)
+    d.forme([(8, 60), (20, 72), (21, 80), (13, 78), (8, 76)], ACIER, True, 2, False)
+    d.plaques(150, [13, 15, 15, 16, 16, 17, 20], 21)
+    d.trait(12, 14, 13, 24, 26); d.trait(56, 58, 12, 24, 26); d.trait(74, 76, 10, 21, 26)
+    d.trait(20, 24, 0, 3, CYAN, 6); d.trait(24, 25, 0, 4, 11); d.trait(16, 17, 18, 20, ROUGE_L); d.hublots(30, 76, 2, (4, 7), [ORANGE, JAUNE, 12], 8)
+    d.paire("02_moteur_comete@2_voltane", 6, 80, 6); d.paire("02_moteur_comete@2_voltane", 19, 78, 6)
+    d.paire("2b_missile_chaleur", 7, 19, 5); d.paire("2c_missile_infrarouge", 6, 26, 6); d.paire("2d_missile_radar", 6, 34, 6); d.paire("2f_missile_filoguide", 7, 44, 6)
+    d.module("2e_missile_lourd", 24, 32); d.module("03_canon_leger@4_cerbere", 26, 12)
+    d.paire("05_laser", 5, 56, 4); d.module("11_bouclier@4_cerbere", 25, 44); d.module("11_bouclier@4_cerbere", 25, 51)
+    d.paire("2g_lance_leurres", 6, 70, 4); d.module("2h_lance_paillettes", 26, 58); d.module("2h_lance_paillettes", 26, 63)
+    d.module("12_reservoir", 25, 67); d.module("15_scanner", 26, 26); d.module("06_foreuse_taupe", 26, 74)
+    d.finir("o_sagaie", "Sagaie")
+
 GABARITS = {
     "7_intercepteur": dict(nom="Intercepteur", description="Le plus vif de tous, presque rien dans le réservoir. Fait pour chasser en meute.", largeur=32, longueur=36, pixels=420, prix=950, plan="e_harpie", coque=0.6, vitesse=1.75, virage=1.5, degats=1.15, soute=0.3, autonomie=0.6, encombrement=1),
     "8_chasseur_lourd": dict(nom="Chasseur lourd", description="Bouclier, torpilles et drone de secours : il part loin et il revient.", largeur=44, longueur=46, pixels=900, prix=2100, plan="f_requin", coque=1.15, virage=1.45, degats=1.25, soute=0.5, bouclier=1.2, encombrement=2),
@@ -235,6 +253,7 @@ GABARITS = {
     "c_explorateur": dict(nom="Explorateur", description="Un laboratoire volant : boucliers renforcés, capteurs à longue portée, vivres pour des mois.", largeur=72, longueur=72, echelle=1.15, pixels=2150, prix=4800, plan="j_sextant", vitesse=0.85, virage=0.95, degats=0.8, soute=1.3, bouclier=1.5, capteurs=1.6, autonomie=2.0, encombrement=0),
     "d_raider": dict(nom="Raider", description="S'approche camouflé, frappe à la torpille, disparaît. Ne supporte pas un long combat.", largeur=36, longueur=76, echelle=1.15, pixels=1400, prix=4600, plan="k_murene", coque=0.85, vitesse=1.2, virage=1.3, degats=1.4, soute=0.6, furtif=2.0, encombrement=0),
     "e_escorteur": dict(nom="Escorteur", description="Court, épais, et bien trop armé pour sa taille.", largeur=54, longueur=54, echelle=1.1, pixels=1900, prix=5600, plan="l_enclume", coque=1.7, vitesse=0.95, virage=0.9, degats=1.5, soute=0.5, encombrement=0),
+    "h_vedette": dict(nom="Vedette lance-missiles", description="Neuf tubes, tous les guidages, et des leurres plein les flancs. Peu de canons.", largeur=56, longueur=96, echelle=1.15, pixels=3000, prix=6400, plan="o_sagaie", coque=0.95, vitesse=1.15, virage=1.1, degats=1.1, soute=0.5, encombrement=0),
     "f_porteur": dict(nom="Porte-vaisseaux", description="Deux coques, six ponts d'envol. Il ne se bat pas : il envoie les autres.", largeur=92, longueur=116, echelle=1.7, pixels=6200, prix=15000, plan="m_albatros", coque=1.3, vitesse=0.4, virage=0.4, soute=1.6, bouclier=1.2, se_pose=False, encombrement=0),
     "g_cuirasse": dict(nom="Cuirassé", description="Trois proues, trois tourelles géantes. Fait pour affronter un autre géant. Ne quitte jamais l'orbite.", largeur=92, longueur=132, echelle=2.0, pixels=8000, prix=19000, plan="n_bastion", coque=2.0, vitesse=0.25, virage=0.35, degats=1.5, soute=0.6, se_pose=False, orbite_seulement=True, encombrement=0),
 }
@@ -249,6 +268,6 @@ def gabarits():
 
 if __name__ == "__main__":
     gabarits()
-    harpie(); requin(); vagabond(); estafette(); crabe(); sextant(); murene(); enclume(); albatros(); bastion()
+    harpie(); requin(); vagabond(); estafette(); crabe(); sextant(); murene(); enclume(); albatros(); bastion(); sagaie()
     harpie(KAKI, ROUGE_L, "bandit_3_ecorcheur", "Écorcheur", "03_canon_leger")
     enclume((43, 44, 44), 30, "bandit_4_casseur", "Casseur", "@6_rafistole", True)

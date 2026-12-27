@@ -136,7 +136,7 @@ static func _de_marque(base: DonneesModule, q: DonneesMarque) -> DonneesModule:
 	f.chaleur = base.chaleur * q.chaleur
 	if f.genre == g.TUYERE: # c'est un multiplicateur : la marque compte à moitié
 		f.valeur = base.valeur * lerpf(1.0, q.valeur, 0.4)
-	elif not f.genre in [g.BAIE, g.PONT, g.CANON, g.GRAPPIN, g.DRONES]:
+	elif not f.genre in [g.BAIE, g.PONT, g.CANON, g.GRAPPIN, g.DRONES, g.LEURRES, g.PAILLETTES]:
 		f.valeur = base.valeur * q.valeur
 	if f.genre in [g.MOTEUR, g.CHAMBRE, g.TUYERE]:
 		f.conso = base.conso * (q.conso if f.genre != g.TUYERE else lerpf(1.0, q.conso, 0.4))
@@ -380,7 +380,8 @@ func _calculer_bilan() -> Dictionary:
 	var n := nb_pixels()
 	var b := {"pixels": n, "coque": 40.0 + n * 0.55, "masse": 4.0 + n * 0.1, "poussee": 0.0, "soute": 10, "oxygene": 100.0, "carburant": 100.0,
 		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "baies": 0, "canons": 0, "ponts": 0,
-		"conso": 1.0, "chaleur": 0.0, "froid": FROID, "manoeuvre": 0.0, "desaxe": 0.0, "furtif": 0.0, "drones": [] as Array[String]}
+		"conso": 1.0, "chaleur": 0.0, "froid": FROID, "manoeuvre": 0.0, "desaxe": 0.0, "furtif": 0.0, "drones": [] as Array[String],
+		"leurres": Leurres.reglages().salves_de_base.x, "paillettes": Leurres.reglages().salves_de_base.y}
 	var gm := Vector2.ZERO  # centre de masse et centre de poussée, en pixels du plan
 	var gp := Vector2.ZERO
 	var brule := 0.0
@@ -415,6 +416,8 @@ func _calculer_bilan() -> Dictionary:
 			DonneesModule.Genre.PONT: b.ponts += int(f.valeur)
 			DonneesModule.Genre.SCANNER: b.scanner = maxf(b.scanner, f.valeur)
 			DonneesModule.Genre.FURTIF: b.furtif += f.valeur
+			DonneesModule.Genre.LEURRES: b.leurres += roundi(f.valeur)
+			DonneesModule.Genre.PAILLETTES: b.paillettes += roundi(f.valeur)
 			DonneesModule.Genre.DRONES:
 				for i in int(f.valeur):
 					b.drones.append(f.drone)
@@ -463,6 +466,8 @@ func fiche(cle: String) -> DonneesVaisseau:
 	f.recharge_capacite = 9.0
 	f.furtivite = b.furtif
 	f.drones = b.drones
+	f.leurres = b.leurres
+	f.paillettes = b.paillettes
 	var canons := []
 	for m in modules:
 		var d := module(m.id)

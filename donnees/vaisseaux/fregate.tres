@@ -21,3 +21,5 @@ armes = Array[ExtResource("1_usgo1")]([ExtResource("2_x37vp"), ExtResource("3_yb
 capacite = 2
 recharge_capacite = 24.0
 cout = 130
+leurres = 3
+paillettes = 3

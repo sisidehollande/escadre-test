@@ -55,15 +55,10 @@ func rendre_commandes() -> void:
 
 ## Lit la souris et le clavier. Tout se fait à la souris : viser, clic droit pour avancer, clic gauche pour agir.
 static func lire_manette() -> Vector2:
-	var x := float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
-	var y := float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)) - float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
-	if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		y = 1.0
-	return Vector2(x, y)
+	return Vector2(float(Touches.tenue("droite")) - float(Touches.tenue("gauche")), float(Touches.tenue("avancer")) - float(Touches.tenue("reculer")) * float(not Touches.tenue("avancer")))
 
-## Espace monte, Ctrl descend.
 static func lire_montee() -> float:
-	return float(Input.is_physical_key_pressed(KEY_SPACE)) - float(Input.is_physical_key_pressed(KEY_CTRL))
+	return float(Touches.tenue("monter")) - float(Touches.tenue("plonger"))
 
 func _piloter() -> void:
 	var m := conduite
@@ -71,11 +66,11 @@ func _piloter() -> void:
 		rendre_commandes()
 		return
 	m.manette = lire_manette()
-	m.veut_sauter = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE)
-	m.veut_agir = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	m.veut_sauter = Touches.tenue("sauter")
+	m.veut_agir = Touches.tenue("tirer")
 	if m is Porteur:
 		m.montee = lire_montee()
-		m.veut_turbo = Input.is_physical_key_pressed(KEY_E)
+		m.veut_turbo = Touches.tenue("turbo")
 		var haut := deg_to_rad(CameraTactique.pilotage().angle_max)
 		convoi.camera.tourner(_souris, -haut, haut)
 	else:
@@ -86,26 +81,26 @@ func _piloter() -> void:
 func _entree_conduite(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_souris += e.relative
-	elif e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_LEFT and conduite.outil == Machine.Outil.DRONES:
-			(convoi as Surface).commander_drones()
-		elif e.button_index == MOUSE_BUTTON_LEFT and conduite.outil == Machine.Outil.CAPACITE: # foreuse et arme se tiennent, elles
-			if not conduite.volant and not conduite.utiliser_capacite():
+		return
+	if conduite is Porteur and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		conduite.changer_altitude(18.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -18.0)
+		return
+	if Touches.chiffre(e) > 0:
+		conduite.choisir_poste(Touches.chiffre(e) - 1)
+		return
+	match Touches.action(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE):
+		"tirer":
+			if conduite.outil == Machine.Outil.DRONES:
+				(convoi as Surface).commander_drones()
+			elif conduite.outil == Machine.Outil.CAPACITE and not conduite.volant and not conduite.utiliser_capacite(): # foreuse et arme se tiennent, elles
 				Sons.jouer("refus", 0.5)
-		elif not conduite.volant and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			conduite.outil_suivant(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
-		elif conduite is Porteur and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
-			conduite.changer_altitude(18.0 if e.button_index == MOUSE_BUTTON_WHEEL_UP else -18.0)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		if Jeu.chiffre(e) > 0:
-			conduite.choisir_poste(Jeu.chiffre(e) - 1)
-			return
-		match e.physical_keycode:
-			KEY_V:
-				rendre_commandes()
-			KEY_E:
-				if not conduite is Porteur and not conduite.utiliser_capacite():
-					Sons.jouer("refus", 0.6)
+		"precedente", "suivante":
+			conduite.outil_suivant(-1 if Touches.action(e, Touches.MACHINE) == "precedente" else 1)
+		"vue":
+			rendre_commandes()
+		"turbo":
+			if not conduite is Porteur and not conduite.utiliser_capacite():
+				Sons.jouer("refus", 0.6)
 
 func _process(_d: float) -> void:
 	if convoi == null:
@@ -186,7 +181,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if conduite:
 		_entree_conduite(e)
 		return
-	if e is InputEventMouseButton:
+	if e is InputEventMouseButton and e.button_index <= MOUSE_BUTTON_WHEEL_RIGHT:
 		if e.button_index == MOUSE_BUTTON_RIGHT and e.pressed:
 			ordre_aller(convoi.camera.sol_sous(e.position))
 		elif e.button_index == MOUSE_BUTTON_LEFT:
@@ -210,31 +205,28 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and _gauche:
 		cadre_fin = e.position
 		cadre = cadre or cadre_debut.distance_to(e.position) > 4.0
-	elif e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_SPACE:
+	elif Touches.code(e) != 0:
+		match Touches.action(e, Touches.ENSEMBLE):
+			"pause":
 				Jeu.suspendre(not get_tree().paused)
 				Sons.jouer("clic")
-			KEY_E:
+			"turbo":
 				utiliser_capacites()
-			KEY_V:
+			"vue":
 				if selection.is_empty():
 					Sons.jouer("refus")
 				else:
 					conduire(selection[0])
-			KEY_X:
+			"stop":
 				for m in selection:
 					m.arreter()
-			KEY_F:
+			"suivre":
 				var c := convoi.camera
 				c.suivi = null if c.suivi or selection.is_empty() else selection[0]
-			KEY_TAB:
+			"tout":
 				selectionner(convoi.machines)
-			KEY_M, KEY_SEMICOLON:
-				if e.keycode == KEY_M:
-					Sons.basculer()
 			_:
-				var n: int = e.physical_keycode - KEY_1
+				var n := Touches.chiffre(e) - 1
 				if n >= 0 and n < convoi.machines.size():
 					if convoi.machines[n] in selection and selection.size() == 1:
 						convoi.camera.aller_a(convoi.machines[n].position)

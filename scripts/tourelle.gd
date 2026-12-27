@@ -12,6 +12,9 @@ var _recharge := 0.0
 var _coups := 0
 var _entre_coups := 0.0
 var _recherche := 0.0
+var _verrou := 0.0            ## missile : accrochage en cours, de 0 à 1
+var _voit := true
+var _suivi: Node3D            ## cible que l'on est en train d'accrocher
 
 func installer(a: DonneesArme, v: Vaisseau, matiere: Material) -> void:
 	arme = a
@@ -50,8 +53,14 @@ func actualiser(delta: float) -> void:
 		cible = null
 		_coups = 0
 		return
+	if arme.antimissile and not (porteur.tir_manuel and porteur.gachette and porteur.armes_en_main in ["", arme.nom]) and _intercepter(delta, ici):
+		return
 	if porteur.tir_manuel and (porteur.armes_en_main == "" or porteur.armes_en_main == arme.nom):
 		_a_la_main(delta, ici)
+		return
+	if porteur.conduit and porteur.tir_manuel and arme.agilite > 0.0: # au volant, un missile ne part que si on le décide
+		cible = null
+		_coups = 0
 		return
 	if _recherche <= 0.0:
 		_recherche = 0.35
@@ -67,6 +76,8 @@ func actualiser(delta: float) -> void:
 	var voulu := _pointer(vise - ici, deg_to_rad(arme.vitesse_rotation) * delta)
 	if dist - cible.demi_long * 0.6 > portee():
 		return
+	if arme.verrouillage > 0.0 and not _verrouiller(delta, ici):
+		return
 	if _coups > 0:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
@@ -75,6 +86,38 @@ func actualiser(delta: float) -> void:
 		_recharge = arme.cadence * randf_range(0.92, 1.08)
 		_coups = arme.rafale
 		_tirer(ici, vise)
+
+## Tir automatique d'un missile : il lui faut le temps d'accrocher sa cible, et de la voir.
+func _verrouiller(delta: float, ici: Vector3) -> bool:
+	if not is_same(cible, _suivi):
+		_suivi = cible
+		_verrou = 0.0
+		_voit = false
+	if _recherche > 0.3: # vient de se renouveler : on regarde s'il y a un rocher entre eux
+		_voit = porteur.partie.voit(ici, cible.position)
+	var k := Autodirecteur.accroche(arme, ici, cible) if _voit else 0.0
+	_verrou = clampf(_verrou + (delta / arme.verrouillage * k if k > 0.0 else -delta), 0.0, 1.0)
+	if cible is Vaisseau and k > 0.0 and arme.guidage in [DonneesArme.Guidage.RADAR, DonneesArme.Guidage.LOURD]:
+		cible.eclairer()
+	return _verrou >= 1.0
+
+## Laser de défense : il vise d'abord les missiles qui arrivent.
+func _intercepter(delta: float, ici: Vector3) -> bool:
+	var tirs := porteur.partie.projectiles
+	if tirs.tirs.is_empty():
+		return false
+	var t := tirs.missile_a_abattre(ici, porteur.camp, portee() * 1.2)
+	if t == null:
+		return false
+	_pointer(t.pos - ici, deg_to_rad(arme.vitesse_rotation) * 2.0 * delta)
+	if _recharge <= 0.0:
+		_recharge = arme.cadence
+		porteur.partie.effets.rayon(ici + direction() * arme.bouche, t.pos, arme.couleur, arme.epaisseur, 0.12)
+		Reseau.faisceau_parti(0, ici, t.pos, arme.couleur, arme.epaisseur, 0.12, arme.son)
+		Sons.jouer_ici(arme.son, ici, 0.4)
+		if randf() < Leurres.reglages().precision_laser:
+			tirs.blesser_missile(t, arme.degats)
+	return true
 
 func _choisir(ici: Vector3) -> void:
 	var limite := portee()
@@ -108,7 +151,7 @@ func _tirer(ici: Vector3, vise: Vector3) -> void:
 			Reseau.faisceau_parti(0, bouche, touche, arme.couleur, arme.epaisseur, 0.14, arme.son)
 			cible.encaisser(arme.degats * puissance, arme, touche, dir)
 		_:
-			partie.projectiles.tirer(arme, bouche, (vise + Vector3.UP * 2.0 - bouche).normalized(), porteur.camp, puissance, cible, porteur.vel)
+			partie.projectiles.tirer(arme, bouche, (vise + Vector3.UP * 2.0 - bouche).normalized(), porteur.camp, puissance, cible, porteur.vel, 1.0, porteur)
 	partie.effets.etincelles(bouche, arme.couleur, 2, 26.0, 0.14, arme.epaisseur * 1.3)
 	if arme.degats >= 25.0:
 		partie.effets.eclair(bouche, arme.couleur, 2.2, 70.0, 0.1)
@@ -151,6 +194,10 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
 			_tirer_libre(ici, d.normalized())
+	elif porteur.gachette and arme.verrouillage > 0.0 and porteur.cible_verrouillee(arme) == null:
+		if porteur.armes_en_main == arme.nom and porteur._dit_verrou <= 0.0: # pas de cible accrochée : le missile reste au rail
+			porteur._dit_verrou = 1.2
+			Sons.jouer("refus", 0.5)
 	elif porteur.gachette and _recharge <= 0.0 and absf(angle_difference(angle, voulu)) < deg_to_rad(p.tolerance_tir):
 		_recharge = arme.cadence
 		_coups = arme.rafale
@@ -174,9 +221,14 @@ func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
 			partie.effets.arc(bouche, bouche + dir * portee_manuelle() * 0.6, arme.couleur, arme.epaisseur)
 			Reseau.faisceau_parti(1, bouche, bouche + dir * portee_manuelle() * 0.6, arme.couleur, arme.epaisseur, 0.1, arme.son)
 	else:
-		partie.projectiles.tirer(arme, bouche, dir, porteur.camp, puissance, porteur.cible_tir if is_instance_valid(porteur.cible_tir) else null, porteur.vel, CameraTactique.pilotage().portee_manuelle)
+		partie.projectiles.tirer(arme, bouche, dir, porteur.camp, puissance, _cible_a_la_main(), porteur.vel, CameraTactique.pilotage().portee_manuelle, porteur)
 	partie.effets.etincelles(bouche, arme.couleur, 2, 26.0, 0.14, arme.epaisseur * 1.3)
 	Sons.jouer_ici(arme.son, ici, 0.5)
+
+func _cible_a_la_main() -> Node3D:
+	if arme.verrouillage > 0.0:
+		return porteur.cible_verrouillee(arme)
+	return porteur.cible_tir if is_instance_valid(porteur.cible_tir) else null
 
 ## Rayon tiré à la main. Avec de la perforation, il traverse plusieurs vaisseaux.
 func _rayon_libre(bouche: Vector3, dir: Vector3, puissance: float) -> void:

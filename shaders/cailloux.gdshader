@@ -10,6 +10,7 @@ uniform vec3 teinte_1 : source_color;
 uniform vec3 teinte_2 : source_color;
 uniform vec3 teinte_3 : source_color;
 uniform float rayon = 300.0;
+uniform float grossir = 1.0;
 
 varying flat vec3 teinte;
 
@@ -20,7 +21,7 @@ void vertex() {
 	ivec2 c = ivec2(clamp((p + demi) / pas_grille, vec2(0.0), demi * 2.0 / pas_grille - 1.0));
 	float y = texelFetch(hauteurs, ivec2(c.y, c.x), 0).r;
 	float loin = length(p - centre.xz) / rayon;
-	float taille = mix(0.9, 3.4, h.z * h.z * h.z) * (1.0 - smoothstep(0.72, 1.0, loin));
+	float taille = grossir * mix(0.9, 3.4, h.z * h.z * h.z) * (1.0 - smoothstep(0.72, 1.0, loin));
 	float a = h.w * 6.28;
 	vec3 v = VERTEX * vec3(1.0, 0.55 + h.w * 0.5, 0.7 + h.z * 0.6) * taille;
 	v.xz = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * v.xz;

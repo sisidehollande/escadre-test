@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/missile_filoguide.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Missile filoguidé"
+description = "Pas de verrouillage : il suit ton viseur au bout d'un fil. Aucun leurre ne le trompe."
+masse = 8.0
+prix = 740
+dessin = Array[String](["2aggA2", "aGAAGa", "3aT3a3", "aGAAGa", "222222"])
+hauteurs = Array[String](["111111", "133331", "133331", "133331", "111111"])

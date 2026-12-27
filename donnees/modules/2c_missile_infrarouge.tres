@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/missile_infrarouge.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Missile infrarouge"
+description = "Il voit la coque, pas la chaleur : les leurres ne marchent presque pas."
+masse = 8.0
+prix = 820
+dessin = Array[String](["2aAAa2", "arAAra", "3aT3a3", "arAAra", "222222"])
+hauteurs = Array[String](["111111", "133331", "133331", "133331", "111111"])

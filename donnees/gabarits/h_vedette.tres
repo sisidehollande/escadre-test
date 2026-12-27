@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Vedette lance-missiles"
+description = "Neuf tubes, tous les guidages, et des leurres plein les flancs. Peu de canons."
+largeur = 56
+longueur = 96
+echelle = 1.15
+pixels = 3000
+prix = 6400
+plan = "res://donnees/plans/o_sagaie.json"
+coque = 0.95
+vitesse = 1.15
+virage = 1.1
+degats = 1.1
+soute = 0.5
+encombrement = 0

@@ -19,3 +19,5 @@ armes = Array[ExtResource("1_tyb4a")]([ExtResource("2_r21l6")])
 capacite = 3
 recharge_capacite = 12.0
 cout = 50
+leurres = 3
+paillettes = 3

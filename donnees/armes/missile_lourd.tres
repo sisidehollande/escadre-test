@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 2
+nom = "Missile lourd"
+modele = "res://modeles/tourelle_missile.vox"
+taille = 1.2
+degats = 190.0
+zone = 34.0
+cadence = 12.0
+portee = 1050.0
+vitesse_projectile = 560.0
+vitesse_rotation = 80.0
+guidage = 4
+verrouillage = 2.4
+cone = 11.0
+agilite = 62.0
+couleur = Color(0.6157, 0.4706, 0.949, 1)
+longueur = 18.0
+epaisseur = 3.0
+son = "missile"

@@ -122,6 +122,11 @@ def recolte():
     d = .5; ecrire("treuil", (.4 * carre(np.full(int(d * SR), 92.), .3) + .3 * tri(glisse(180, 230, d))) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 22 * t(d)))) * env(d, .05, 1.0), .4)
     d = .3; ecrire("chute", grave(bruit(int(d * SR), 6), 6) * env(d, p=6) + .6 * tri(glisse(110, 50, d, .5)) * env(d, p=5), .6)                 # bloc qui tombe
 
+def missiles():
+    d = .09; ecrire("alerte_missile", carre(np.full(int(d * SR), 1480.), .5) * env(d, .002, .5), .3)                     # bip d'alerte
+    d = .22; ecrire("verrou", np.concatenate([carre(np.full(int(.07 * SR), f), .25) * env(.07, .003, .8) for f in (988., 1319., 1319.)]), .3)
+    d = .4; ecrire("leurre", grave(bruit(int(d * SR), 2), 3) * env(d, .005, 4) + .4 * tri(glisse(700, 160, d, .5)) * env(d, p=4), .5)   # salve de leurres
+
 if __name__ == "__main__":
-    os.makedirs(SORTIE, exist_ok=True); effets(); sol(); vitesse(); armement(); musique(); chocs_et_drones(); recolte()
+    os.makedirs(SORTIE, exist_ok=True); effets(); sol(); vitesse(); armement(); musique(); chocs_et_drones(); recolte(); missiles()
     print(len(os.listdir(SORTIE)), "fichiers dans sons/")

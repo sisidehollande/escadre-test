@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/missile_radar.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Missile radar"
+description = "Longue portée : tire et oublie. Les paillettes le trompent."
+masse = 10.0
+prix = 960
+dessin = Array[String](["2aAAa2", "abAAba", "3aT3a3", "abAAba", "3aAAa3", "222222"])
+hauteurs = Array[String](["111111", "133331", "133331", "133331", "133331", "111111"])

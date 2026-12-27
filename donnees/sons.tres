@@ -10,6 +10,7 @@ musique = 0.45
 niveaux = Dictionary[String, float]({
 "achat": 0.90,
 "alerte": 0.55,
+"alerte_missile": 0.50,
 "arc": 0.60,
 "bouclier": 0.70,
 "bouclier_perdu": 0.55,
@@ -36,6 +37,7 @@ niveaux = Dictionary[String, float]({
 "lance": 0.42,
 "largage": 0.80,
 "laser": 0.85,
+"leurre": 0.70,
 "missile": 0.75,
 "morsure": 0.70,
 "pas": 0.55,
@@ -51,8 +53,9 @@ niveaux = Dictionary[String, float]({
 "sonar": 0.70,
 "treuil": 0.60,
 "turbo": 0.60,
+"verrou": 0.55,
 "victoire": 0.60
 })
-sons_interface = Array[String](["clic", "ordre", "refus", "achat", "recolte", "alerte", "victoire", "defaite", "radio", "sonar"])
+sons_interface = Array[String](["clic", "ordre", "refus", "achat", "recolte", "alerte", "victoire", "defaite", "radio", "sonar", "alerte_missile", "verrou"])
 fatigue = 0.7
 plafond = -14.0

@@ -118,9 +118,9 @@ func _creer_bas() -> void:
 	_altitude = VBoxContainer.new()
 	_altitude.add_theme_constant_override("separation", 2)
 	_altitude.size_flags_vertical = Control.SIZE_SHRINK_END
-	for a in [["[R] +", 100.0, "Monter. Tirer d'en haut fait 20 % de dégâts en plus."], ["[A] -", -100.0, "Descendre."]]:
+	for a in [["[{haut}] +", 100.0, "Monter. Tirer d'en haut fait 20 % de dégâts en plus."], ["[{bas}] -", -100.0, "Descendre."]]:
 		var b := Button.new()
-		b.text = a[0]
+		Touches.ecrire(b, a[0])
 		b.tooltip_text = a[2]
 		b.custom_minimum_size = Vector2(38, 15)
 		b.focus_mode = Control.FOCUS_NONE
@@ -128,7 +128,7 @@ func _creer_bas() -> void:
 		_altitude.add_child(b)
 	h.add_child(_altitude)
 	_descendre = Button.new()
-	_descendre.text = "[G] Descendre"
+	Touches.ecrire(_descendre, "[{atterrir}] Descendre")
 	_descendre.tooltip_text = "Plonge vers la planète avec le premier vaisseau sélectionné.\nLe temps s'arrête en orbite pendant que tu es au sol."
 	_descendre.focus_mode = Control.FOCUS_NONE
 	_descendre.pressed.connect(partie.descendre)
@@ -139,7 +139,7 @@ func _creer_bas() -> void:
 	_descendre.offset_top = 4
 	_descendre.offset_bottom = 34
 	_conduire = Button.new()
-	_conduire.text = "[V] Conduire"
+	Touches.ecrire(_conduire, "[{vue}] Conduire")
 	_conduire.tooltip_text = "Pilote toi-même le premier vaisseau sélectionné, à la souris.\nViser : souris.  Avancer : clic droit.  Capacité : clic gauche."
 	_conduire.focus_mode = Control.FOCUS_NONE
 	_conduire.pressed.connect(func() -> void: partie.commandes.conduire(partie.commandes.selection[0]))
@@ -226,7 +226,7 @@ func _process(_d: float) -> void:
 			c.visible = not volant
 	_conduire.visible = not volant and not sel.is_empty()
 	_descendre.disabled = partie.refus_descente(sel[0] if not sel.is_empty() else null) != ""
-	_descendre.text = "[G] Descendre\n%s" % ("sur une planète" if _descendre.disabled else partie.terrain.planete_sous(sel[0].position).fiche.nom)
+	_descendre.text = Touches.texte("[{atterrir}] Descendre\n%s") % ("sur une planète" if _descendre.disabled else partie.terrain.planete_sous(sel[0].position).fiche.nom)
 
 ## Masque tout pendant les trajets vers la planète.
 func cacher(oui: bool) -> void:
@@ -253,7 +253,7 @@ func _maj_capacite() -> void:
 	_altitude.visible = not partie.commandes.selection.is_empty()
 	_capacite.visible = not noms.is_empty()
 	_capacite.disabled = prets == 0
-	_capacite.text = "[E] %s\n%s" % [noms[0] if noms.size() == 1 else "Tout", "Prêt" if prets > 0 else "%d s" % ceili(attente)] if not noms.is_empty() else ""
+	_capacite.text = Touches.texte("[{turbo}] %s\n%s") % [noms[0] if noms.size() == 1 else "Tout", "Prêt" if prets > 0 else "%d s" % ceili(attente)] if not noms.is_empty() else ""
 	_capacite.tooltip_text = "Vise avec la souris, puis appuie sur E.\n" + ", ".join(noms)
 
 # ------------------------------------------------------------------ messages
@@ -307,7 +307,7 @@ func _fin(victoire: bool) -> void:
 
 func _ouvrir_menu(titre: String, c: Color, boutons: Array, texte := "") -> void:
 	_menu = fenetre(_racine, titre, c, boutons, MenuPrincipal.tableau_aide(MenuPrincipal.AIDE) if texte == "" else _label(texte, Jeu.TEXTE_DOUX))
-	Jeu.bouton_son(_menu)
+	Jeu.bouton_options(_menu)
 
 ## Fenêtre au centre de l'écran, avec un titre, un contenu et des boutons. Sert aussi à la mission au sol.
 static func fenetre(racine: Control, titre: String, c: Color, boutons: Array, contenu: Control) -> Control:

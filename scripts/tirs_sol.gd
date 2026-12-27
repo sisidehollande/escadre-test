@@ -11,10 +11,42 @@ func _chercher(t: Tir) -> Node3D:
 	return surface.hostile_proche(t.pos, 300.0) if t.camp == 0 else surface.machine_proche(t.pos, 300.0)
 
 func _vitesse_de(n: Node3D) -> Vector3:
-	return n.vitesse_reelle()
+	return n.vitesse_reelle() if n.has_method("vitesse_reelle") else Autodirecteur.vitesse_de(n)
+
+func _place_de(n: Node3D) -> Vector3:
+	return centre_de(n)
+
+func _voit(a: Vector3, b: Vector3) -> bool:
+	return surface.voit(a, b)
+
+func _dire(p: Vector3, texte: String) -> void:
+	surface.interface.texte_flottant(texte, p, Jeu.VERT)
+
+func _illumine(t: Tir) -> bool:
+	var m := t.tireur as Machine
+	if m == null or not m.vivant:
+		return false
+	if m.conduit and m.arme_sol:
+		return is_same(m.arme_sol.cible, t.cible) and m.outil == Machine.Outil.ARME
+	return _voit(centre_de(m), centre_de(t.cible))
+
+func _point_fil(t: Tir) -> Vector3:
+	var m := t.tireur as Machine
+	if m == null or not m.vivant:
+		return Vector3.INF
+	if m.conduit:
+		return surface.point_vise(t.pos, m, t.arme)
+	return centre_de(t.cible) if t.cible else Vector3.INF
+
+## Le vaisseau en vol n'est touché que par les missiles tirés sur lui.
+func _touchables(t: Tir) -> Array:
+	var l := cibles(t.camp)
+	if t.camp == 1 and t.missile() and surface.porteur and surface.porteur.pilote:
+		l.append(surface.porteur)
+	return l
 
 func _touche(t: Tir, avant: Vector3, _i: int) -> bool:
-	for c in cibles(t.camp):
+	for c in _touchables(t):
 		if c in t.deja:
 			continue
 		var p := centre_de(c)
@@ -33,7 +65,7 @@ func _touche(t: Tir, avant: Vector3, _i: int) -> bool:
 
 func _souffle(t: Tir) -> void:
 	_boum(t.pos, t.arme)
-	for c in cibles(t.camp).duplicate():
+	for c in _touchables(t).duplicate():
 		var d := t.pos.distance_to(centre_de(c)) - rayon_de(c)
 		if d < t.arme.zone and not c in t.deja:
 			toucher(c, t.degats * lerpf(0.8, 0.3, clampf(d / t.arme.zone, 0.0, 1.0)), t.arme, centre_de(c))

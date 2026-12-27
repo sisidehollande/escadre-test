@@ -18,6 +18,8 @@ enum Comportement { MOTARD, TOURELLE, DRONE, BETE, MARCHEUR }
 ## Distance qu'il essaie de garder avec sa cible.
 @export var distance := 110.0
 @export var arme: DonneesArme
+## Il tire sur ton vaisseau en vol, pas sur les machines au sol.
+@export var antiaerien := false
 ## Crédits gagnés en le détruisant.
 @export var butin := 20
 

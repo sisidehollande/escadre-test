@@ -90,7 +90,7 @@ func refaire() -> void:
 			Sons.jouer("sonar")
 		else:
 			Sons.jouer("refus")).disabled = Profil.primes.has(cle) or Profil.credits < PRIX_CARTE
-	_bouton("Repartir (F)", func() -> void: surface.interface.ouvrir_poste())
+	_bouton(Touches.texte("Repartir ({accoster})"), func() -> void: surface.interface.ouvrir_poste())
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:

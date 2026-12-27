@@ -33,7 +33,7 @@ func _ready() -> void:
 	_titre = _label("", Jeu.JOUEUR)
 	_titre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(_titre)
-	_bouton(h, "Fermer (B)", "", func() -> void: surface.interface.ouvrir_base(), 80)
+	_bouton(h, Touches.texte("Fermer ({base})"), "", func() -> void: surface.interface.ouvrir_base(), 80)
 	var c := HBoxContainer.new()
 	c.add_theme_constant_override("separation", 12)
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL

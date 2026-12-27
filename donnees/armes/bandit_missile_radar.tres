@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 2
+nom = "Missile radar de bandit"
+modele = "res://modeles/tourelle_missile.vox"
+degats = 34.0
+zone = 18.0
+cadence = 16.0
+portee = 760.0
+vitesse_projectile = 390.0
+vitesse_rotation = 100.0
+guidage = 3
+verrouillage = 3.0
+agilite = 70.0
+couleur = Color(0.2745, 0.7843, 0.9333, 1)
+longueur = 11.0
+epaisseur = 2.0
+son = "missile"

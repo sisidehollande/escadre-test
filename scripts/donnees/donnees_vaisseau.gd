@@ -41,6 +41,9 @@ var organes: Array = []
 @export_group("Équipement")
 ## Secondes de camouflage avec la réserve pleine. 0 = pas de mode furtif.
 @export var furtivite := 0.0
+## Salves de leurres thermiques (contre les missiles à chaleur) et de paillettes (contre les radars).
+@export var leurres := 0
+@export var paillettes := 0
 ## Drones transportés, un nom par drone (fiches du dossier donnees/drones/). Mode Aventure.
 @export var drones: Array[String] = []
 

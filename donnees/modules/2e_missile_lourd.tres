@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/missile_lourd.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Missile lourd"
+description = "Énorme, très loin. Garde la cible dans le viseur jusqu'à l'impact."
+masse = 16.0
+prix = 1650
+dessin = Array[String](["22aAAa22", "2avAAva2", "3aAAAAa3", "3avT3va3", "3aAAAAa3", "2avAAva2", "22222222"])
+hauteurs = Array[String](["11111111", "12444421", "12444421", "12444421", "12444421", "12444421", "11111111"])

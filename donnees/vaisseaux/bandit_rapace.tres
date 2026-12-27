@@ -17,3 +17,5 @@ virage = 105.0
 capteurs = 1100.0
 butin = 25
 armes = Array[ExtResource("1")]([ExtResource("2")])
+leurres = 1
+paillettes = 0

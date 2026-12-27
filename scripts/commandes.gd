@@ -102,7 +102,7 @@ func _piloter() -> void:
 	_souris = Vector2.ZERO
 	if not partie is Aventure: # dans l'aventure, cela dépend du poste choisi
 		v.tir_manuel = true
-	v.gachette = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	v.gachette = Touches.tenue("tirer")
 	var t := visee_de_tir()
 	v.point_tir = t[0]
 	v.cible_tir = t[1]
@@ -110,19 +110,28 @@ func _piloter() -> void:
 func _entree_conduite(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_souris += e.relative
-	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_E:
-		if not conduite.utiliser_capacite(point_vise()):
-			Sons.jouer("refus", 0.5)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_V:
-				rendre_commandes()
-			KEY_G:
-				partie.descendre()
-			KEY_H:
-				conduite.repare = not conduite.repare
-				if not conduite.repare:
-					conduite.armature.arreter_reparation()
+		return
+	match Touches.action(e, Touches.ESPACE):
+		"turbo":
+			if not conduite.utiliser_capacite(point_vise()):
+				Sons.jouer("refus", 0.5)
+		"vue":
+			rendre_commandes()
+		"atterrir":
+			partie.descendre()
+		"leurres":
+			leurrer(Leurres.Genre.FUSEES)
+		"paillettes":
+			leurrer(Leurres.Genre.PAILLETTES)
+		"reparer":
+			conduite.repare = not conduite.repare
+			if not conduite.repare:
+				conduite.armature.arreter_reparation()
+
+## Lâche une salve depuis le vaisseau conduit.
+func leurrer(genre: int) -> void:
+	if conduite and not conduite.lacher_leurres(genre):
+		Sons.jouer("refus", 0.4)
 
 ## Altitude moyenne de la sélection : les clics se font sur ce plan.
 func altitude() -> float:
@@ -231,7 +240,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if conduite:
 		_entree_conduite(e)
 		return
-	if e is InputEventMouseButton:
+	if e is InputEventMouseButton and e.button_index <= MOUSE_BUTTON_WHEEL_RIGHT: # les boutons du côté sont des touches comme les autres
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			_clic_gauche(e)
 		elif e.button_index == MOUSE_BUTTON_RIGHT:
@@ -245,7 +254,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if visee_debut.distance_to(e.position) > SEUIL_GLISSE * 2.0:
 				visee_angle = atan2(-(sol.x - visee_sol.x), -(sol.z - visee_sol.z))
 				places = partie.formation(selection, visee_sol, visee_angle)
-	elif e is InputEventKey and e.pressed and not e.echo:
+	elif Touches.code(e) != 0:
 		_touche(e)
 
 func _clic_gauche(e: InputEventMouseButton) -> void:
@@ -296,40 +305,35 @@ func _clic_droit(e: InputEventMouseButton) -> void:
 		visee = false
 		ordre_aller(visee_sol, visee_angle)
 
-func _touche(e: InputEventKey) -> void:
-	# physical_keycode = position de la touche, la même sur tous les claviers
-	match e.physical_keycode:
-		KEY_SPACE:
+func _touche(e: InputEvent) -> void:
+	match Touches.action(e, Touches.ENSEMBLE):
+		"pause":
 			Jeu.suspendre(not get_tree().paused)
 			Sons.jouer("clic")
-		KEY_E:
+		"turbo":
 			utiliser_capacites()
-		KEY_G:
+		"atterrir":
 			partie.descendre()
-		KEY_V:
+		"vue":
 			if selection.is_empty():
 				Sons.jouer("refus")
 			else:
 				conduire(selection[0])
-		KEY_R:
+		"haut":
 			changer_altitude(100.0)
-		KEY_Q: # touche A sur un clavier français
+		"bas":
 			changer_altitude(-100.0)
-		KEY_X:
+		"stop":
 			for v in selection:
 				v.arreter()
-		KEY_F:
+		"suivre":
 			var c := partie.camera
 			c.suivi = null if c.suivi or selection.is_empty() else selection[0]
-		KEY_TAB:
+		"tout":
 			selectionner(partie.flottes[0])
-		KEY_M, KEY_SEMICOLON:
-			if e.keycode == KEY_M:
-				Sons.basculer()
 		_:
-			var n := e.physical_keycode - KEY_1
-			if n >= 0 and n < 9:
-				_groupe(n + 1, e.ctrl_pressed)
+			if Touches.chiffre(e) > 0:
+				_groupe(Touches.chiffre(e), e.ctrl_pressed)
 
 var _dernier_groupe := 0
 var _heure_groupe := 0

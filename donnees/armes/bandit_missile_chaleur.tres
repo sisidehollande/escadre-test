@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 2
+nom = "Missile de bandit"
+modele = "res://modeles/arme_roquettes.vox"
+taille = 0.7
+degats = 24.0
+zone = 14.0
+cadence = 13.0
+portee = 560.0
+vitesse_projectile = 340.0
+vitesse_rotation = 140.0
+guidage = 1
+verrouillage = 2.2
+agilite = 78.0
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+longueur = 8.0
+epaisseur = 1.6
+son = "missile"

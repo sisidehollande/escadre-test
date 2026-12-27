@@ -624,6 +624,16 @@ func plus_proche(p: Vector3, camp: int, portee: float) -> Vaisseau:
 			mieux = v
 	return mieux
 
+## Rien entre les deux points ? Astéroïdes et planètes cachent un vaisseau aux missiles.
+func voit(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var l := d.length()
+	return l < 1.0 or terrain.viser_rocher(a, d / l, l).is_empty() and not terrain.cache_par_monde(a, b)
+
+## Plus aucun radar ne marche. Redéfini par l'aventure, pendant les tempêtes ioniques.
+func radars_brouilles() -> bool:
+	return false
+
 ## Premier vaisseau traversé par un rayon, ou null.
 func premier_sur_ligne(a: Vector3, dir: Vector3, portee: float, camp: int) -> Vaisseau:
 	var mieux: Vaisseau = null

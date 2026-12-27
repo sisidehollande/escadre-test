@@ -13,16 +13,18 @@
 [resource]
 script = ExtResource("2")
 nom = "Système de Brumaire"
-taille = 15000.0
-hauteur = 2600.0
-epaisseur = 1.9
+taille = 24000.0
+hauteur = 4000.0
+bordure = 3500.0
+bordure_haute = 1800.0
+epaisseur = 2.4
 mondes = true
-champs_asteroides = 9
+champs_asteroides = 14
 asteroides_par_champ = 9
 etalement = 1.7
-rochers_fond = 10
-nebuleuses = 9
-epaves = 14
+rochers_fond = 16
+nebuleuses = 15
+epaves = 24
 bonus_solo = 1.0
 nid = ExtResource("3")
 nombre_nids = 1

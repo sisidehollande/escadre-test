@@ -24,6 +24,10 @@ extends Resource
 ## Les tirs commandés à la main portent plus loin que ceux des tourelles automatiques.
 @export var portee_manuelle := 1.7
 
+@export_group("Limite de la zone")
+## Temps, en secondes, pour revenir quand on sort de la zone. Ensuite, le véhicule est perdu.
+@export var delai_limite := 15.0
+
 @export_group("Dans l'espace")
 ## Vitesse des propulseurs verticaux (Espace, Ctrl), en part de la vitesse du vaisseau, et au moins...
 @export var montee := 0.7
@@ -56,3 +60,9 @@ extends Resource
 @export var plafond := 620.0
 ## Redresse tout seul quand le sol arrive trop vite.
 @export var aide_sol := true
+
+@export_group("Impression de vitesse")
+## Km/h affichés pour une unité par seconde. Le même pour tous les véhicules : même chiffre, même vitesse à l'écran.
+@export var kmh := 1.6
+## Vitesse, en unités par seconde, où les effets sont au maximum.
+@export var vitesse_pleine := 440.0

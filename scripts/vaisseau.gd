@@ -59,7 +59,6 @@ var armes_en_main := ""      ## armes tenues à la main : un nom, ou vide pour t
 var point_tir := Vector3.ZERO
 var cible_tir: Vaisseau     ## ennemi sous le viseur, ou null : chaque canon anticipe sa course
 var montee := 0.0           ## propulseurs verticaux, de -1 à 1
-var _dit_plafond := 0.0
 ## Ennemi qui menace sans tirer.
 var pacifique := false
 ## Effets laissés par certaines armes.
@@ -83,6 +82,11 @@ var dernier_tireur := 0       ## numéro du joueur qui nous a touchés en dernie
 var temps_tireur := -99.0
 
 var escadrille: Escadrille
+var reserve: Leurres.Reserve   ## leurres thermiques et paillettes
+## Missiles tenus à la main : nom de l'arme -> {cible, part}. part = 1 : verrouillé, on peut tirer.
+var verrous := {}
+var radar_sur_nous := 0.0      ## secondes restantes : un radar ennemi nous tient
+var _dit_verrou := 0.0
 var _repos_choc := 0.0
 var _vu_la := Vector3.ZERO    ## dernière position connue de sa cible
 
@@ -176,6 +180,8 @@ func installer(p: Partie, f: DonneesVaisseau, c: int, pos: Vector3, angle: float
 		somme += f.armes[i].portee
 	if tourelles.size() > 0:
 		portee_combat = somme / tourelles.size()
+
+	reserve = Leurres.Reserve.new(f.leurres, f.paillettes)
 
 	_mat_flammes = ShaderMaterial.new()
 	_mat_flammes.shader = preload("res://shaders/flamme.gdshader")
@@ -359,7 +365,7 @@ func utiliser_capacite(point: Vector3) -> bool:
 				return false
 			for i in 10:
 				var cote := avant().rotated(Vector3.UP, (PI / 2.0 if i % 2 else -PI / 2.0) + randf_range(-0.5, 0.5))
-				partie.projectiles.tirer(arme, position + cote * demi_large + avant() * (i - 5) * 3.0, cote, camp, bonus_degats, cibles[i % cibles.size()], vel)
+				partie.projectiles.tirer(arme, position + cote * demi_large + avant() * (i - 5) * 3.0, cote, camp, bonus_degats, cibles[i % cibles.size()], vel, 1.0, self)
 			Sons.jouer_ici("missile", position, 1.0)
 		DonneesVaisseau.Capacite.LANCE:
 			var d := point - position # en 3D : la lance peut viser plus haut ou plus bas
@@ -385,6 +391,99 @@ func _tirer_lance() -> void:
 		if t > 0.0 and t < PORTEE_LANCE + v.demi_long and (d - lance_dir * t).length() < v.demi_large * 0.6 + v.demi_long * 0.3 + 10.0:
 			partie.effets.etincelles(v.position, Color.WHITE, 16, 90.0, 0.6, 3.0)
 			v.encaisser(fiche.degats_lance * bonus_degats, null, position + lance_dir * t, lance_dir)
+
+# ------------------------------------------------------------------ missiles et leurres
+## Lâche une salve. Renvoie faux s'il n'en reste plus.
+func lacher_leurres(genre: int) -> bool:
+	if not vivant or jumeau or not reserve.prendre(genre):
+		return false
+	montrer_leurres(genre)
+	Reseau.leurres_partis(self, genre)
+	return true
+
+func montrer_leurres(genre: int) -> void:
+	partie.projectiles.leurres.lacher(self, genre, position, vel + Vector3.UP * _vit_y, -avant(), demi_large)
+
+## Un pilote automatique lâche ses leurres quand un missile approche, s'il y pense à temps.
+func _se_proteger() -> void:
+	if reserve.plein[0] + reserve.plein[1] == 0 or partie.projectiles.tirs.is_empty():
+		return
+	var r := Leurres.reglages()
+	for t in partie.projectiles.menaces(self):
+		if t.pos.distance_to(position) > r.reflexe:
+			return
+		if randf() > r.adresse:
+			continue
+		if r.chance_fusee[t.arme.guidage] > 0.3:
+			lacher_leurres(Leurres.Genre.FUSEES)
+		elif r.chance_paillettes[t.arme.guidage] > 0.3:
+			lacher_leurres(Leurres.Genre.PAILLETTES)
+
+## Missiles du vaisseau conduit : chaque sorte cherche une cible près du viseur et la garde tant qu'elle reste dans son cône.
+func _accrocher(delta: float) -> void:
+	if not (conduit and tir_manuel):
+		verrous.clear()
+		return
+	var oeil := partie.camera.oeil_visee()
+	var dir := partie.camera.direction_visee()
+	_dit_verrou = maxf(_dit_verrou - delta, 0.0)
+	var vus := {}
+	for t in tourelles:
+		var a := t.arme
+		if a.verrouillage <= 0.0 or vus.has(a.nom) or t.organe and t.organe.pv <= 0.0:
+			continue
+		vus[a.nom] = true
+		var v: Dictionary = verrous.get_or_add(a.nom, {"cible": null, "part": 0.0, "voit": true, "t": 0.0})
+		var portee := t.portee_manuelle()
+		if not is_instance_valid(v.cible) or not v.cible.vivant:
+			v.cible = null
+			v.part = 0.0
+		if v.cible and not _dans_le_cone(v.cible, oeil, dir, a.cone * (Leurres.reglages().souplesse if v.part >= 1.0 else 1.25), portee * 1.15):
+			v.cible = null
+			v.part = 0.0
+		if v.cible == null:
+			var mieux := INF
+			for e: Vaisseau in partie.flottes[1 - camp]:
+				if e.repere and _dans_le_cone(e, oeil, dir, a.cone, portee):
+					var ecart := dir.angle_to(e.position - oeil)
+					if ecart < mieux:
+						mieux = ecart
+						v.cible = e
+			v.t = 0.0
+		if v.cible == null:
+			continue
+		v.t -= delta
+		if v.t <= 0.0: # regarder s'il y a un rocher entre eux coûte cher : pas à chaque image
+			v.t = 0.2
+			v.voit = partie.voit(position, v.cible.position)
+		var k := Autodirecteur.accroche(a, position, v.cible) if v.voit else 0.0
+		var avant_: float = v.part
+		v.part = clampf(v.part + (delta / a.verrouillage * k if k > 0.0 else -delta * 1.6), 0.0, 1.0)
+		if armes_en_main == a.nom or armes_en_main == "":
+			if v.part >= 1.0 and avant_ < 1.0:
+				Sons.jouer("verrou", 0.8)
+			if a.guidage in [DonneesArme.Guidage.RADAR, DonneesArme.Guidage.LOURD]:
+				v.cible.eclairer()
+
+func _dans_le_cone(e: Vaisseau, oeil: Vector3, dir: Vector3, cone: float, portee: float) -> bool:
+	var d := e.position - oeil
+	return e.position.distance_to(position) - e.demi_long * 0.6 < portee and dir.angle_to(d) < deg_to_rad(cone) + atan2(e.demi_long * 0.5, d.length())
+
+## Cible verrouillée par ce missile, ou null.
+func cible_verrouillee(a: DonneesArme) -> Vaisseau:
+	var v: Dictionary = verrous.get(a.nom, {})
+	return v.cible if not v.is_empty() and v.part >= 1.0 and is_instance_valid(v.cible) else null
+
+## Le radar de bord suit-il encore cette cible ?
+func tient(a: DonneesArme, c: Node3D) -> bool:
+	return cible_verrouillee(a) == c
+
+## Un radar ennemi nous tient : le pilote entend l'alerte.
+func eclairer() -> void:
+	if jumeau:
+		Reseau.eclairer(self)
+	else:
+		radar_sur_nous = 0.5
 
 # ------------------------------------------------------------------ mode furtif
 ## Masse estimée d'après la taille : elle sert aux chocs.
@@ -686,6 +785,9 @@ func _process(delta: float) -> void:
 		_afficher(delta)
 		return
 	_repos_choc = maxf(_repos_choc - delta, 0.0)
+	radar_sur_nous = maxf(radar_sur_nous - delta, 0.0)
+	reserve.avancer(delta)
+	_accrocher(delta)
 	if fiche.furtivite > 0.0:
 		_camoufler(delta)
 	if ionise > 0.0:
@@ -720,6 +822,8 @@ func _process(delta: float) -> void:
 	if _reflexion <= 0.0:
 		_reflexion = 0.5
 		dans_nebuleuse = partie.terrain.dans_nebuleuse(position)
+		if not conduit:
+			_se_proteger()
 		_reflechir()
 	if fiche.conduite == DonneesVaisseau.Conduite.BASE:
 		cap += 0.05 * delta
@@ -884,13 +988,9 @@ func _piloter(delta: float) -> void:
 func _monter_a_la_main(delta: float, vers: float) -> void:
 	var p := CameraTactique.pilotage()
 	var vy := vers + montee * maxf(vitesse_max() * p.montee, p.montee_min)
-	var reste := plafond() - absf(hauteur) # on ralentit en approchant du bord du secteur
+	var reste := plafond() + partie.secteur.bordure_haute - absf(hauteur) # le vrai bout du monde, bien après la limite
 	if reste < 120.0 and signf(vy) == signf(hauteur):
 		vy *= clampf(reste / 120.0, 0.0, 1.0)
-		_dit_plafond -= delta
-		if reste < 40.0 and _dit_plafond <= 0.0:
-			_dit_plafond = 12.0
-			partie.message.emit("Limite du secteur", Jeu.TEXTE_DOUX)
 	_vit_y = move_toward(_vit_y, vy, maxf(fiche.acceleration * 1.8, 45.0) * croisiere * (3.0 if absf(_vit_y) > absf(vy) * 1.15 else 1.0) * delta)
 	altitude = clampf(hauteur, -plafond(), plafond())
 

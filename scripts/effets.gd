@@ -40,7 +40,7 @@ func _ready() -> void:
 	mi.multimesh = _mm
 	mi.material_override = matiere_lumineuse()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000)
+	mi.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
 	add_child(mi)
 	for i in NB_LAMPES:
 		var l := OmniLight3D.new()

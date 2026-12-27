@@ -59,8 +59,8 @@ func _ready() -> void:
 	effets.camera = camera
 	camera.rendu = rendu
 	camera.relief = relief
-	camera.limite = relief.demi.x - 60.0
-	camera.limite_z = relief.demi.y - 60.0
+	camera.limite = relief.zone.x - (60.0 if relief.zone == relief.demi else 0.0)
+	camera.limite_z = relief.zone.y - (60.0 if relief.zone == relief.demi else 0.0)
 	camera.zoom_min = 150.0
 	camera.zoom_max = 1150.0
 	camera.inclinaison_pres = 36.0
@@ -177,8 +177,8 @@ func _process(delta: float) -> void:
 	_neige.set_shader_parameter("intensite", clampf(0.12 + blizzard, 0.0, 1.0))
 	relief.matiere.set_shader_parameter("givre", blizzard)
 	var pilotee := commandes.conduite
-	var au_volant := pilotee != null and is_instance_valid(pilotee) and not pilotee.volant
-	_defilement.suivre(camera.global_position, pilotee.vitesse_reelle() if au_volant else Vector3.ZERO, au_volant, delta)
+	var au_volant := pilotee != null and is_instance_valid(pilotee)
+	_defilement.suivre(camera.global_position, pilotee.vitesse_reelle() if au_volant else Vector3.ZERO, au_volant, delta, pilotee.hauteur_sol if au_volant and pilotee.volant else 0.0)
 	rendu.ambiance_sol(trajet, blizzard, magnetique, temps, camera.recul)
 
 func _faire_meteo(delta: float) -> void:
@@ -377,7 +377,7 @@ func _creer_neige() -> void:
 	n.multimesh = mm
 	n.material_override = _neige
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000)
+	n.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
 	add_child(n)
 
 func _creer_traces() -> void:
@@ -394,7 +394,7 @@ func _creer_traces() -> void:
 	n.multimesh = _traces
 	n.material_override = m
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000)
+	n.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
 	add_child(n)
 
 func traces(p: Vector3, cap: float, ecart: float) -> void:

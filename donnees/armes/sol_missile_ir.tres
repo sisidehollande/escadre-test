@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 2
+nom = "Missile infrarouge"
+description = "Verrouille une cible, puis ne la lâche plus. Il lui faut une ligne de vue."
+prix = 780
+modele = "res://modeles/arme_roquettes.vox"
+degats = 95.0
+zone = 24.0
+cadence = 5.0
+portee = 620.0
+vitesse_projectile = 380.0
+guidage = 2
+verrouillage = 1.2
+cone = 8.0
+agilite = 130.0
+couleur = Color(0.949, 0.3373, 0.2941, 1)
+longueur = 9.0
+epaisseur = 2.0
+son = "missile"

@@ -75,6 +75,8 @@ func _draw() -> void:
 func _cockpit(v: Vaisseau) -> void:
 	_nez(v)
 	_canons(v, _viseur())
+	_missiles(v, _viseur())
+	HudMissiles.reserve(self, v.reserve, Vector2(11, size.y - 69))
 	var y := size.y - 64.0
 	draw_rect(Rect2(6, y, 160, 46), Color(Jeu.FOND, 0.85))
 	draw_rect(Rect2(6.5, y + 0.5, 159, 45), Jeu.JOUEUR.darkened(0.3), false, 1.0)
@@ -87,7 +89,24 @@ func _cockpit(v: Vaisseau) -> void:
 		draw_rect(Rect2(o.x, o.y + 4, roundf(70 * clampf(b[i][1], 0, 1)), 3), b[i][2])
 	Schema.dessiner(self, Vector2(size.x - 116, size.y - 18 - Schema.TAILLE.y), v.armature, v.modele, v.repare, (v.vel + Vector3.UP * v._vit_y).length() < Armature.reglages().vitesse_max or v.armature.en_feu(), partie.temps)
 	Schema.parasites(self, size, 1.0 - v.armature.rendement("2_optique"))
-	_ecrire("E capacité   C regarder autour   Espace, Ctrl monter, descendre   V sortir", Vector2(8, size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
+	_ecrire(Touches.texte("{turbo} capacité   {regarder} regarder autour   {monter}, {plonger} monter, descendre   {vue} sortir"), Vector2(8, size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
+
+## Missiles : ceux qui arrivent, et la cible que l'arme en main accroche.
+func _missiles(v: Vaisseau, c: Vector2) -> void:
+	HudMissiles.alerte(self, partie.camera, v, partie.projectiles.menaces(v), v.radar_sur_nous > 0.0, partie.temps)
+	if not v.tir_manuel:
+		return
+	var vus := {}
+	for t in v.tourelles:
+		var a := t.arme
+		if a.verrouillage <= 0.0 or vus.has(a.nom) or v.armes_en_main != "" and v.armes_en_main != a.nom:
+			continue
+		vus[a.nom] = true
+		if v.armes_en_main == a.nom or v.tourelles.all(func(x: Tourelle) -> bool: return x.arme.nom == a.nom):
+			HudMissiles.cone(self, partie.camera, c, a)
+		var k: Dictionary = v.verrous.get(a.nom, {})
+		if not k.is_empty() and is_instance_valid(k.cible) and (v.armes_en_main != "" or k.part >= 1.0 or vus.size() == 1):
+			HudMissiles.accrochage(self, partie.camera, a, k.cible.position, k.part, k.voit, partie.temps)
 
 ## Place du viseur à l'écran : au centre, sauf quand on regarde ailleurs (C).
 func _viseur() -> Vector2:

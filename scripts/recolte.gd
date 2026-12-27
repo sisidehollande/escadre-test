@@ -321,7 +321,7 @@ func _engranger(m: Dictionary) -> void:
 		partie.interface.texte_flottant("+%d %s" % [pris, Profil.ressource(m.id).nom], m.pos, Profil.ressource(m.id).couleur)
 		Sons.jouer("recolte", 0.45, 0.1)
 		if m.id == "2_glace":
-			partie.conseil("glace", "La glace se recycle en oxygène et en carburant : touche R")
+			partie.conseil("glace", "La glace se recycle en oxygène et en carburant : touche {recycler}")
 	if pris >= m.n:
 		_oter(m)
 	else: # la soute déborde : le reste repart dériver

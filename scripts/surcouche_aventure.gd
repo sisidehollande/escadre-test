@@ -17,6 +17,7 @@ func _draw() -> void:
 	_bases()
 	if a.commandes.conduite:
 		_machines(a)
+		a.limite.dessiner(self, a.camera, a.temps)
 
 func _panneau(r: Rect2, bord: Color) -> void:
 	draw_rect(r, Color(Jeu.FOND, 0.85))
@@ -27,15 +28,16 @@ func _largeur(t: String) -> float:
 
 func _jauges(a: Aventure) -> void:
 	var v := a.vaisseau
-	var haut := 10.0 if v.fiche.furtivite > 0.0 else 0.0
+	var haut := 21.0 if v.fiche.furtivite > 0.0 else 11.0
 	var y := size.y - 76.0 - haut
 	_panneau(Rect2(6, y, 150, 58 + haut), Jeu.JOUEUR.darkened(0.3))
 	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
 	var alt := "%+d m" % int(v.hauteur)
-	_ecrire(alt, Vector2(150 - _largeur(alt), y + 10), Jeu.TEXTE if absf(v.hauteur) < v.plafond() - 60.0 else Jeu.ENNEMI)
+	_ecrire(alt, Vector2(150 - _largeur(alt), y + 10), Jeu.TEXTE if absf(v.hauteur) < v.plafond() else Jeu.ENNEMI)
 	var l := [["Coque", v.coque / v.coque_max, Jeu.VERT], ["Bouclier", v.bouclier / maxf(v.bouclier_max, 1.0), Jeu.JOUEUR],
 		["Oxygène", Profil.oxygene / a.reserves.oxygene, Color("b4f7f5")], ["Carburant", Profil.carburant / a.reserves.carburant, Jeu.ACCENT]]
-	if haut > 0.0:
+	HudMissiles.reserve(self, v.reserve, Vector2(11, y + 64 + haut - 11))
+	if v.fiche.furtivite > 0.0:
 		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
 	for i in l.size():
 		var o := y + 21 + i * 10
@@ -67,7 +69,7 @@ func _bases() -> void:
 		_ecrire(t, Vector2(17, y + 10), Jeu.ENNEMI if alerte else Jeu.TEXTE)
 		y += 15.0
 	# contrats en cours, au-dessus des jauges
-	y = size.y - (92.0 if partie.vaisseau.fiche.furtivite > 0.0 else 82.0)
+	y = size.y - (103.0 if partie.vaisseau.fiche.furtivite > 0.0 else 93.0)
 	for i in range(Profil.contrats.size() - 1, -1, -1):
 		var t := Contrats.suivi(Profil.contrats[i])
 		draw_rect(Rect2(6, y - 9, _largeur(t) + 14, 11), Color(Jeu.FOND, 0.75))
@@ -121,18 +123,18 @@ func _machines(a: Aventure) -> void:
 	if a.vaisseau.escadrille:
 		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 32 - rangs.size() * 20))
 	# seulement ce qui ne se devine pas, et seulement si le vaisseau peut le faire
-	var aide := ["E turbo", "C regarder autour", "Espace, Ctrl monter, descendre"]
+	var aide := ["{turbo} turbo", "{regarder} regarder autour", "{monter}, {plonger} monter, descendre"]
 	if a.vaisseau.fiche.furtivite > 0.0:
-		aide.append("X furtif")
+		aide.append("{furtif} furtif")
 	if a.vaisseau.escadrille:
-		aide.append("T drones")
+		aide.append("{drones} drones")
 	if a.vaisseau != a.principal:
-		aide.append("L apponter")
+		aide.append("{lancer} apponter")
 	elif Profil.pont() > 0:
-		aide.append("L lancer (%d)" % a.a_quai().size())
+		aide.append("{lancer} lancer (%d)" % a.a_quai().size())
 	if a.en_vol.size() > 1:
-		aide.append("Tab changer")
-	var ligne := "   ".join(aide)
+		aide.append("{changer} changer")
+	var ligne := Touches.texte("   ".join(aide))
 	_ecrire(ligne, Vector2(roundf((size.x - _largeur(ligne)) * 0.5), size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
 
 func _croix(c: Vector2, t: Color, e := 5) -> void:
@@ -162,6 +164,7 @@ func _cockpit(_v: Vaisseau) -> void:
 			_croix(c, Color("9d78f2"))
 			draw_arc(c, 34, 0, TAU, 32, Color("9d78f2", 0.35), 1.0)
 			_harpon(a, c)
+	_missiles(a.vaisseau, c)
 	if a.bilan.scanner > 0.0:
 		_scanner(a)
 	_furtif(a.vaisseau, c)

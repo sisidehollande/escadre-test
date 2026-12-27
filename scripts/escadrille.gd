@@ -85,7 +85,7 @@ func basculer() -> void:
 		Sons.jouer("clic")
 		flotter("Drones rappelés", porteur.position, Jeu.JOUEUR)
 	elif baie_en_panne():
-		dire("Baie à drones en panne : répare (H)", Jeu.ENNEMI)
+		dire(Touches.texte("Baie à drones en panne : répare ({reparer})"), Jeu.ENNEMI)
 		Sons.jouer("refus", 0.6)
 	elif lancer() == 0:
 		dire("Drones en recharge" if not drones.any(func(d: Drone) -> bool: return d.etat == Drone.Etat.RETOUR) else "Les drones rentrent", Jeu.TEXTE_DOUX)

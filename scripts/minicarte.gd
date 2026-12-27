@@ -77,7 +77,7 @@ func _draw() -> void:
 			draw_rect(Rect2(_vers(v.position).floor(), Vector2.ONE * (3 if v == partie.boss and clignote or v.jumeau and not v.jumeau.pnj else 1)), Jeu.ENNEMI)
 	if partie.commandes.conduite: # au volant : une flèche dans le sens du vaisseau
 		var v := partie.commandes.conduite
-		var o := _vers(v.position)
+		var o := _vers(v.position).clamp(Vector2.ZERO, size) # hors du secteur, il reste au bord
 		var d := Vector2(v.avant().x, v.avant().z)
 		draw_line(o, o + d * 6.0, Color.WHITE, 1.0)
 		draw_rect(Rect2(o.floor() - Vector2.ONE, Vector2(3, 3)), Color.WHITE)

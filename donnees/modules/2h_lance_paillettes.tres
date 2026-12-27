@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Lance-paillettes"
+description = "Six salves de plus contre les missiles radar."
+genre = 22
+valeur = 6.0
+masse = 2.0
+prix = 180
+dessin = Array[String](["AkkA", "w6w6", "6w6w", "AkkA"])
+hauteurs = Array[String](["1111", "1212", "2121", "1111"])

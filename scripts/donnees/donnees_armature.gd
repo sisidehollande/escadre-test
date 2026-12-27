@@ -47,3 +47,6 @@ extends Resource
 ## ... ou à celle-ci avec une ferraille prise en soute.
 @export var avec_ferraille := 0.85
 @export var duree_extincteur := 1.0
+
+## Au-dessus du sol : force d'un missile sur les organes du vaisseau.
+@export var missile_au_sol := 1.0

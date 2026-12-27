@@ -21,3 +21,5 @@ capteurs = 850.0
 armes = Array[ExtResource("1_p1vl1")]([ExtResource("2_fjef3"), ExtResource("3_cb30b"), ExtResource("3_cb30b"), ExtResource("4_61lvb")])
 capacite = 4
 cout = 160
+leurres = 3
+paillettes = 3

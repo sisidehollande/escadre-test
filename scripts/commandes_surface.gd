@@ -76,22 +76,28 @@ func _minerai_sous(p: Vector3) -> Dictionary:
 func _unhandled_input(e: InputEvent) -> void:
 	if convoi == null or surface().en_transit:
 		return
-	if Jeu.aventure and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_B:
+	var t := Touches.action(e, Touches.ENSEMBLE if conduite == null else (Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE))
+	if Jeu.aventure and t == "base":
 		convoi.interface.ouvrir_base()
 		return
-	if Jeu.aventure and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_T:
+	if Jeu.aventure and t == "drones":
 		surface().basculer_drones()
 		return
-	if Jeu.aventure and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_F and (is_instance_valid(convoi.interface._accueil) or _pres_des_habitants()):
+	if Jeu.aventure and Touches.action(e, Touches.MACHINE) == "accoster" and (is_instance_valid(convoi.interface._accueil) or _pres_des_habitants()):
 		convoi.interface.ouvrir_poste()
 		return
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_H and surface().porteur and (conduite == null or conduite is Porteur):
+	if t == "reparer" and surface().porteur and (conduite == null or conduite is Porteur):
 		surface().porteur.basculer_reparation()
 		return
 	if conduite:
-		if conduite is Porteur and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_G:
-			surface().remonter()
-			return
+		if conduite is Porteur:
+			if t == "atterrir":
+				surface().remonter()
+				return
+			if t in ["leurres", "paillettes"]:
+				if not conduite.lacher_leurres(Leurres.Genre.FUSEES if t == "leurres" else Leurres.Genre.PAILLETTES):
+					Sons.jouer("refus", 0.4)
+				return
 		super(e)
 		return
 	if a_poser and e is InputEventMouseButton and e.pressed:
@@ -105,15 +111,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_RIGHT:
 			a_poser = null
 			return
-	if e is InputEventKey and e.pressed and not e.echo:
-		match e.physical_keycode:
-			KEY_G:
-				surface().remonter()
-				return
-			KEY_R:
-				surface().porteur.changer_altitude(55.0)
-				return
-			KEY_Q: # touche A sur un clavier français
-				surface().porteur.changer_altitude(-55.0)
-				return
+	match t:
+		"atterrir":
+			surface().remonter()
+			return
+		"haut":
+			surface().porteur.changer_altitude(55.0)
+			return
+		"bas":
+			surface().porteur.changer_altitude(-55.0)
+			return
 	super(e)

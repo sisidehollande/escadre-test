@@ -6,9 +6,12 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 4
+const VERSION := 6
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
+## Navire et pièces de la version 17 : missiles et leurres.
+const NOUVEAUX_17 := ["o_sagaie"]
+const PIECES_17 := ["2b_missile_chaleur", "2c_missile_infrarouge", "2d_missile_radar", "2e_missile_lourd", "2f_missile_filoguide", "2g_lance_leurres", "2h_lance_paillettes"]
 const FICHIER_LIBRE := "user://partie_libre.json"
 const DOSSIER_RESSOURCES := "res://donnees/ressources/"
 const DOSSIER_COMPTOIRS := "res://donnees/comptoirs/"
@@ -144,7 +147,7 @@ func partie_libre() -> void:
 	for id in Plan.tous_les_modules():
 		stock[id] = 12
 	flotte.clear()
-	for f: String in ["c_colosse", "a_spectre", "9_guepe", "8_cyclone", "b_ruche", "1_luciole", "d_percheron"] + NOUVEAUX: # le premier est le vaisseau de sortie
+	for f: String in ["c_colosse", "a_spectre", "9_guepe", "8_cyclone", "b_ruche", "1_luciole", "d_percheron"] + NOUVEAUX_17 + NOUVEAUX: # le premier est le vaisseau de sortie
 		_offrir(f)
 	for id in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
 		if id.genre in [DonneesMachine.Genre.MECHA, DonneesMachine.Genre.SPEEDER]:
@@ -225,14 +228,23 @@ func charger() -> bool:
 	colonies = {}
 	for k in d.get("colonies", {}):
 		colonies[k] = Colonie.lire(k, d.colonies[k])
-	if int(d.get("version", 1)) < 3:
+	if int(d.get("version", 1)) < 6:
 		_adapter()
+	if libre and int(d.get("version", 1)) < 3 and not flotte.any(func(v: Dictionary) -> bool: return v.plan.nom == "Percheron"):
+		_offrir("d_percheron")
 	if libre and int(d.get("version", 1)) < 4:
 		for f: String in NOUVEAUX:
 			_offrir(f)
+	if libre and int(d.get("version", 1)) < 5:
+		for f: String in NOUVEAUX_17:
+			_offrir(f)
+		for id: String in PIECES_17:
+			stock[id] = maxi(int(stock.get(id, 0)), 12)
+		for id: String in Armurerie.armes_sol():
+			armes_sol[id] = true
 	return true
 
-## Version 14 : la carte de l'espace et celles des planètes ont grandi. On garde tout, sauf ce qui dépendait des anciennes places.
+## Versions 14 et 19 : la carte de l'espace et celles des planètes ont grandi. On garde tout, sauf ce qui dépendait des anciennes places.
 func _adapter() -> void:
 	epuises = {}
 	au_large = []
@@ -243,8 +255,6 @@ func _adapter() -> void:
 		c.a_replacer = c.active()
 		c.gisements = {}
 		c.vus = {}
-	if libre and not flotte.any(func(v: Dictionary) -> bool: return v.plan.nom == "Percheron"):
-		_offrir("d_percheron")
 	oxygene = plan.bilan().oxygene
 	carburant = plan.bilan().carburant
 

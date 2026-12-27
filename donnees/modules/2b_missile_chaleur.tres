@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/missile_chaleur.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Missiles à chaleur"
+description = "Deux missiles vifs qui suivent les moteurs. Les leurres les trompent."
+masse = 6.0
+prix = 480
+dessin = Array[String](["o2T2o", "o3k3o", "a3k3a", "22222"])
+hauteurs = Array[String](["12221", "13331", "13331", "11111"])

@@ -39,6 +39,9 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 | H | éteindre un feu, réparer les pièces cassées |
 | X / T | mode furtif / lancer ou rappeler les drones, si ton vaisseau a la pièce |
 | V / Échap | vue d'ensemble / menu |
+| A / W | leurres contre la chaleur / paillettes contre les radars |
+
+**Changer les touches :** menu principal ou Échap, puis **Options**, onglet **Touches**. Clique une case et appuie sur la touche voulue, bouton de souris compris. Chaque action peut avoir deux touches. Si la touche servait déjà, les deux actions échangent. Les textes du jeu suivent tes choix, gardés d'une partie à l'autre.
 
 **Partie libre** (menu) : tous les vaisseaux, toutes les pièces et 250 000 crédits, sur une sauvegarde à part. C'est l'endroit pour essayer le Colosse.
 
@@ -49,6 +52,8 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 
 **Les planètes** sont de vrais mondes, de tailles différentes : Ventôse est la plus petite, Frimaire la plus grande. On en fait le tour, et si tu continues vers le sol tu entres dans l'atmosphère et tu descends. Un vaisseau trop gros pour se poser glisse autour, sans dégât.
 **Croisière :** file tout droit, loin de tout, et le vaisseau va 2,6 fois plus vite. Il ralentit de lui-même à l'approche d'une planète, d'un habitat, d'un rocher ou d'un ennemi.
+
+**Limite de la zone :** quand tu en sors, au sol ou dans l'espace, tu as 15 secondes pour revenir. La flèche montre le chemin. Ensuite, ton vaisseau est détruit dans l'espace, une machine au sol est perdue, et un vaisseau en vol au-dessus d'une planète est ramené en orbite.
 
 **Retrouver ses bases :** une balise lumineuse et une petite maison marquent chaque planète où tu as bâti, sur la carte aussi. Au sol, la balise se voit de loin et tu arrives au-dessus de ta base.
 **S'amarrer avec un petit vaisseau :** le grand reste au large, et tu repars avec le petit.
@@ -177,6 +182,8 @@ Si la chaleur dépasse ce que le vaisseau évacue, la poussée est bridée.
 | Albatros | Porte-vaisseaux | 15 000 | douze places de pont, ne se pose pas sans astroport |
 | Bastion | Cuirassé | 19 000 | vingt-neuf armes dont trois tourelles géantes, ne quitte jamais l'espace |
 
+La **Sagaie** (vedette lance-missiles, 6400 crédits) porte les cinq sortes de missiles, seize salves de chaque leurre et deux lasers de défense.
+
 Les raids ont eux aussi deux nouveaux navires : l'**Écorcheur**, rapide, et le **Casseur**, blindé, qui ne vient que dans les plus gros raids.
 
 **Le Colosse** mesure plus de deux fois l'amiral. Il porte 40 tourelles (canons titan, lance solaire, batteries lourdes, torpilles, lasers de défense), huit places de pont et huit drones. Il broie les petits astéroïdes sur son passage.
@@ -246,6 +253,27 @@ Chaque vaisseau, ennemis compris, porte des pièces vitales à leur vraie place 
 - **Viser une pièce :** tire dans les moteurs d'un bandit pour le ralentir, dans ses canons pour le désarmer. Ses pièces mortes s'affichent à côté du cadre rouge.
 - **Au hangar,** « Voir l'armature » montre l'intérieur : place les pièces fragiles au milieu et le blindage devant.
 
+### Missiles et leurres
+
+| Missile | Ce qu'il suit | Pour tirer | Comment s'en défaire |
+|---|---|---|---|
+| Chaleur | les moteurs | verrouiller 1 s, plus vite de dos ou en turbo | leurres (**A**), et couper les gaz |
+| Infrarouge | l'image de la coque | verrouiller 1,7 s | se cacher derrière un astéroïde, ou le camouflage |
+| Radar | son propre radar, très loin | verrouiller 1,8 s, puis il se débrouille | paillettes (**W**), de flanc |
+| Lourd | le radar du tireur | verrouiller 2,4 s et garder la cible dans le viseur jusqu'à l'impact | paillettes (**W**), ou semer le tireur |
+| Filoguidé | ton viseur | rien à verrouiller, tu le conduis | esquiver |
+
+- **Verrouiller :** choisis le missile avec son chiffre, garde la cible dans le cercle. Le losange vert « Verrouillé » dit que tu peux tirer. Au volant, un missile ne part jamais tout seul.
+- **Alerte :** un missile qui arrive s'affiche au-dessus du viseur, avec la touche qui le trompe. Les flèches rouges montrent d'où il vient, vu de dessus. « Radar ennemi » prévient avant même le tir.
+- **Leurres :** chaque vaisseau a quatre salves de chaque sorte, qui se refont avec le temps. Les pièces **Lance-leurres** et **Lance-paillettes** en ajoutent six.
+- **Virer sec** sème un missile : au-delà d'un certain angle, il ne te voit plus.
+- Les **lasers de défense** abattent les missiles qui passent à leur portée.
+- Les torpilles se trompent avec des paillettes, l'essaim et les roquettes avec des leurres.
+- Pendant une tempête ionique, plus aucun radar n'accroche.
+- Les bandits ont aussi des missiles et des leurres. Au sol, les camps éloignés ont une **batterie sol-air** qui tire sur ton vaisseau en vol.
+
+Réglages : `donnees/missiles.tres` (chances des leurres, recharge, portée) et le groupe « Missile » de chaque fiche de `donnees/armes/`.
+
 ### Mode furtif et drones
 
 Ce sont des pièces de l'atelier : seuls les vaisseaux qui les portent en profitent. L'atelier propose deux exemples, **Spectre** (chasseur furtif) et **Ruche** (porte-drones).
@@ -302,7 +330,7 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 
 ### Armurerie
 
-- **Onze armes de vaisseau** : mitrailleur, dispersion, canon, fournaise, laser, arc ionique, torpilles, plasma, essaim, batterie lourde, canon à rail. Elles se posent dans l'atelier.
+- **Seize armes de vaisseau** : mitrailleur, dispersion, canon, fournaise, laser, arc ionique, torpilles, plasma, essaim, batterie lourde, canon à rail, et cinq missiles. Elles se posent dans l'atelier.
 - **Sept armes au sol** pour les speeders et les méchas : fusil à impulsion et chevrotine (offerts), lance-flammes, roquettes, arc électrique, lance-grenades, canon à rail.
 - **Munitions** : standard, perforante, incendiaire, ionique, explosive. Tu les paies une fois, pour toutes tes armes.
 - **Améliorations** : puissance, cadence et portée, trois niveaux chacune.
@@ -501,14 +529,14 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | `donnees/collisions.tres` | chocs : vitesse sans dégât, vitesse mortelle, rebond, aide au pilotage |
 | `donnees/armature.tres` | pannes : force des tirs et des chocs sur les pièces, fuites, feu, réparation |
 | `donnees/organes/` | pièces vitales : solidité, feu, explosion, durée et prix de réparation |
-| `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air |
+| `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
 | `donnees/reseau.tres` | à plusieurs : port, nombre de joueurs, combat entre joueurs, zones protégées, équipes, part de la soute perdue |
 | `donnees/recolte.tres` | récolte : bras, harpon, treuil, masse des épaves, benne |
 | `donnees/sons.tres` | volume de chaque bruitage, et sons étouffés quand ils se répètent |
 | `donnees/drones/` | drones : vitesse, batterie, arme, rendement |
 | `donnees/plans/` | vaisseaux de départ et bandits, au même format que l'atelier |
-| `donnees/secteurs/aventure_01.tres` | taille de la carte, nombre et étalement des champs d'astéroïdes, bandits |
-| `donnees/planetes/` | `rayon_monde`, `place_monde` : taille et place dans l'espace. `longueur`, `largeur` : taille du sol, en cases de 8. Aussi camps, faune, gisements, rochers |
+| `donnees/secteurs/aventure_01.tres` | `taille` et `hauteur` de la carte, `bordure` (espace au-delà de la limite), champs d'astéroïdes, bandits |
+| `donnees/planetes/` | `rayon_monde`, `place_monde` : taille et place dans l'espace. `longueur`, `largeur` : taille du sol, en cases de 8 (un multiple de 96). `bordure` : terrain au-delà de la limite. Aussi camps, faune, gisements, rochers |
 | haut de `scripts/aventure.gd` | consommation, fréquence des événements et des attaques |
 | haut de `scripts/colonie.gd` | rendement des bases, navette, fréquence des pillages |
 | haut de `scripts/speeder.gd` | élan, adhérence, turbo, sauts |
@@ -586,7 +614,9 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `profil.gd` | tout ce que possède le joueur, et la sauvegarde |
 | `partie.gd` | mission en orbite : flottes, assauts, boss, achats, victoire |
 | `vaisseau.gd` | déplacement, ordres, intelligence des ennemis, capacités, dégâts |
+| `touches.gd`, `options.gd` | les touches (liste ACTIONS) et la fenêtre Options |
 | `tourelle.gd`, `projectiles.gd` | visée et tirs |
+| `autodirecteur.gd`, `leurres.gd`, `hud_missiles.gd` | ce que voit un missile, les leurres, et l'alerte à l'écran |
 | `chocs.gd` | calcul des dégâts de collision, au sol et dans l'espace |
 | `armature.gd`, `schema.gd` | pièces vitales, pannes et réparation, et leur schéma à l'écran |
 | `reseau.gd` | à plusieurs : connexion, échanges entre joueurs, arbitrage de l'hôte |
@@ -597,6 +627,7 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `drone.gd`, `escadrille.gd`, `escadrille_sol.gd` | drones : vol, métiers, ordres |
 | `commandes.gd`, `camera_tactique.gd` | souris, clavier, caméra |
 | `terrain.gd` | création de la carte spatiale |
+| `limite.gd` | limite de la zone et compte à rebours (durée : `delai_limite` dans `donnees/pilotage.tres`) |
 | `convoi.gd` | mission au sol : météo, séismes, caches, victoire |
 | `surface.gd` | colonie : largage, réseau électrique, minerai, départ et arrivée |
 | `poste.gd`, `panneau_poste.gd` | bases des colons : bâtiments, cachettes, habitants, et leur fenêtre |
@@ -614,7 +645,7 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `interface.gd`, `surcouche.gd`, `minicarte.gd`, `menu.gd` | affichage |
 | `effets.gd`, `sons.gd` | explosions, sons |
 
-`outils/` contient les scripts Python qui ont fabriqué les modèles et les sons. Le jeu n'en a pas besoin, et les relancer écrase les fichiers existants. `generer_pieces.py` écrit les pièces à assembler, les marques et les vaisseaux d'exemple. `generer_navires.py` dessine les dix navires de la version 16 et leurs fiches.
+`outils/` contient les scripts Python qui ont fabriqué les modèles et les sons. Le jeu n'en a pas besoin, et les relancer écrase les fichiers existants. `generer_pieces.py` écrit les pièces à assembler, les marques et les vaisseaux d'exemple. `generer_navires.py` dessine la Sagaie, les dix navires de la version 16 et leurs fiches.
 
 ### Créer un .exe
 

@@ -12,6 +12,10 @@ var _entre := 0.0
 var _recherche := 0.0
 var _recul := 0.0
 var _mesh: MeshInstance3D
+var verrou := 0.0             ## missile : cible accrochée à 1
+var _suivi: Node3D
+var _voit := true
+var _t_vue := 0.0
 
 ## Une arme de mécha est trop grosse pour une moto.
 const TAILLE_SPEEDER := 0.66
@@ -44,6 +48,7 @@ func charge() -> float:
 func refroidir(delta: float) -> void:
 	_recharge = maxf(_recharge - delta, 0.0)
 	_coups = 0
+	verrou = 0.0
 
 ## Pas choisie, mais montée : elle regarde quand même là où l'on vise.
 func suivre_viseur(delta: float) -> void:
@@ -79,6 +84,10 @@ func actualiser(delta: float) -> void:
 			return
 		point = Surface.anticiper(ici, TirsSol.centre_de(cible), cible.vit, arme)
 		gachette = true
+	if arme.verrouillage > 0.0:
+		_accrocher(delta, ici)
+		if gachette and verrou < 1.0:
+			gachette = false
 	var d := (point - ici).normalized()
 	global_basis = global_basis.slerp(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-(22.0 if machine.conduit else 9.0) * delta)).orthonormalized()
 	if _coups > 0:
@@ -89,6 +98,23 @@ func actualiser(delta: float) -> void:
 		_recharge = arme.cadence
 		_coups = arme.rafale
 		_tirer(s, point)
+
+func _accrocher(delta: float, ici: Vector3) -> void:
+	if not is_same(cible, _suivi):
+		_suivi = cible
+		verrou = 0.0
+		_t_vue = 0.0
+	if not is_instance_valid(cible) or not cible.vivant:
+		verrou = 0.0
+		return
+	_t_vue -= delta
+	if _t_vue <= 0.0:
+		_t_vue = 0.2
+		_voit = machine.convoi.voit(ici, TirsSol.centre_de(cible))
+	var avant := verrou
+	verrou = clampf(verrou + (delta / arme.verrouillage if _voit else -delta * 1.6), 0.0, 1.0)
+	if machine.conduit and verrou >= 1.0 and avant < 1.0:
+		Sons.jouer("verrou", 0.8)
 
 func _tirer(s: Surface, point: Vector3) -> void:
 	_coups -= 1
@@ -103,7 +129,7 @@ func _tirer(s: Surface, point: Vector3) -> void:
 		DonneesArme.Type.ARC:
 			s.tirer_arc(bouche, dir, arme)
 		_:
-			s.tirs.tirer(arme, bouche, dir, 0, 1.0, cible, machine.vitesse_reelle())
+			s.tirs.tirer(arme, bouche, dir, 0, 1.0, cible, machine.vitesse_reelle(), 1.0, machine)
 	fx.etincelles(bouche, arme.couleur, 2, 26.0, 0.12, 1.8)
 	if arme.degats * arme.plombs >= 25.0:
 		fx.eclair(bouche, arme.couleur, 2.5, 90.0, 0.1)

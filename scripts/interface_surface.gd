@@ -23,7 +23,7 @@ func installer(c: Convoi) -> void:
 	_radio.offset_bottom = -108
 	_creer_largage()
 	_remonter = Button.new()
-	_remonter.text = "[G] Orbite"
+	Touches.ecrire(_remonter, "[{atterrir}] Orbite")
 	_remonter.tooltip_text = "Remonter en orbite avec le vaisseau. La colonie reste en place."
 	_remonter.focus_mode = Control.FOCUS_NONE
 	_remonter.pressed.connect(surface().remonter)
@@ -40,7 +40,7 @@ func installer(c: Convoi) -> void:
 	_capacite.offset_bottom = 56
 	if Jeu.aventure:
 		_bouton_base = Button.new()
-		_bouton_base.text = "[B] Base"
+		Touches.ecrire(_bouton_base, "[{base}] Base")
 		_bouton_base.tooltip_text = "Stock, raffineries, navette"
 		_bouton_base.focus_mode = Control.FOCUS_NONE
 		_bouton_base.pressed.connect(ouvrir_base)
@@ -52,9 +52,9 @@ func installer(c: Convoi) -> void:
 		_bouton_base.offset_bottom = 22
 	_conduire.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_placer(_conduire, 59, 77)
-	for a in [["[R] +", 55.0, 80], ["[A] -", -55.0, 80]]:
+	for a in [["[{haut}] +", 55.0, 80], ["[{bas}] -", -55.0, 80]]:
 		var b := Button.new()
-		b.text = a[0]
+		Touches.ecrire(b, a[0])
 		b.tooltip_text = "Altitude du vaisseau"
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func() -> void: surface().porteur.changer_altitude(a[1]))
@@ -234,6 +234,9 @@ func a_cacher() -> Array:
 
 func _reperes_conduite(d: Control, m: Machine) -> void:
 	_dessiner_hostiles(d)
+	HudMissiles.alerte(d, convoi.camera, m, surface().tirs.menaces(m), false, convoi.temps)
+	if m is Porteur:
+		HudMissiles.reserve(d, m.reserve, Vector2(11, d.size.y - 69))
 	d.draw_rect(Rect2(4, 4, 92, 16), Color(Jeu.FOND, 0.75))
 	_texte(d, ("Soute %d/%d" % [Profil.charge(), Profil.places()]) if Jeu.aventure else "Ferraille %d" % surface().ferraille, Vector2(9, 15), Jeu.ACCENT)
 	var dep := surface().depot_proche(m.position)
@@ -350,6 +353,12 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 		for v in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			d.draw_line(c + v * 8.0, c + v * 12.0, Color.WHITE, 1.0)
 	var h := m.arme_sol.cible
+	var arme := m.arme_sol.arme
+	if arme.verrouillage > 0.0:
+		HudMissiles.cone(d, convoi.camera, c, arme)
+		if h and is_instance_valid(h) and h.vivant:
+			HudMissiles.accrochage(d, convoi.camera, arme, TirsSol.centre_de(h), m.arme_sol.verrou, m.arme_sol._voit, convoi.temps)
+		return
 	if h and is_instance_valid(h) and h.vivant and not convoi.camera.is_position_behind(h.position):
 		var a := convoi.camera.unproject_position(Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(h), h.vit, m.arme_sol.arme)).round()
 		d.draw_rect(Rect2(a - Vector2(2, 2), Vector2(5, 5)), m.arme_sol.arme.couleur, false, 1.0)
@@ -396,7 +405,7 @@ func _bases_des_colons(d: Control, conduite: bool) -> void:
 	if proche and conduite and ou.distance_to(proche.centre) > proche.fiche.rayon:
 		_fleche(proche.centre, proche.couleur() if proche.vu else Color("ffa088"), "%s %d" % [proche.fiche.nom if proche.vu else "Signal inconnu", int(ou.distance_to(proche.centre) / 10.0)])
 	if m and surface().poste_habite(m.position):
-		var t := "[F] Parler aux habitants de %s" % surface().poste_habite(m.position).fiche.nom
+		var t := Touches.texte("[{accoster}] Parler aux habitants de %s") % surface().poste_habite(m.position).fiche.nom
 		_texte(d, t, Vector2(roundf((d.size.x - Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) * 0.5), d.size.y - 46.0), Jeu.VERT)
 	for p in surface().postes:
 		if not p.vu:

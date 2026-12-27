@@ -304,14 +304,14 @@ func arriver() -> void:
 			message.emit("Avec 18 fer, tu peux fonder une base : un générateur et une foreuse", Jeu.ACCENT)
 
 ## Retour en orbite, avec le vaisseau.
-func remonter() -> void:
+func remonter(force := false) -> void:
 	if en_transit:
 		return
 	if not is_instance_valid(Jeu.orbite):
 		message.emit("Pas de flotte en orbite : commence une partie en orbite pour relier les deux", Jeu.ACCENT)
 		return
-	if porteur.armature.poussee() < 0.35:
-		message.emit("Moteurs trop abîmés pour remonter : répare d'abord (H)", Jeu.ENNEMI)
+	if porteur.armature.poussee() < 0.35 and not force:
+		message.emit(Touches.texte("Moteurs trop abîmés pour remonter : répare d'abord ({reparer})"), Jeu.ENNEMI)
 		Sons.jouer("refus")
 		return
 	en_transit = true
@@ -404,7 +404,7 @@ func refus_largage(f: Resource, p: Vector3) -> String:
 		if a_bord(f) <= 0:
 			return "Plus de %s à bord" % f.nom
 		if porteur.armature.genre_mort(DonneesModule.Genre.BAIE):
-			return "Baie de largage en panne : répare (H)"
+			return Touches.texte("Baie de largage en panne : répare ({reparer})")
 		if baies_libres() < f.encombrement:
 			return "Pas assez de baies ou de rampes"
 	elif ferraille < f.cout:
@@ -525,10 +525,10 @@ func _creer_camps() -> void:
 	rng.seed = hash(Profil.planete_id(planete)) + Profil.graine
 	for i in region().camps:
 		for essai in 500:
-			var p := Vector3(rng.randf_range(-relief.demi.x, relief.demi.x) * 0.82, 0, rng.randf_range(-relief.demi.y, relief.demi.y) * 0.82)
+			var p := Vector3(rng.randf_range(-relief.zone.x, relief.zone.x) * 0.9, 0, rng.randf_range(-relief.zone.y, relief.zone.y) * 0.9)
 			if i == 0: # le premier est assez près pour qu'on le croise
 				p = relief.depart + Vector3(sin(essai * 2.4), 0, cos(essai * 2.4)) * rng.randf_range(780, 1050)
-			if absf(p.x) > relief.demi.x - 180.0 or absf(p.z) > relief.demi.y - 180.0 or not relief.praticable(p, 4) or relief.sur_glace(p):
+			if absf(p.x) > relief.zone.x - 180.0 or absf(p.z) > relief.zone.y - 180.0 or not relief.praticable(p, 4) or relief.sur_glace(p):
 				continue
 			if relief.dans_un_poste(p, 220.0) or p.distance_to(relief.depart) < 700.0 or camps.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 650.0):
 				continue
@@ -546,6 +546,8 @@ func _creer_camps() -> void:
 				_ajouter_hostile("affut", p + Vector3(sin(k * 2.6 + i), 0, cos(k * 2.6 + i)) * 62.0, i)
 			for k in 1 + mini(i, 2):
 				_ajouter_hostile("motard", p + Vector3(sin(k * 2.1), 0, cos(k * 2.1)) * 90.0, i)
+			if i >= 1: # les camps éloignés savent se défendre d'un vaisseau
+				_ajouter_hostile("batterie", p + Vector3(-52, 0, 44), i)
 			for k in 1 + mini(i, 2) / 2:
 				_ajouter_hostile("drone", p + Vector3(sin(k * 3.0 + 1.0), 0, cos(k * 3.0 + 1.0)) * 40.0, i)
 			c.reste = hostiles.filter(func(h: Hostile) -> bool: return h.camp == i).size()
@@ -574,7 +576,7 @@ func _creer_faune() -> void:
 
 func _lacher_meute(id: String) -> void:
 	for essai in 200:
-		var p := Vector3(randf_range(-relief.demi.x, relief.demi.x) * 0.85, 0, randf_range(-relief.demi.y, relief.demi.y) * 0.85)
+		var p := Vector3(randf_range(-relief.zone.x, relief.zone.x) * 0.92, 0, randf_range(-relief.zone.y, relief.zone.y) * 0.92)
 		if p.distance_to(relief.depart) < 700.0 or relief.dans_un_poste(p, 160.0) or relief.sur_glace(p) or not relief.praticable(p, 3) or machine_proche(p, 700.0):
 			continue
 		if camps.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 260.0) or hostiles.any(func(h: Hostile) -> bool: return h.camp == Hostile.FAUNE and h.position.distance_to(p) < 600.0):
@@ -649,6 +651,10 @@ func machine_proche(p: Vector3, portee: float) -> Machine:
 			portee = m.position.distance_to(p)
 			mieux = m
 	return mieux
+
+## Le vaisseau, s'il vole assez près pour un tir antiaérien.
+func cible_en_vol(p: Vector3, portee: float) -> Node3D:
+	return porteur if porteur and porteur.pilote and porteur.vivant and not en_transit and porteur.hauteur_sol > 14.0 and porteur.position.distance_to(p) < portee else null
 
 ## Rien entre les deux points ? (le relief sert de couvert)
 func voit(a: Vector3, b: Vector3) -> bool:
@@ -821,8 +827,8 @@ func attaquer_au_sol(n: int, base := false) -> void:
 		la = batiments.pick_random().position
 	for k in n:
 		var p := la + Vector3(sin(a), 0, cos(a)) * 620.0 + Vector3(randf_range(-50, 50), 0, randf_range(-50, 50))
-		p.x = clampf(p.x, -relief.demi.x + 80.0, relief.demi.x - 80.0)
-		p.z = clampf(p.z, -relief.demi.y + 80.0, relief.demi.y - 80.0)
+		p.x = clampf(p.x, -relief.zone.x + 80.0, relief.zone.x - 80.0)
+		p.z = clampf(p.z, -relief.zone.y + 80.0, relief.zone.y - 80.0)
 		var h := _ajouter_hostile("motard", p, -1)
 		h.alerte = 60.0
 		h.poste = la
@@ -1118,7 +1124,7 @@ func _encaisser(q: float, cristal: float, base: bool, ou: Vector3) -> void:
 				interface.texte_flottant("+%d %s" % [pris, Profil.ressource(k[0]).nom], ou, Profil.ressource(k[0]).couleur)
 			if pris < n and not _soute_dite:
 				_soute_dite = true
-				message.emit("Stock de la base plein : ajoute un entrepôt" if base else "Soute pleine : remonte vendre ta récolte (G)", Jeu.ACCENT)
+				message.emit("Stock de la base plein : ajoute un entrepôt" if base else Touches.texte("Soute pleine : remonte vendre ta récolte ({atterrir})"), Jeu.ACCENT)
 
 ## Appelé par l'orbite pendant qu'on n'est pas au sol : sans plateforme, rien ne remonte.
 func produire_a_distance(delta: float) -> int:
@@ -1134,8 +1140,33 @@ func produire_a_distance(delta: float) -> int:
 	return n
 
 # ------------------------------------------------------------------ boucle
+## Compte à rebours quand la machine pilotée sort de la zone.
+var limite := Limite.new()
+
+func _surveiller_limite(delta: float) -> void:
+	var m := commandes.conduite
+	if en_transit or fini or m == null or not is_instance_valid(m) or not m.vivant:
+		limite.arreter()
+		return
+	if not limite.suivre(m.position, Vector3(relief.zone.x, INF, relief.zone.y), delta):
+		return
+	limite.arreter()
+	if m != porteur:
+		m.coque = 0.0
+		m._mourir()
+		return
+	# le vaisseau ne se perd pas au sol : le pilote automatique reprend la main
+	message.emit("Hors de la zone : le pilote automatique te ramène", Jeu.ENNEMI)
+	if is_instance_valid(Jeu.orbite):
+		remonter(true)
+	else: # mission lancée du menu : pas d'orbite où aller
+		commandes.rendre_commandes()
+		commandes.selectionner([porteur])
+		porteur.aller(PackedVector3Array([relief.depart]))
+
 func _process(delta: float) -> void:
 	super(delta)
+	_surveiller_limite(delta)
 	for m in machines:
 		if m.atelier > 0.0: # l'atelier des machines soigne aussi les bâtiments
 			for b in batiments:

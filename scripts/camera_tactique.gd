@@ -43,6 +43,10 @@ static func pilotage() -> DonneesPilotage:
 static func _dir(lacet_: float, haut: float) -> Vector3:
 	return Vector3(-sin(lacet_) * cos(haut), sin(haut), -cos(lacet_) * cos(haut))
 
+## De 0 (arrêt) à 1 : ce que la vitesse doit donner à voir et à entendre, d'après la vraie vitesse.
+static func impression(v: float) -> float:
+	return clampf(v / pilotage().vitesse_pleine, 0.0, 1.0)
+
 ## Direction du viseur, même quand on regarde ailleurs.
 func direction_visee() -> Vector3:
 	return _dir(pilote.visee, tangage) if is_instance_valid(pilote) else -global_basis.z
@@ -54,7 +58,7 @@ func oeil_visee() -> Vector3:
 func tourner(souris: Vector2, bas: float, haut: float) -> void:
 	var p := pilotage()
 	var d := Vector2(souris.x * 0.0052, souris.y * 0.0042 * (-1.0 if p.inverser_vertical else 1.0)) * p.sensibilite
-	regard_libre = Input.is_physical_key_pressed(KEY_C)
+	regard_libre = Touches.tenue("regarder")
 	if regard_libre:
 		regard.x = wrapf(regard.x - d.x, -PI, PI)
 		regard.y = clampf(regard.y - d.y, -1.45 - tangage, 1.35 - tangage)
@@ -81,7 +85,7 @@ func _ready() -> void:
 	_appoint.position = Vector3(-18, 26, 0)
 	add_child(_appoint)
 	near = 8.0
-	far = 30000.0 # les planètes se voient de très loin
+	far = 60000.0 # les planètes se voient de très loin
 
 func aller_a(p: Vector3, tout_de_suite := false) -> void:
 	_centre_vise = Vector3(p.x, 0, p.z)
@@ -126,11 +130,10 @@ func _process(delta: float) -> void:
 	near = 8.0
 	fov = lerpf(fov, 35.0, 1.0 - exp(-6.0 * delta))
 	var d := Vector2.ZERO
-	# touches physiques : ZQSD sur un clavier français, WASD sur un clavier anglais
-	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): d.x -= 1
-	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): d.x += 1
-	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): d.y -= 1
-	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): d.y += 1
+	if Touches.tenue("gauche", true): d.x -= 1
+	if Touches.tenue("droite", true): d.x += 1
+	if Touches.tenue("avancer", true): d.y -= 1
+	if Touches.tenue("reculer", true): d.y += 1
 	if Input.is_key_pressed(KEY_CTRL):
 		d = Vector2.ZERO
 	if defilement_bords and d == Vector2.ZERO and get_window().has_focus() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):

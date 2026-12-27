@@ -28,7 +28,7 @@ static func dessiner(d: CanvasItem, o: Vector2, a: Armature, m: LecteurVox.Model
 		d.draw_rect(Rect2(x, y - 14, roundf(52 * p), 3), Jeu.VERT)
 		_ecrire(d, "Réparation" if peut else "Ralentis", Vector2(x, y - 1), Jeu.VERT if peut else (Jeu.ACCENT if fmod(t, 0.6) < 0.4 else Jeu.TEXTE_DOUX))
 	elif a.a_reparer(Armature.reglages().sans_ferraille) != null:
-		_ecrire(d, "H réparer", Vector2(x, y - 1), Jeu.TEXTE)
+		_ecrire(d, Touches.texte("{reparer} réparer"), Vector2(x, y - 1), Jeu.TEXTE)
 
 static func silhouette(d: CanvasItem, r: Rect2, a: Armature, m: LecteurVox.Modele, t: float) -> void:
 	var k := minf(r.size.x / (a.demi.x * 2.0), r.size.y / (a.demi.z * 2.0))

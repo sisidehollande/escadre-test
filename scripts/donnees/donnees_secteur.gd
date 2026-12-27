@@ -7,6 +7,9 @@ extends Resource
 @export var taille := 5200.0
 ## On peut monter et descendre jusque-là, de part et d'autre du plan des habitats.
 @export var hauteur := 600.0
+## Espace au-delà de la limite, sur les côtés puis en haut et en bas. On peut y aller, mais il faut revenir vite. 0 = mur.
+@export var bordure := 0.0
+@export var bordure_haute := 0.0
 ## Étire les champs d'astéroïdes en hauteur. 1 = presque plats.
 @export var epaisseur := 1.0
 ## Change ce nombre pour obtenir une autre carte. 0 = différente à chaque partie.

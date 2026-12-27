@@ -175,8 +175,11 @@ func retour_menu() -> void:
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
 
-func _unhandled_key_input(e: InputEvent) -> void:
-	if e.is_pressed() and not e.is_echo() and e.keycode == KEY_F11:
+func _unhandled_input(e: InputEvent) -> void:
+	var t := Touches.action(e, Touches.PARTOUT)
+	if t == "son":
+		Sons.basculer()
+	if t == "plein_ecran":
 		var plein := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
 		plein_ecran(plein)
 		var f := ConfigFile.new()
@@ -223,12 +226,6 @@ func boite(fond: Color, bord: Color, marge: int) -> StyleBoxFlat:
 	s.anti_aliasing = false
 	return s
 
-## Chiffre tapé (rangée du haut ou pavé numérique), de 1 à 9. 0 = autre touche.
-static func chiffre(e: InputEventKey) -> int:
-	for base in [KEY_1, KEY_KP_1]:
-		if e.physical_keycode >= base and e.physical_keycode < base + 9:
-			return e.physical_keycode - base + 1
-	return 0
 
 ## Range des cases de largeurs différentes dans une zone. Les plus longues cèdent de la place d'abord. Renvoie [x, largeur].
 func ranger_postes(noms: Array, gauche: float, zone: float) -> Array:
@@ -250,6 +247,9 @@ func dessiner_poste(d: CanvasItem, r: Rect2, numero: int, nom: String, choisi: b
 	var c := ACCENT if choisi else TEXTE
 	d.draw_string(police_texte, r.position + Vector2(4, 11), str(numero), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE if choisi else JOUEUR)
 	var tient := func(t: String) -> bool: return police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= r.size.x - 17.0
+	if not tient.call(nom) and nom.begins_with("Missile "): # c'est la sorte de missile qui compte
+		nom = nom.trim_prefix("Missile ")
+		nom = "M. " + nom if tient.call("M. " + nom) else nom.capitalize()
 	if not tient.call(nom):
 		nom = nom.get_slice(" ", 0)
 	while not tient.call(nom) and nom.length() > 2:
@@ -271,41 +271,13 @@ func dessiner_choc(d: Control, part: float, t: float) -> void:
 	d.draw_rect(Rect2(roundf((d.size.x - w) * 0.5) - 6, roundf(d.size.y * 0.5) + 41, w + 12, 22), Color(FOND, 0.8 * c.a))
 	d.draw_string(police_titre, Vector2(roundf((d.size.x - w) * 0.5), roundf(d.size.y * 0.5) + 58), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, c)
 
-# ------------------------------------------------------------------ réglage du son
-## Petit bouton « Son » dans le coin d'une fenêtre : il ouvre les quatre curseurs.
-func bouton_son(fenetre: Control) -> void:
+# ------------------------------------------------------------------ options
+## Petit bouton « Options » dans le coin d'une fenêtre : le son et les touches.
+func bouton_options(fenetre: Control) -> void:
 	var b := Button.new()
-	b.text = "Son"
-	b.custom_minimum_size = Vector2(48, 16)
+	b.text = "Options"
+	b.custom_minimum_size = Vector2(64, 16)
 	b.position = Vector2(8, 8)
-	b.pressed.connect(ouvrir_son.bind(fenetre))
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(func() -> void: Options.ouvrir(fenetre))
 	fenetre.add_child(b)
-
-func ouvrir_son(racine: Control) -> void:
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 6)
-	for k: String in Sons.FAMILLES:
-		var t := Label.new()
-		t.text = "Général" if k == "General" else k
-		g.add_child(t)
-		var valeur := Label.new()
-		valeur.custom_minimum_size.x = 34
-		valeur.text = "%d %%" % roundi(Sons.curseurs[k] * 100.0)
-		var c := HSlider.new()
-		c.min_value = 0.0
-		c.max_value = 1.0
-		c.step = 0.05
-		c.value = Sons.curseurs[k]
-		c.custom_minimum_size = Vector2(150, 12)
-		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		c.value_changed.connect(func(v: float) -> void:
-			Sons.regler(k, v)
-			valeur.text = "%d %%" % roundi(v * 100.0)
-			if k != "Musique":
-				Sons.jouer("clic" if k == "Interface" else "explosion"))
-		g.add_child(c)
-		g.add_child(valeur)
-	var f: Array[Control] = []
-	f.append(Interface.fenetre(racine, "Son", TEXTE, [["Fermer", func() -> void: f[0].queue_free()]], g))

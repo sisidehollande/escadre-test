@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 nom = "Camouflage"
-description = "Cache le vaisseau (touche X). Tirer, forer ou te cogner te trahit."
+description = "Cache le vaisseau. Tirer, forer ou te cogner te trahit."
 genre = 19
 valeur = 11.0
 masse = 5.0

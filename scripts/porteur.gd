@@ -16,6 +16,7 @@ var _tangage := 0.0
 var _flammes: Array[Node3D] = []
 var armature: Armature      ## ses organes, les mêmes que dans l'espace
 var repare := false         ## l'équipage répare (touche H)
+var reserve: Leurres.Reserve ## leurres thermiques et paillettes
 var _tourelles: Array[MeshInstance3D] = []
 var _mat_tourelles: ShaderMaterial
 
@@ -25,11 +26,11 @@ var turbo := 1.0            ## réserve, de 0 à 1
 var turbo_actif := false
 var veut_turbo := false
 var montee := 0.0           ## Espace et Ctrl, de -1 à 1
+var _pousse := 0.0          ## accélération, lissée, de -1 à 1
 var allure_air := 0.0       ## vitesse le long du nez
 var pique := 0.0            ## angle du nez avec l'horizon
 var _taux := 0.0
 var _taux_pique := 0.0
-var _dit_bord := 0.0
 var _coup_de_gaz := 0.0     ## la molette pousse un peu vers le haut ou le bas
 var vitesse_air := 200.0
 var virage_air := 50.0
@@ -63,6 +64,7 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 	_corps.add_child(_coque)
 	armature = Armature.monter(f, modele, f.coque)
 	armature.change.connect(_sur_organe)
+	reserve = Leurres.Reserve.new(f.leurres, f.paillettes)
 	_mat_tourelles = _matiere.duplicate()
 	for i in mini(f.armes.size(), modele.tourelles.size()):
 		var t := MeshInstance3D.new()
@@ -141,12 +143,12 @@ func vue() -> Vector3:
 
 ## La caméra recule et le champ s'ouvre avec la vitesse.
 func cadrage() -> Dictionary:
-	var e := clampf(allure_air / (vitesse_air * CameraTactique.pilotage().turbo), 0.0, 1.0)
+	var e := CameraTactique.impression(vel.length())
 	return {
-		"recul": demi_long * 2.2 + 54.0 - 10.0 * e,
+		"recul": (demi_long * 2.2 + 54.0) * (1.0 - 0.26 * e) + _pousse * 20.0, # il prend de l'avance quand il accélère
 		"hauteur": demi_long * 0.45 + 20.0,
 		"garde": 9.0,
-		"champ": 58.0 + 22.0 * e,
+		"champ": 58.0 + 42.0 * pow(e, 1.1),
 		"roulis": _roulis * 0.22,
 		"tremble": (0.08 + 0.3 * float(turbo_actif)) * e * e,
 	}
@@ -188,7 +190,7 @@ func _sur_organe(o: Armature.Organe, avant: int, _choc: bool) -> void:
 		convoi.effets.cube(ou, vel * 0.3 + Effets._hasard() * randf_range(25, 70) + Vector3.UP * 20.0, modele.couleurs[randi() % modele.couleurs.size()] if modele.couleurs.size() > 0 else Color("5c6b83"), randf_range(0.7, 1.5), randf_range(1.4, 4.0))
 	convoi.message.emit("%s : hors service" % o.nom, Jeu.ENNEMI)
 	if o.id in ["5_moteur", "4_coeur"] and en_panne():
-		convoi.message.emit("Plus de poussée : il se pose. Touche H pour réparer", Jeu.ENNEMI)
+		convoi.message.emit(Touches.texte("Plus de poussée : il se pose. Touche {reparer} pour réparer"), Jeu.ENNEMI)
 	Sons.jouer("alerte", 0.35)
 
 ## Touche H.
@@ -240,6 +242,35 @@ func capacite_prete() -> bool:
 
 func utiliser_capacite() -> bool:
 	return false
+
+## Lâche une salve de leurres (touches A et W).
+func lacher_leurres(genre: int) -> bool:
+	if not vivant or not reserve.prendre(genre):
+		return false
+	(convoi as Surface).tirs.leurres.lacher(self, genre, position, vel, -avant(), demi_large)
+	return true
+
+var _reflexe := 0.0
+## Sans pilote aux commandes, l'équipage lâche les leurres lui-même.
+func _se_proteger(delta: float) -> void:
+	_reflexe -= delta
+	if conduit or _reflexe > 0.0 or not convoi is Surface:
+		return
+	_reflexe = 0.5
+	for t in (convoi as Surface).tirs.menaces(self):
+		if t.pos.distance_to(position) < Leurres.reglages().reflexe and randf() < Leurres.reglages().adresse:
+			lacher_leurres(Leurres.Genre.FUSEES if Leurres.reglages().chance_fusee[t.arme.guidage] > 0.3 else Leurres.Genre.PAILLETTES)
+
+## Un missile l'a touché : des organes cassent. Il peut tomber en panne et se poser, il n'est jamais détruit au sol.
+func blesser(d: float, ou: Vector3) -> void:
+	if not vivant or not pilote:
+		return
+	armature.souffler(_corps.to_local(ou), demi_long * 0.55, d * Armature.reglages().missile_au_sol)
+	coque = maxf(coque - d, minf(coque, fiche.coque * 0.08))
+	_eclat = 0.6
+	convoi.effets.etincelles(ou, Color("f5ad38"), 12, 60.0, 0.5, 2.2)
+	if conduit:
+		convoi.camera.secouer(6.0, position)
 
 ## Une montagne abordée trop vite : la coque encaisse, le vaisseau rebondit. Il n'est jamais détruit au sol.
 func _toucher_le_sol(delta: float) -> void:
@@ -324,8 +355,10 @@ func _voler(delta: float) -> void:
 	var nez := CameraTactique._dir(cap, pique)
 	# vitesse : elle monte en piqué, elle baisse en chandelle
 	var vise := vitesse_air * force * gaz * (reg.turbo if turbo_actif else 1.0)
+	var avant_ := allure_air
 	allure_air = move_toward(allure_air, vise, reg.acceleration * maxf(force, 0.5) * (1.8 if turbo_actif else 1.0) * delta)
 	allure_air = clampf(allure_air - sin(pique) * reg.pesanteur * convoi.trajet.gravite * delta, 0.0, vitesse_air * reg.turbo * 1.15)
+	_pousse = lerpf(_pousse, clampf((allure_air - avant_) / maxf(delta, 0.001) / reg.acceleration, -1.0, 1.6), 1.0 - exp(-4.0 * delta))
 	var porte := nez * allure_air
 	_coup_de_gaz = move_toward(_coup_de_gaz, 0.0, delta * 1.4)
 	var lent := 1.0 - elan
@@ -333,11 +366,6 @@ func _voler(delta: float) -> void:
 	porte += Vector3.UP * clampf(montee + _coup_de_gaz, -1.0, 1.0) * reg.montee_stationnaire * lerpf(0.5, 1.0, lent) + droite * manette.x * 45.0
 	vel = vel.lerp(porte, 1.0 - exp(-reg.adherence * delta))
 	position += vel * delta
-	if absf(position.x) > rel.demi.x - 60.0 or absf(position.z) > rel.demi.y - 60.0:
-		_dit_bord -= delta
-		if _dit_bord <= 0.0:
-			_dit_bord = 8.0
-			convoi.message.emit("Bord de la zone : fais demi-tour", Jeu.TEXTE_DOUX)
 	position.x = clampf(position.x, -rel.demi.x + 60.0, rel.demi.x - 60.0)
 	position.z = clampf(position.z, -rel.demi.y + 60.0, rel.demi.y - 60.0)
 	hauteur_sol = position.y - rel.hauteur(position.x, position.z)
@@ -354,9 +382,24 @@ func _voler(delta: float) -> void:
 	if part > 0.7 and randf() < delta * 60.0: # filets d'air au bout des ailes
 		for c in [-1.0, 1.0]:
 			convoi.effets.cube(_corps.to_global(Vector3(c * demi_large * 0.95, 0, demi_long * 0.3)), vel * 0.1, Color(0.85, 0.95, 1.0), 0.35, 0.9)
+	_effets_de_vitesse(delta)
 	if turbo_actif:
 		for f in _flammes:
 			convoi.effets.cube(f.global_position, -nez * 40.0 + Effets._hasard() * 8.0, [Color("ffe795"), Color("f5ad38"), Color("46c8ee")][randi() % 3], 0.3, 2.6)
+
+## Moteur qui monte dans les tours, et sillage de poussière quand il passe bas et vite.
+func _effets_de_vitesse(delta: float) -> void:
+	var e := CameraTactique.impression(vel.length())
+	Sons.moteur(0.12 + 0.4 * e, 0.45 + 0.95 * e + 0.2 * float(turbo_actif))
+	var pres := 1.0 - clampf((hauteur_sol - 20.0) / 110.0, 0.0, 1.0)
+	if pres <= 0.0 or e < 0.2:
+		return
+	var cote := Vector3(cos(cap), 0, -sin(cap))
+	for c in [-1.0, 1.0]:
+		if randf() < delta * 60.0 * e * pres:
+			var p: Vector3 = position + cote * c * demi_large * randf_range(0.2, 0.9) - avant() * demi_long * randf_range(0.0, 1.2)
+			p.y = convoi.relief.hauteur(p.x, p.z) + 2.0
+			convoi.effets.cube(p, cote * c * randf_range(20, 60) + Vector3.UP * randf_range(14, 46) * pres + vel * 0.15, convoi.trajet.sol_3 if randf() < 0.6 else convoi.trajet.sol_2, randf_range(0.6, 1.1), randf_range(2.0, 5.0))
 
 ## Sans moteur, les propulseurs de secours freinent la chute. Il se pose là où il est, et l'équipage répare.
 func _tomber(delta: float) -> void:
@@ -427,6 +470,8 @@ func _process(delta: float) -> void:
 		f.scale = Vector3(1, 1, maxf(f.get_meta("l") * pousse * randf_range(0.85, 1.1) * _moteur_de(f), 0.01))
 	if not pilote:
 		return
+	reserve.avancer(delta)
+	_se_proteger(delta)
 	_soigner(delta)
 	_faire_feu(delta)
 	if conduit:
@@ -476,7 +521,7 @@ func _faire_feu(delta: float) -> void:
 			_dit_canon -= delta
 			if _dit_canon <= 0.0:
 				_dit_canon = 3.0
-				convoi.message.emit("%s hors service : répare (H)" % a.arme.nom, Jeu.ENNEMI)
+				convoi.message.emit(Touches.texte("%s hors service : répare ({reparer})") % a.arme.nom, Jeu.ENNEMI)
 		return
 	super(delta * part * armature.courant())
 

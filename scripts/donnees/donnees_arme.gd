@@ -4,6 +4,9 @@ extends Resource
 
 ## ARC : éclair qui saute d'une cible à l'autre.
 enum Type { PROJECTILE, RAYON, MISSILE, ARC }
+## Ce que suit un missile. CHALEUR : les moteurs. INFRAROUGE : l'image de la coque. RADAR : son propre radar.
+## LOURD : le radar du tireur, qui doit garder la cible en vue. FIL : le viseur du tireur, au bout d'un fil.
+enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 
 @export var nom := "Arme"
 @export var type := Type.PROJECTILE
@@ -51,6 +54,17 @@ enum Type { PROJECTILE, RAYON, MISSILE, ARC }
 @export var dispersion := 1.5
 ## Vitesse de rotation de la tourelle, en degrés par seconde.
 @export var vitesse_rotation := 150.0
+
+@export_group("Missile")
+@export var guidage := Guidage.AUCUN
+## Secondes à garder la cible dans le viseur avant de pouvoir tirer. 0 = il part tout de suite.
+@export var verrouillage := 0.0
+## Angle autour du viseur, en degrés, où l'on peut accrocher une cible.
+@export var cone := 12.0
+## Vitesse de virage du missile, en degrés par seconde. 0 = il vire presque sur place.
+@export var agilite := 0.0
+## Une arme qui tire toute seule sur les missiles ennemis.
+@export var antimissile := false
 
 @export_group("Apparence")
 @export var couleur := Color("46c8ee")

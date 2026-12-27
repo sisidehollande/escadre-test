@@ -17,3 +17,4 @@ couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
 longueur = 6.0
 epaisseur = 2.4
 son = "missile"
+guidage = 3

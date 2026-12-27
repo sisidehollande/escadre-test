@@ -161,7 +161,7 @@ func _mondes(rng: RandomNumberGenerator, m: float) -> void:
 		_globe(rng, pos, r, [f.globe_sombre, f.globe_moyen, f.globe_clair, f.globe_halo], f.bandes, 0.72, 5.0 + r / 700.0)
 		_atmosphere(pos, r, f)
 		planetes.append({"pos": pos, "rayon": r, "zone": r + ORBITE, "fiche": f})
-	_globe(rng, Vector3(m * 1.3, -4200, -m * 2.7), 5200.0, [Color("22255a"), Color("7c3277"), Color("b8a283"), Color("9d78f2")], 5.0, 0.30)
+	_globe(rng, Vector3(m * 1.3, -m * 0.56, -m * 2.7), m * 0.69, [Color("22255a"), Color("7c3277"), Color("b8a283"), Color("9d78f2")], 5.0, 0.30)
 
 ## Hauteur au-dessus du sol où l'on est « autour » d'une planète, et où l'air commence à chauffer la coque.
 const ORBITE := 700.0
@@ -264,7 +264,7 @@ void fragment() { ALBEDO = vec3(0.10, 0.14, 0.22); }"""
 	n.multimesh = mm
 	n.material_override = _poussiere
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.custom_aabb = AABB(Vector3.ONE * -9000, Vector3.ONE * 18000)
+	n.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
 	add_child(n)
 
 func suivre_camera(centre: Vector3) -> void:
@@ -428,6 +428,6 @@ func repousser(v: Vaisseau) -> void:
 		vit -= n * chute
 		v.vel = Vector3(vit.x, 0, vit.z)
 		v._vit_y = vit.y
-	var m := secteur.taille * 0.5
+	var m := secteur.taille * 0.5 + secteur.bordure
 	v.position.x = clampf(v.position.x, -m, m)
 	v.position.z = clampf(v.position.z, -m, m)

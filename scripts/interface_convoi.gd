@@ -88,7 +88,7 @@ func installer(c: Convoi) -> void:
 	_capacite.offset_top = -38
 	_capacite.offset_bottom = -4
 	_conduire = Button.new()
-	_conduire.text = "[V] Conduire"
+	Touches.ecrire(_conduire, "[{vue}] Conduire")
 	_conduire.tooltip_text = "Prends toi-même les commandes, à la souris.\nViser : souris.  Avancer : clic droit.  Agir : clic gauche."
 	_conduire.focus_mode = Control.FOCUS_NONE
 	_conduire.pressed.connect(func() -> void: c.commandes.conduire(c.commandes.selection[0]))
@@ -167,13 +167,13 @@ func _texte(sur: CanvasItem, s: String, p: Vector2, c: Color) -> void:
 # ------------------------------------------------------------------ mini-carte en relief
 func _creer_carte() -> void:
 	var r := convoi.relief
-	var img := Image.create_empty(r.nx / 4, r.nz / 4, false, Image.FORMAT_RGB8)
+	var img := Image.create_empty(int(r.zone.x / 16.0), int(r.zone.y / 16.0), false, Image.FORMAT_RGB8)
 	var tons: Array[Color] = [] # du plus bas au plus haut, aux couleurs de la planète
 	for i in 7:
 		tons.append(Color("0a0d1c").lerp(r.trajet.sol_3, pow(i / 6.0, 1.25) * 0.85 + 0.04))
 	for x in img.get_width():
 		for z in img.get_height():
-			var p := Vector3(x * 32 - r.demi.x + 16, 0, z * 32 - r.demi.y + 16)
+			var p := Vector3(x * 32 - r.zone.x + 16, 0, z * 32 - r.zone.y + 16)
 			img.set_pixel(x, z, r.trajet.lac.darkened(0.25) if r.sur_glace(p) else tons[clampi(int(r.hauteur(p.x, p.z) / 32.0), 0, 6)])
 	_image = ImageTexture.create_from_image(img)
 	_carte = Control.new()
@@ -182,12 +182,12 @@ func _creer_carte() -> void:
 	_carte.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_carte.offset_left = 5
 	_carte.offset_right = 5 + l
-	_carte.offset_top = -5 - roundf(l * r.nz / r.nx)
+	_carte.offset_top = -5 - roundf(l * r.zone.y / r.zone.x)
 	_carte.offset_bottom = -5
 	_carte.draw.connect(_dessiner_carte)
 	_carte.gui_input.connect(func(e: InputEvent) -> void:
 		if (e is InputEventMouseButton and e.pressed) or (e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT):
-			var p := Vector3((e.position.x / _carte.size.x * 2.0 - 1.0) * r.demi.x, 0, (e.position.y / _carte.size.y * 2.0 - 1.0) * r.demi.y)
+			var p := Vector3((e.position.x / _carte.size.x * 2.0 - 1.0) * r.zone.x, 0, (e.position.y / _carte.size.y * 2.0 - 1.0) * r.zone.y)
 			if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
 				convoi.commandes.ordre_aller(p)
 			elif e is InputEventMouseMotion or e.button_index == MOUSE_BUTTON_LEFT:
@@ -195,7 +195,7 @@ func _creer_carte() -> void:
 				convoi.camera.aller_a(p))
 
 func _sur_carte(p: Vector3) -> Vector2:
-	return ((Vector2(p.x, p.z) / convoi.relief.demi + Vector2.ONE) * 0.5 * _carte.size).floor()
+	return ((Vector2(p.x, p.z) / convoi.relief.zone + Vector2.ONE) * 0.5 * _carte.size).floor().clamp(Vector2.ZERO, _carte.size)
 
 func _dessiner_carte() -> void:
 	var c := _carte
@@ -278,12 +278,12 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		var loin := cam.oeil_visee() + cam.direction_visee() * 900.0
 		c = _ecran(loin) if not cam.is_position_behind(loin) else Vector2(-99, -99)
 	var arme := m.arme_sol.arme if m.arme_sol else null
-	if m is Speeder:
-		_lignes_vitesse(d, m)
+	if m is Speeder or m is Porteur:
+		_lignes_vitesse(d, m.vitesse_reelle().length())
 	if m is Mecha:
 		nom = "%s  -  %s" % [m.pilote, m.fiche.nom]
 		barres += [["Oxygène", m.energie / m.fiche.energie, Jeu.JOUEUR], ["Saut", m.carburant, Color.WHITE], ["Soute", m.soute / m.fiche.soute, Jeu.ACCENT]]
-		aide.append("Espace sauter")
+		aide.append("{sauter} sauter")
 		var cible: Dictionary = m._cible_devant()
 		if not cible.is_empty() and m.outil == Machine.Outil.FOREUSE:
 			teinte = Jeu.ACCENT if cible.has("filon") else Jeu.JOUEUR
@@ -295,8 +295,8 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 	elif m is Porteur:
 		if Jeu.aventure:
 			barres.append(["Soute", Profil.charge() / maxf(Profil.places(), 1.0), Jeu.ACCENT])
-		aide.append("E turbo")
-		aide.append("Espace, Ctrl monter, descendre")
+		aide.append("{turbo} turbo")
+		aide.append("{monter}, {plonger} monter, descendre")
 		_nez_du_vaisseau(d, m)
 		_compteur_vol(d, m)
 		Schema.parasites(d, d.size, 1.0 - minf(m.armature.rendement("2_optique"), lerpf(0.5, 1.0, m.armature.rendement("1_poste"))))
@@ -306,7 +306,7 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		if m.fiche.capacite != DonneesMachine.Capacite.AUCUNE:
 			barres.append([NOMS[m.fiche.capacite], 1.0 - m.recharge / m.fiche.recharge_capacite, Color.WHITE])
 		if m is Speeder:
-			aide.append("Espace turbo")
+			aide.append("{sauter} turbo")
 			_compteur(d, m)
 	if arme and m.outil == Machine.Outil.ARME:
 		teinte = arme.couleur
@@ -325,10 +325,10 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		d.draw_rect(Rect2(o.x, o.y + 4, 70, 3), Color("05060f"))
 		d.draw_rect(Rect2(o.x, o.y + 4, roundf(70 * clampf(barres[i][1], 0, 1)), 3), barres[i][2] if barres[i][1] > 0.25 or i > 1 else Jeu.ENNEMI)
 	if convoi is Surface and convoi.porteur and is_instance_valid(convoi.porteur.escadrille):
-		aide.append("T drones")
-	aide.append("C regarder autour")
-	aide.append("V vue d'ensemble")
-	var ligne := "   ".join(aide)
+		aide.append("{drones} drones")
+	aide.append("{regarder} regarder autour")
+	aide.append("{vue} vue d'ensemble")
+	var ligne := Touches.texte("   ".join(aide))
 	_texte(d, ligne, Vector2(roundf((d.size.x - Jeu.police_texte.get_string_size(ligne, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) * 0.5), d.size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
 
 ## Là où pointe le nez du vaisseau : il court après le viseur.
@@ -349,9 +349,9 @@ func _compteur_vol(d: Control, m: Porteur) -> void:
 	var o := Vector2(d.size.x - 118, d.size.y - 64)
 	d.draw_rect(Rect2(o, Vector2(112, 46)), Color(Jeu.FOND, 0.85))
 	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 45)), Jeu.ACCENT if m.turbo_actif else Jeu.BORD, false, 1.0)
-	var v := str(int(m.vel.length() * 3.0))
+	var v := str(int(m.vel.length() * CameraTactique.pilotage().kmh))
 	d.draw_string(Jeu.police_titre, o + Vector2(6, 18), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)
-	_texte(d, "km/h", o + Vector2(46, 17), Jeu.TEXTE_DOUX)
+	_texte(d, "km/h", o + Vector2(10 + Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 17), Jeu.TEXTE_DOUX)
 	var alt := "%d m" % int(m.hauteur_sol)
 	_texte(d, alt, o + Vector2(107 - Jeu.police_texte.get_string_size(alt, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 17), Jeu.ENNEMI if m.hauteur_sol < 40.0 and m.vel.y < -20.0 else Jeu.JOUEUR)
 	_texte(d, "Gaz", o + Vector2(6, 30), Jeu.TEXTE_DOUX)
@@ -381,9 +381,12 @@ func _outils(d: Control, m: Machine) -> void:
 	var gauche := 172.0
 	var zone := d.size.x - gauche - (124.0 if m is Speeder or m is Porteur else 6.0)
 	var noms := l.map(func(p: Array) -> String: return p[1].arme.nom if p[0] == Machine.Outil.ARME else ("Foreuse" if p[0] == Machine.Outil.FOREUSE else ("Drones" if p[0] == Machine.Outil.DRONES else NOMS[m.fiche.capacite])))
-	var places := Jeu.ranger_postes(noms, gauche, zone)
+	var besoin: float = noms.reduce(func(t: float, n: String) -> float: return t + Jeu.police_texte.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 22.0, 0.0)
+	var haut := noms.size() / 2 if besoin > zone + 40.0 and noms.size() > 4 else 0 # deux rangées s'il y a trop d'armes
+	var places := Jeu.ranger_postes(noms.slice(0, haut), gauche, zone) if haut > 0 else []
+	places += Jeu.ranger_postes(noms.slice(haut), gauche, zone)
 	for i in l.size():
-		var r := Rect2(places[i][0], d.size.y - 36, places[i][1], 18)
+		var r := Rect2(places[i][0], d.size.y - (56 if i < haut else 36), places[i][1], 18)
 		var t := "Foreuse"
 		var plein := 1.0
 		var teinte := Jeu.ACCENT
@@ -406,12 +409,12 @@ func _compteur(d: Control, m: Speeder) -> void:
 	var o := Vector2(d.size.x - 118, d.size.y - 64)
 	d.draw_rect(Rect2(o, Vector2(112, 46)), Color(Jeu.FOND, 0.85))
 	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 45)), (Jeu.ACCENT if m.turbo_actif else Jeu.BORD), false, 1.0)
-	var v := str(int(m.vit.length() * 1.6))
+	var v := str(int(m.vit.length() * CameraTactique.pilotage().kmh))
 	var l := Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	d.draw_string(Jeu.police_titre, o + Vector2(62 - l, 20), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)
 	_texte(d, "km/h", o + Vector2(68, 19), Jeu.TEXTE_DOUX)
 	for i in 20: # une barrette par tranche de vitesse
-		var plein := m.elan() * 20.0 > i
+		var plein := CameraTactique.impression(m.vit.length() * 1.2) * 20.0 > i
 		var c := Jeu.VERT if i < 10 else (Jeu.ACCENT if i < 15 else Jeu.ENNEMI)
 		d.draw_rect(Rect2(o + Vector2(6 + i * 5, 25), Vector2(4, 6)), c if plein else Color("1c2338"))
 	_texte(d, "Turbo", o + Vector2(6, 42), Jeu.TEXTE_DOUX)
@@ -419,8 +422,8 @@ func _compteur(d: Control, m: Speeder) -> void:
 	d.draw_rect(Rect2(o + Vector2(38, 37), Vector2(roundf(68 * m.turbo), 4)), Jeu.JOUEUR if m.turbo > 0.12 else Jeu.ENNEMI)
 
 ## Traits qui filent vers les bords de l'écran.
-func _lignes_vitesse(d: Control, m: Speeder) -> void:
-	var f := clampf((m.vit.length() - 190.0) / 200.0, 0.0, 1.0)
+func _lignes_vitesse(d: Control, v: float) -> void:
+	var f := clampf((v - 190.0) / 220.0, 0.0, 1.0)
 	if f <= 0.0:
 		return
 	var c := d.size * 0.5
@@ -442,6 +445,8 @@ func _dessiner() -> void:
 		_reperes_conduite(d, cmd.conduite)
 		_dessiner_chutes(d)
 		_dessiner_cockpit(d, cmd.conduite)
+		if convoi is Surface:
+			(convoi as Surface).limite.dessiner(d, convoi.camera, convoi.temps)
 		return
 	for m in convoi.vivantes():
 		var choisi := m in cmd.selection
@@ -560,7 +565,7 @@ func _process(delta: float) -> void:
 	_capacite.visible = not noms.is_empty() and not volant
 	_capacite.disabled = prets == 0
 	if not noms.is_empty():
-		_capacite.text = "[E] %s\n%s" % [noms[0] if noms.size() == 1 else "Tout", "Prêt" if prets > 0 else "%d s" % ceili(attente)]
+		_capacite.text = Touches.texte("[{turbo}] %s\n%s") % [noms[0] if noms.size() == 1 else "Tout", "Prêt" if prets > 0 else "%d s" % ceili(attente)]
 		_capacite.tooltip_text = "Sonar : révèle les crevasses.\nTransfert : partage l'énergie de la citerne.\nAtelier : répare les machines proches, à l'arrêt."
 
 func _texte_objectif() -> String:
@@ -602,7 +607,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				_menu = Interface.fenetre(_racine, "Partie à plusieurs", Jeu.TEXTE, [["Reprendre", _fermer], ["Quitter la partie", Jeu.retour_menu]], Salon.liste())
 				return
 			_menu = Interface.fenetre(_racine, "Pause", Jeu.TEXTE, _boutons_pause(), MenuPrincipal.tableau_aide(MenuPrincipal.AIDE_SOL))
-			Jeu.bouton_son(_menu)
+			Jeu.bouton_options(_menu)
 
 func _boutons_pause() -> Array:
 	return [["Reprendre", _fermer], ["Recommencer", Jeu.lancer_sol], ["Menu principal", Jeu.retour_menu]]

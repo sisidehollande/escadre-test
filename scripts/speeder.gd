@@ -45,11 +45,12 @@ func elan() -> float:
 ## Réglages de la caméra pendant la conduite (voir camera_tactique.gd).
 func cadrage() -> Dictionary:
 	var e := elan()
+	var champ := lerpf(CameraTactique.impression(vit.length() * 1.15), e, 0.3) # surtout la vraie vitesse : une moto lente ne doit pas paraître rapide
 	return {
 		"recul": demi_long * 1.5 + 25.0 - 9.0 * e + _pousse * 7.0,
 		"hauteur": 25.0 - 7.0 * e, # la moto reste sous le viseur
 		"garde": 4.5,
-		"champ": 60.0 + 42.0 * pow(e, 1.15),
+		"champ": 60.0 + 42.0 * pow(champ, 1.15),
 		"roulis": _roulis * 0.42,
 		"tremble": (0.10 + 0.32 * float(turbo_actif)) * e * e * float(not en_lair),
 	}

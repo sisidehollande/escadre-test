@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesMissiles" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_missiles.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+salves_de_base = Vector2i(4, 4)
+recharge = 14.0
+entre_salves = 0.5
+fusees_par_salve = 6
+duree_fusee = 3.2
+duree_paillettes = 4.2
+portee_leurre = 420.0
+chance_fusee = Array[float]([0.0, 0.7, 0.12, 0.0, 0.0, 0.0])
+chance_paillettes = Array[float]([0.0, 0.0, 0.0, 0.62, 0.42, 0.0])
+solidite = 12.0
+precision_laser = 0.6
+angle_perdu = 78.0
+temps_perdu = 0.7
+souplesse = 1.9
+reflexe = 480.0
+adresse = 0.6

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_batterie.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+arme = ExtResource("2")
+nom = "Batterie sol-air"
+comportement = 1
+modele = "res://modeles/hostile_tourelle.vox"
+coque = 80.0
+vitesse = 0.0
+capteurs = 740.0
+distance = 0.0
+butin = 60
+masse = 40.0
+antiaerien = true

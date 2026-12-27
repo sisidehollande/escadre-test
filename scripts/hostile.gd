@@ -28,6 +28,7 @@ var _recharge := 0.0
 var _coups := 0
 var _entre := 0.0
 var _reflexion := 0.0
+var _verrou := 0.0            ## missile : cible accrochée à 1
 var _tour := randf() * TAU
 var _sens := 1.0
 var _roulis := 0.0
@@ -154,14 +155,17 @@ func _process(delta: float) -> void:
 	_reflexion -= delta
 	if _reflexion <= 0.0:
 		_reflexion = 0.4
-		_dort = camp < -1 and surface.machine_proche(position, 1500.0) == null and alerte <= 0.0
+		_dort = camp < -1 and surface.machine_proche(position, 1500.0) == null and alerte <= 0.0 and not fiche.antiaerien
 		if _dort:
 			_reflexion = 1.5
 			visible = surface.camera.global_position.distance_to(position) < 2600.0
 			return
 		visible = true
 		var avant := cible
-		cible = surface.cible_proche(position, fiche.capteurs * (2.2 if alerte > 0.0 else 1.0), camp == -1)
+		if fiche.antiaerien:
+			cible = surface.cible_en_vol(position, fiche.capteurs * (1.4 if alerte > 0.0 else 1.0))
+		else:
+			cible = surface.cible_proche(position, fiche.capteurs * (2.2 if alerte > 0.0 else 1.0), camp == -1)
 		if cible and camp == PARIAS and alerte <= 0.0 and not surface.voit(position + Vector3.UP * 12.0, TirsSol.centre_de(cible)): # un mur suffit à se cacher
 			cible = null
 		if cible and est_bete() and not surface.peut_chasser(self):
@@ -240,8 +244,8 @@ func _se_deplacer(delta: float) -> void:
 		vit = vit.rotated(Vector3.UP, 1.9 * _sens) * 0.6
 		if randf() < 0.1:
 			_sens = -_sens
-	position.x = clampf(position.x, -rel.demi.x + 40.0, rel.demi.x - 40.0)
-	position.z = clampf(position.z, -rel.demi.y + 40.0, rel.demi.y - 40.0)
+	position.x = clampf(position.x, -rel.zone.x + 40.0, rel.zone.x - 40.0)
+	position.z = clampf(position.z, -rel.zone.y + 40.0, rel.zone.y - 40.0)
 	var ici := rel.hauteur(position.x, position.z)
 	var av := position + vit * 0.14
 	var y := maxf(ici, rel.hauteur(av.x, av.z)) + _garde()
@@ -291,6 +295,7 @@ func _combattre(delta: float) -> void:
 	_recharge -= delta
 	if cible == null or not is_instance_valid(cible) or not cible.vivant:
 		_coups = 0
+		_verrou = 0.0
 		return
 	var arme := fiche.arme
 	var bouche := position + Vector3.UP * (_modele.taille.y + 5.0 if fixe() else 3.0)
@@ -306,7 +311,13 @@ func _combattre(delta: float) -> void:
 		if -_canon.global_basis.z.dot(dir) < 0.97:
 			return
 	if dist > arme.portee:
+		_verrou = 0.0
 		return
+	if arme.verrouillage > 0.0: # il doit garder sa cible en vue le temps d'accrocher
+		if _recharge <= 0.0:
+			_verrou = clampf(_verrou + (delta / arme.verrouillage if surface.voit(bouche, but) else -delta), 0.0, 1.0)
+		if _verrou < 1.0 and _coups <= 0:
+			return
 	if _coups > 0:
 		_entre -= delta
 		if _entre > 0.0:
@@ -317,7 +328,8 @@ func _combattre(delta: float) -> void:
 		_recharge = arme.cadence * randf_range(0.9, 1.3)
 		_coups = arme.rafale
 	_coups -= 1
+	_verrou = 0.0
 	_entre = 0.11
-	surface.tirs.tirer(arme, bouche + dir * 12.0, dir, 1, 1.0, cible, Vector3.ZERO)
+	surface.tirs.tirer(arme, bouche + dir * 12.0, dir, 1, 1.0, cible, Vector3.ZERO, 1.0, self)
 	surface.effets.etincelles(bouche + dir * 14.0, arme.couleur, 2, 26.0, 0.12, 1.6)
 	Sons.jouer_ici(arme.son, bouche, 0.45)

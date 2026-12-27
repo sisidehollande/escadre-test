@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "16"
+const VERSION := "19"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -617,7 +617,7 @@ var _tirs: Array = []           ## à envoyer au prochain battement
 var _faisceaux: Array = []
 var _a_jouer: Array[Dictionary] = []  ## tirs reçus, à montrer au bon moment
 
-const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son"]
+const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite"]
 
 ## Numéro sous lequel les autres connaissent cette arme. Elle peut être améliorée ou de marque : on envoie toute sa fiche une fois.
 func _numero_arme(a: DonneesArme) -> int:
@@ -656,9 +656,9 @@ func _reference(v: Variant) -> Array:
 	return [v.jumeau.peer, v.jumeau.n] if is_instance_valid(v) and v is Vaisseau and v.jumeau else []
 
 ## Un de nos canons (ou un drone, ou un bandit qui nous attaque) vient de tirer.
-func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, allonge: float, camp: int, cible: Variant) -> void:
+func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, allonge: float, camp: int, cible: Variant, numero := 0, tireur: Variant = null) -> void:
 	if not joueurs.is_empty() and _tirs.size() < 120:
-		_tirs.append([_numero_arme(a), pos, dir, vit, allonge, camp, _reference(cible)])
+		_tirs.append([_numero_arme(a), pos, dir, vit, allonge, camp, _reference(cible), numero, numero_de(tireur) if a.type == DonneesArme.Type.MISSILE and is_instance_valid(tireur) and tireur is Vaisseau else 0])
 
 ## Rayon ou éclair, seulement pour l'image.
 func faisceau_parti(genre: int, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, duree: float, son: String) -> void:
@@ -685,12 +685,12 @@ func _jouer_tirs() -> void:
 			continue
 		var j: Joueur = joueurs[s.peer]
 		for x in s.tirs:
-			if x is Array and x.size() == 7 and j.armes.has(x[0]) and x[1] is Vector3 and x[2] is Vector3 and x[3] is Vector3 and x[1].is_finite() and x[2].is_normalized():
+			if x is Array and x.size() == 9 and j.armes.has(x[0]) and x[7] is int and x[1] is Vector3 and x[2] is Vector3 and x[3] is Vector3 and x[1].is_finite() and x[2].is_normalized():
 				var cible: Node3D = null
 				if x[6] is Array and x[6].size() == 2:
 					cible = _designe(x[6][0], x[6][1])
 				var camp := Vaisseau.JOUEUR if allie(s.peer) and x[5] == Vaisseau.JOUEUR else Vaisseau.ENNEMI
-				monde.projectiles.montrer(j.armes[x[0]], x[1], x[2], x[3], clampf(float(x[4]), 0.1, 4.0), camp, cible, s.peer)
+				monde.projectiles.montrer(j.armes[x[0]], x[1], x[2], x[3], clampf(float(x[4]), 0.1, 4.0), camp, cible, s.peer, x[7], _designe(s.peer, x[8]) if x[8] is int and x[8] > 0 else null)
 				Sons.jouer_ici(j.armes[x[0]].son, x[1], 0.45)
 		for x in s.faisceaux:
 			if x is Array and x.size() == 7 and x[1] is Vector3 and x[2] is Vector3 and x[1].is_finite() and x[2].is_finite():
@@ -709,6 +709,65 @@ func _designe(p: Variant, n: Variant) -> Vaisseau:
 		return _a_nous[n].v if _a_nous.has(n) and is_instance_valid(_a_nous[n].v) else null
 	var t := double_de(p, n)
 	return t.noeud if t and is_instance_valid(t.noeud) else null
+
+# ------------------------------------------------------------------ missiles et leurres
+## Le tireur décide si son missile perd sa cible. Celui qui est visé décide si ses leurres le trompent, ou si ses lasers l'abattent.
+enum Missile { PERDU, TROMPE, ABATTU }
+
+## Ce vaisseau est-il simulé sur cet ordinateur ?
+func simule_ici(n: Node3D) -> bool:
+	return not (n is Vaisseau and n.jumeau)
+
+func missile_change(t: Projectiles.Tir, quoi: int) -> void:
+	if actif() and not joueurs.is_empty() and t.n > 0:
+		_missile.rpc(t.fantome if t.fantome else multiplayer.get_unique_id(), t.n, quoi)
+
+@rpc("any_peer", "reliable")
+func _missile(tireur: int, n: int, quoi: int) -> void:
+	if _qui() == null or monde == null:
+		return
+	var de := multiplayer.get_remote_sender_id()
+	var moi := tireur == multiplayer.get_unique_id()
+	for t in monde.projectiles.tirs:
+		if t.n != n or not t.missile() or t.fantome != (0 if moi else tireur):
+			continue
+		if quoi == Missile.PERDU and de == tireur:
+			monde.projectiles.perdre(t)
+		elif quoi == Missile.ABATTU:
+			monde.projectiles.abattre(t)
+		elif quoi == Missile.TROMPE and is_instance_valid(t.cible) and t.cible is Vaisseau and t.cible.jumeau and t.cible.jumeau.peer == de:
+			var mieux: Leurres.Leurre = null
+			for l in monde.projectiles.leurres.actifs:
+				if l.porteur == t.cible and (mieux == null or l.pos.distance_to(t.pos) < mieux.pos.distance_to(t.pos)):
+					mieux = l
+			if mieux:
+				monde.projectiles.tromper(t, mieux)
+			else:
+				monde.projectiles.perdre(t)
+
+func leurres_partis(v: Vaisseau, genre: int) -> void:
+	if actif() and not joueurs.is_empty() and numero_de(v) > 0:
+		_leurres.rpc(numero_de(v), genre)
+
+@rpc("any_peer", "reliable")
+func _leurres(n: int, genre: int) -> void:
+	if _qui() == null or monde == null or not genre in [0, 1] or monde.projectiles.leurres.actifs.size() > 200:
+		return
+	var v := _designe(multiplayer.get_remote_sender_id(), n)
+	if v and v.vivant:
+		v.montrer_leurres(genre)
+
+## Notre radar tient le vaisseau d'un autre joueur : on le prévient, trois fois par seconde au plus.
+var _eclaires := {}
+func eclairer(v: Vaisseau) -> void:
+	if actif() and not v.jumeau.pnj and _eclaires.get(v.jumeau.peer, -1.0) < horloge() - 0.3:
+		_eclaires[v.jumeau.peer] = horloge()
+		_eclaire.rpc_id(v.jumeau.peer, v.jumeau.n)
+
+@rpc("any_peer", "unreliable")
+func _eclaire(n: int) -> void:
+	if _qui() and _a_nous.has(n) and is_instance_valid(_a_nous[n].v):
+		_a_nous[n].v.radar_sur_nous = 0.6
 
 # ------------------------------------------------------------------ touches
 var _touches: Array = []

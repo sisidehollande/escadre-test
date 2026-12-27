@@ -22,6 +22,10 @@ extends DonneesTrajet
 ## 0 = planète rocheuse, 5 = bandes de nuages.
 @export var bandes := 0.0
 
+@export_group("Limite de la zone")
+## Largeur du terrain au-delà de la limite, en unités. On peut y aller, mais pas plus longtemps que « delai_limite » (donnees/pilotage.tres).
+@export var bordure := 900.0
+
 @export_group("Vie et ruines")
 ## 0 = respirable. De 1 à 3 : l'air ronge les filtres, l'énergie et l'oxygène des machines baissent plus vite.
 @export var toxicite := 2

@@ -67,13 +67,13 @@ func _process(_d: float) -> void:
 	var a := aventure()
 	_credits.text = "%d crédits" % Profil.credits
 	_carte.modulate = Color(1, 1, 1, randf_range(0.05, 0.35)) if a.evenement == Aventure.Evenement.IONIQUE else Color.WHITE
-	_etat.text = "Vue d'ensemble : V pour reprendre les commandes" if a.commandes.conduite == null and not a.fini else ""
+	_etat.text = Touches.texte("Vue d'ensemble : {vue} pour reprendre les commandes") if a.commandes.conduite == null and not a.fini else ""
 	_alerte.text = ""
 	if a.fini:
 		_invite.text = ""
 		return
 	if a.raid_menace > 0.0 and Profil.charge() >= 6:
-		_alerte.text = "Bandits : P pour payer   %d s" % ceili(a.raid_menace)
+		_alerte.text = Touches.texte("Bandits : {payer} pour payer   %d s") % ceili(a.raid_menace)
 	elif a.alerte_eruption > 0.0:
 		_alerte.text = "Éruption solaire dans %d s" % ceili(a.alerte_eruption)
 	elif a.evenement == Aventure.Evenement.ERUPTION:
@@ -91,10 +91,10 @@ func _texte_invite(a: Aventure) -> String:
 		return ""
 	var c := a.comptoir_proche()
 	if not c.is_empty():
-		return "[F] Accoster à %s" % c.fiche.nom
+		return Touches.texte("[{accoster}] Accoster à %s") % c.fiche.nom
 	var p := a.terrain.planete_sous(a.vaisseau.position)
 	if not p.is_empty():
-		return "[G] Descendre sur %s" % p.fiche.nom
+		return Touches.texte("[{atterrir}] Descendre sur %s") % p.fiche.nom
 	return ""
 
 func naufrage(cause: String) -> void:
@@ -116,10 +116,10 @@ func _unhandled_input(e: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			if Reseau.actif():
 				_menu = fenetre(_racine, "Partie à plusieurs", Jeu.TEXTE, [["Reprendre", _fermer_menu], ["Commandes", _montrer_aide], ["Quitter la partie", Jeu.retour_menu]], Salon.liste())
-				Jeu.bouton_son(_menu)
+				Jeu.bouton_options(_menu)
 				return
 			_menu = fenetre(_racine, "Pause", Jeu.TEXTE, [["Reprendre", _fermer_menu], ["Menu principal (reprise au dernier habitat)", Jeu.retour_menu]], MenuPrincipal.tableau_aide(MenuPrincipal.AIDE_AVENTURE))
-			Jeu.bouton_son(_menu)
+			Jeu.bouton_options(_menu)
 
 func _montrer_aide() -> void:
 	_menu.queue_free()
