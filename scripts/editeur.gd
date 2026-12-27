@@ -489,7 +489,7 @@ func _rafraichir() -> void:
 		l.l.text = "x%d" % n if n > 0 else "%d cr" % l.prix
 		l.b.add_theme_color_override("font_color", Jeu.ACCENT if l.id == module_choisi else Jeu.TEXTE)
 		l.l.add_theme_color_override("font_color", Jeu.VERT if n > 0 else (Jeu.ACCENT if Profil.credits >= l.prix else Color("5c6b83")))
-	_credits.text = "%d crédits" % Profil.credits
+	_credits.text = Profil.texte_credits()
 	_vente.disabled = _vedette() == "" or libres(_vedette()) <= 0
 	for i in _onglets.size():
 		_onglets[i].add_theme_color_override("font_color", Jeu.ACCENT if i == rayon else Jeu.TEXTE)

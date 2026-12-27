@@ -300,7 +300,7 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		_nez_du_vaisseau(d, m)
 		_compteur_vol(d, m)
 		Schema.parasites(d, d.size, 1.0 - minf(m.armature.rendement("2_optique"), lerpf(0.5, 1.0, m.armature.rendement("1_poste"))))
-		Schema.dessiner(d, Vector2(d.size.x - 116, d.size.y - 68 - Schema.TAILLE.y - (10.0 if m.en_stationnaire() else 0.0)), m.armature, m.modele, m.repare, m.peut_reparer(), convoi.temps)
+		Schema.dessiner(d, Vector2(d.size.x - 116, d.size.y - 79 - Schema.TAILLE.y - (10.0 if m.en_stationnaire() else 0.0)), m.armature, m.modele, m.repare, m.peut_reparer(), convoi.temps)
 	else:
 		barres += [["Énergie", m.energie / m.fiche.energie, Jeu.ACCENT]]
 		if m.fiche.capacite != DonneesMachine.Capacite.AUCUNE:
@@ -346,9 +346,9 @@ func _nez_du_vaisseau(d: Control, m: Porteur) -> void:
 
 ## Instruments de vol : vitesse, altitude, régime et turbo.
 func _compteur_vol(d: Control, m: Porteur) -> void:
-	var o := Vector2(d.size.x - 118, d.size.y - 64)
-	d.draw_rect(Rect2(o, Vector2(112, 46)), Color(Jeu.FOND, 0.85))
-	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 45)), Jeu.ACCENT if m.turbo_actif else Jeu.BORD, false, 1.0)
+	var o := Vector2(d.size.x - 118, d.size.y - 75)
+	d.draw_rect(Rect2(o, Vector2(112, 57)), Color(Jeu.FOND, 0.85))
+	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 56)), Jeu.ACCENT if m.turbo_actif else Jeu.BORD, false, 1.0)
 	var v := str(int(m.vel.length() * CameraTactique.pilotage().kmh))
 	d.draw_string(Jeu.police_titre, o + Vector2(6, 18), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)
 	_texte(d, "km/h", o + Vector2(10 + Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 17), Jeu.TEXTE_DOUX)
@@ -360,8 +360,21 @@ func _compteur_vol(d: Control, m: Porteur) -> void:
 	_texte(d, "Turbo", o + Vector2(6, 42), Jeu.TEXTE_DOUX)
 	d.draw_rect(Rect2(o + Vector2(38, 37), Vector2(68, 4)), Color("05060f"))
 	d.draw_rect(Rect2(o + Vector2(38, 37), Vector2(roundf(68 * m.turbo), 4)), Jeu.JOUEUR if m.turbo > 0.15 else Jeu.ENNEMI)
+	# le vent : la flèche montre où il pousse, vu depuis le vaisseau (en haut = devant)
+	var fort := convoi.vitesse_vent()
+	var teinte_vent := Jeu.JOUEUR if fort < 60.0 else (Jeu.ACCENT if fort < 110.0 else Jeu.ENNEMI)
+	_texte(d, "Vent", o + Vector2(6, 53), Jeu.TEXTE_DOUX)
+	_texte(d, "%d km/h" % int(fort), o + Vector2(54, 53), teinte_vent)
+	var s := Vector2(convoi.vent.x, convoi.vent.z).normalized().rotated(m.cap)
+	var pivot := o + Vector2(43, 50)
+	d.draw_line(pivot - s * 5.0, pivot + s * 1.0, teinte_vent, 1.0)
+	d.draw_colored_polygon(PackedVector2Array([pivot + s * 5.0, pivot + s.orthogonal() * 3.0, pivot - s.orthogonal() * 3.0]), teinte_vent)
 	if m.en_stationnaire():
 		_texte(d, "Stationnaire", o + Vector2(24, -4), Jeu.TEXTE_DOUX)
+	if m.impact_dans < INF and fmod(convoi.temps, 0.22) < 0.15:
+		var al := "REMONTE"
+		var w := Jeu.police_titre.get_string_size(al, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		d.draw_string(Jeu.police_titre, Vector2(roundf((d.size.x - w) * 0.5), roundf(d.size.y * 0.5) - 44), al, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ENNEMI)
 
 ## Un choc : ce qu'il a coûté s'affiche sous le viseur.
 var _choc := {"part": 0.0, "t": 9.0}

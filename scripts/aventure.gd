@@ -46,6 +46,7 @@ var alerte_eruption := 0.0
 var a_l_abri := true
 var raid_menace := 0.0                ## temps laissé par les bandits pour payer
 var limite := Limite.new()            ## compte à rebours quand on sort du secteur
+var _attente := 2.4                   ## temps laissé pour voir l'explosion
 var _cause := ""                      ## ce qui a détruit le vaisseau, si ce n'est ni un tir ni l'asphyxie
 var _bandits: Array[Vaisseau] = []
 var _prochain_evenement := 90.0
@@ -1098,7 +1099,7 @@ func _naufrage() -> void:
 	var cause := _cause if _cause != "" else ("Tu as manqué d'oxygène." if Profil.oxygene <= 0.0 else "Ta coque n'a pas tenu.")
 	if _cause == "" and Reseau.actif() and Reseau.joueurs.has(vaisseau.dernier_tireur) and vaisseau.temps_tireur > Reseau.horloge() - 15.0:
 		cause = "%s t'a détruit." % Reseau.pseudo_de(vaisseau.dernier_tireur)
-	await get_tree().create_timer(2.4, false).timeout
+	await get_tree().create_timer(_attente, false).timeout
 	if not is_inside_tree(): # le joueur est retourné au menu en route
 		return
 	_cause = ""
@@ -1164,6 +1165,15 @@ func descendre() -> void:
 		if bilan.baies == 0:
 			conseil("baie", "Sans rampe ni baie, tu ne pourras rien débarquer : vois la boutique")
 	await super()
+
+func perdre_au_sol(de: Surface, raison: String) -> void:
+	_prochain_raid = maxf(_prochain_raid, 45.0)
+	_prochain_evenement = maxf(_prochain_evenement, 30.0)
+	_placer_balises()
+	_cause = raison
+	_attente = 0.4
+	super(de, raison)
+	_attente = 2.4
 
 func revenir_de_surface(de: Surface, coque_part: float) -> void:
 	_prochain_raid = maxf(_prochain_raid, 45.0)

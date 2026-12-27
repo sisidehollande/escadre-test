@@ -65,7 +65,7 @@ func _process(_d: float) -> void:
 	if partie == null:
 		return
 	var a := aventure()
-	_credits.text = "%d crédits" % Profil.credits
+	_credits.text = Profil.texte_credits()
 	_carte.modulate = Color(1, 1, 1, randf_range(0.05, 0.35)) if a.evenement == Aventure.Evenement.IONIQUE else Color.WHITE
 	_etat.text = Touches.texte("Vue d'ensemble : {vue} pour reprendre les commandes") if a.commandes.conduite == null and not a.fini else ""
 	_alerte.text = ""
@@ -100,7 +100,7 @@ func _texte_invite(a: Aventure) -> String:
 func naufrage(cause: String) -> void:
 	Sons.jouer("defaite")
 	_menu = fenetre(_racine, "Vaisseau perdu", Jeu.ENNEMI, [["Retour au port", _rentrer], ["Menu principal", Jeu.retour_menu]],
-		_label(cause + "\nTa capsule rentre à Port Brumaire. Le chantier reconstruit ton vaisseau.\n" + ("Ta cargaison dérive là où tu es tombé." if Profil.multi else "La cargaison est perdue, et 20 % de tes crédits aussi."), Jeu.TEXTE_DOUX))
+		_label(cause + "\nTa capsule rentre à Port Brumaire. Le chantier reconstruit ton vaisseau.\n" + ("Ta cargaison dérive là où tu es tombé." if Profil.multi else ("La cargaison est perdue." if Profil.illimites else "La cargaison est perdue, et 20 % de tes crédits aussi.")), Jeu.TEXTE_DOUX))
 
 func _rentrer() -> void:
 	get_tree().paused = false

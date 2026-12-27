@@ -150,7 +150,7 @@ func cadrage() -> Dictionary:
 		"garde": 9.0,
 		"champ": 58.0 + 42.0 * pow(e, 1.1),
 		"roulis": _roulis * 0.22,
-		"tremble": (0.08 + 0.3 * float(turbo_actif)) * e * e,
+		"tremble": (0.08 + 0.3 * float(turbo_actif)) * e * e + 0.28 * secousse_vent,
 	}
 
 func en_stationnaire() -> bool:
@@ -261,7 +261,7 @@ func _se_proteger(delta: float) -> void:
 		if t.pos.distance_to(position) < Leurres.reglages().reflexe and randf() < Leurres.reglages().adresse:
 			lacher_leurres(Leurres.Genre.FUSEES if Leurres.reglages().chance_fusee[t.arme.guidage] > 0.3 else Leurres.Genre.PAILLETTES)
 
-## Un missile l'a touché : des organes cassent. Il peut tomber en panne et se poser, il n'est jamais détruit au sol.
+## Un missile l'a touché : des organes cassent. Il peut tomber en panne et se poser. Le missile seul ne l'achève pas, le sol si.
 func blesser(d: float, ou: Vector3) -> void:
 	if not vivant or not pilote:
 		return
@@ -272,7 +272,8 @@ func blesser(d: float, ou: Vector3) -> void:
 	if conduit:
 		convoi.camera.secouer(6.0, position)
 
-## Une montagne abordée trop vite : la coque encaisse, le vaisseau rebondit. Il n'est jamais détruit au sol.
+## Contact avec le sol. Les dégâts dépendent de la vitesse, de l'angle et de l'assiette (réglages : donnees/collisions.tres).
+## Se poser en douceur ne casse rien. Piquer droit dans le sol détruit le vaisseau.
 func _toucher_le_sol(delta: float) -> void:
 	_repos_choc = maxf(_repos_choc - delta, 0.0)
 	var bas := modele.taille.y * 0.5 + 3.0
@@ -280,38 +281,120 @@ func _toucher_le_sol(delta: float) -> void:
 		return
 	position.y += bas - hauteur_sol
 	hauteur_sol = bas
-	if not conduit or _repos_choc > 0.0:
+	if not conduit:
 		return
-	# seule la vitesse dirigée vers le sol fait mal : se poser en douceur ou frôler la plaine ne casse rien
 	var n := _normale_du_sol()
-	var force := maxf(-vel.dot(n), 0.0) + vel.length() * Chocs.reglages().raclage * 0.5
-	if force < 12.0:
-		vel -= n * minf(vel.dot(n), 0.0)
+	var assiette := _corps.global_basis.orthonormalized().y.dot(n)
+	var d := Chocs.ecrasement(vel, n, assiette)
+	var droit := maxf(-vel.dot(n), 0.0)
+	vitesse_choc = vel.length()
+	vel += n * droit # le sol arrête la chute, et le frottement freine
+	var frein := exp(-1.4 * delta) if vel.length() > 15.0 else 1.0
+	if _repos_choc > 0.0 or d < 0.002:
+		vel *= frein
+		allure_air = minf(allure_air, maxf(vel.length(), 20.0))
 		return
-	_repos_choc = Chocs.reglages().repos * 2.0
-	vel -= n * minf(vel.dot(n), 0.0) * (1.0 + Chocs.reglages().rebond)
+	_repos_choc = 0.4
+	vel = (vel + n * minf(droit * Chocs.reglages().rebond, 30.0)) * (1.0 - 0.5 * d)
 	allure_air = minf(allure_air, vel.length())
-	pique = maxf(pique, 0.12)
-	var d := Chocs.part(force)
-	convoi.camera.secouer(clampf(force * 0.05, 2.0, 9.0), position)
-	Sons.jouer_ici("collision", position, 0.8)
-	Chocs.gerbe(convoi.effets, position + avant() * demi_long * 0.8, 0.2 + d, vel, modele.couleurs)
-	if d >= 0.01:
-		var reg := Armature.reglages()
-		var avant_choc := coque
-		var l := (_corps.global_basis.orthonormalized().inverse() * -n) * modele.taille * 0.5 # le côté qui a tapé
-		if vel.length() > 60.0 or force > 60.0:
-			l += Vector3(0, 0, -demi_long * 0.35)
-		armature.choquer(l, d)
-		_eclat = 0.6
-		coque = maxf(coque - fiche.coque * d * reg.choc_coque, minf(coque, fiche.coque * reg.choc_laisse))
-		convoi.interface.annoncer_choc(maxf((avant_choc - coque) / fiche.coque, 0.01), position)
+	pique = maxf(pique, 0.06)
+	convoi.camera.secouer(clampf(2.0 + d * 16.0, 2.0, 12.0), position)
+	Sons.jouer_ici("collision", position, clampf(0.35 + d * 1.5, 0.0, 0.9))
+	Chocs.gerbe(convoi.effets, position + avant() * demi_long * 0.5 - n * modele.taille.y * 0.4, 0.2 + d, vel, modele.couleurs)
+	_eclat = 0.6
+	var l := (_corps.global_basis.orthonormalized().inverse() * -n) * modele.taille * 0.5 # le côté qui a tapé
+	if assiette < 0.95 or d > 0.3:
+		l += Vector3(0, 0, -demi_long * 0.35)
+	armature.choquer(l, d)
+	coque -= fiche.coque * d
+	convoi.interface.annoncer_choc(maxf(d, 0.01), position)
+	if coque <= 0.0:
+		_mourir()
 
+## Vitesse du dernier choc, pour le compte rendu.
+var vitesse_choc := 0.0
+
+## Écrasé : il n'en reste rien. La suite est dans surface.gd.
+func _mourir() -> void:
+	if not vivant:
+		return
+	vivant = false
+	pilote = false
+	coque = 0.0
+	var fx := convoi.effets
+	fx.explosion(position, maxf(demi_long, demi_large), modele.couleurs, vel * 0.3)
+	for i in 5:
+		var q := position + Vector3(randf_range(-1, 1) * demi_long, randf_range(0, 12), randf_range(-1, 1) * demi_long) * 0.8
+		get_tree().create_timer(0.12 + i * 0.16, false).timeout.connect(fx.explosion.bind(q, demi_long * 0.45, modele.couleurs, Vector3.ZERO))
+	for i in 40: # colonne de fumée
+		fx.cube(position + Effets._hasard() * demi_long * 0.7, Vector3.UP * randf_range(12, 60) + convoi.vent * 0.15 + Effets._hasard() * 10.0, [Color("433533"), Color("282126"), Color("d6731f")][randi() % 3], randf_range(1.4, 2.6), randf_range(4.0, 9.0))
+	Sons.jouer_ici("explosion_grosse", position, 0.9)
+	convoi.camera.secouer(12.0, position)
+	visible = false
+	if convoi is Surface:
+		(convoi as Surface).perdre_porteur()
+
+## Direction du sol sous le vaisseau. Devant une falaise, c'est la paroi qui compte : on garde la pente la plus dure à encaisser.
 func _normale_du_sol() -> Vector3:
 	var r := convoi.relief
-	var e := 24.0
 	var p := position
-	return Vector3(r.hauteur(p.x - e, p.z) - r.hauteur(p.x + e, p.z), 2.0 * e, r.hauteur(p.x, p.z - e) - r.hauteur(p.x, p.z + e)).normalized()
+	var mieux := Vector3.UP
+	for e: float in [12.0, 26.0]:
+		var n := Vector3(r.hauteur(p.x - e, p.z) - r.hauteur(p.x + e, p.z), 2.0 * e, r.hauteur(p.x, p.z - e) - r.hauteur(p.x, p.z + e)).normalized()
+		if mieux == Vector3.UP or vel.dot(n) < vel.dot(mieux):
+			mieux = n
+	return mieux
+
+## Secondes avant un choc grave si rien ne change. INF = aucun danger.
+var impact_dans := INF
+var _guet := 0.0
+
+func _guetter_le_sol(delta: float) -> void:
+	_guet -= delta
+	if _guet > 0.0:
+		return
+	_guet = 0.1
+	impact_dans = INF
+	var bas := modele.taille.y * 0.5 + 3.0
+	for i in range(1, 11):
+		var q: Vector3 = position + vel * i * 0.22
+		if convoi.relief.hauteur(q.x, q.z) + bas > q.y:
+			var ici := position
+			position = q
+			var d := Chocs.ecrasement(vel, _normale_du_sol(), 0.9)
+			position = ici
+			if d > 0.2 or d * fiche.coque >= coque:
+				impact_dans = i * 0.22
+				Sons.jouer("alerte_missile", 0.6)
+				_guet = 0.22
+			return
+
+## Le vent : il emporte le vaisseau, tourne son nez, et ses rafales le secouent. Un petit vaisseau en souffre plus qu'un gros.
+var _souffle := Vector3.ZERO    ## vitesse que le vent donne au vaisseau
+var secousse_vent := 0.0        ## de 0 à 1, pour la caméra
+
+func _subir_le_vent(delta: float, lent: float) -> void:
+	var reg := CameraTactique.pilotage()
+	var bas := modele.taille.y * 0.5 + 3.0
+	var dir := Vector3(convoi.vent.x, 0, convoi.vent.z).normalized()
+	var force := convoi.vitesse_vent() / reg.kmh
+	# au fond d'un canyon on est à l'abri, posé au sol on ne bouge pas
+	var prise := lerpf(lerpf(0.25, 1.0, convoi.relief.exposition(position)), 1.0, clampf(hauteur_sol / 150.0, 0.0, 1.0))
+	if hauteur_sol < bas + 1.0 and allure_air < 25.0:
+		prise = 0.0
+	_souffle = _souffle.lerp(dir * force * prise * reg.vent_derive * (1.0 - reg.vent_tenue * lent), 1.0 - exp(-1.2 * delta))
+	var legerete := clampf(pow(28.0 / demi_long, 0.6), 0.3, 1.3)
+	var i := clampf(sqrt(force / 150.0), 0.0, 1.0) * prise * legerete * reg.vent_rafales
+	secousse_vent = i
+	var t := convoi.temps
+	var a := (sin(t * 1.7) + 0.6 * sin(t * 4.3 + 1.0) + 0.4 * sin(t * 9.1)) * 0.5
+	var b := (sin(t * 2.3 + 2.0) + 0.6 * sin(t * 5.1) + 0.4 * sin(t * 8.3 + 1.0)) * 0.5
+	var c := (sin(t * 1.3 + 4.0) + 0.6 * sin(t * 3.7 + 2.0) + 0.4 * sin(t * 7.7)) * 0.5
+	var travers := dir.dot(Vector3(cos(cap), 0, -sin(cap)))
+	cap = wrapf(cap + (a * 0.55 + travers * 0.22) * i * delta, -PI, PI) # comme une girouette, le nez se tourne face au vent
+	pique = clampf(pique + b * 0.45 * i * (1.0 - lent * 0.7) * delta, -1.45, 1.45)
+	_roulis += (c * 1.1 - travers * 0.3) * i * delta
+	_souffle.y = lerpf(_souffle.y, b * 30.0 * i, 1.0 - exp(-2.5 * delta))
 
 ## Vol à la main. Le viseur montre où aller, le vaisseau s'incline et tourne à son rythme, et garde sa vitesse.
 ## Sans vitesse, il tient en l'air tout seul : Espace et Ctrl le montent et le descendent.
@@ -343,13 +426,13 @@ func _voler(delta: float) -> void:
 	hauteur_sol = position.y - ici
 	if hauteur_sol > reg.plafond - 80.0:
 		veut_pique = minf(veut_pique, clampf((reg.plafond - hauteur_sol) / 120.0, -0.5, 1.2))
-	if reg.aide_sol:
+	if reg.aide_sol and visee_haut > -0.22: # viser le sol, c'est vouloir y aller
 		var bas := modele.taille.y * 0.5 + 16.0
 		for t in [0.3, 0.6, 0.95, 1.35, 1.8]:
 			var q: Vector3 = position + vel * t
 			var manque: float = rel.hauteur(q.x, q.z) + bas - q.y
 			if manque > 0.0:
-				veut_pique = maxf(veut_pique, clampf(manque / 38.0, 0.0, 1.1) * elan)
+				veut_pique = maxf(veut_pique, clampf(manque / 38.0, 0.0, 1.1) * elan * smoothstep(-0.22, -0.06, visee_haut))
 	_taux_pique = move_toward(_taux_pique, clampf((veut_pique - pique) * 3.2, -taux * 0.9, taux * 0.9), taux * 4.0 * delta)
 	pique = clampf(pique + _taux_pique * delta, -1.45, 1.45)
 	var nez := CameraTactique._dir(cap, pique)
@@ -364,7 +447,11 @@ func _voler(delta: float) -> void:
 	var lent := 1.0 - elan
 	var droite := Vector3(cos(cap), 0, -sin(cap))
 	porte += Vector3.UP * clampf(montee + _coup_de_gaz, -1.0, 1.0) * reg.montee_stationnaire * lerpf(0.5, 1.0, lent) + droite * manette.x * 45.0
-	vel = vel.lerp(porte, 1.0 - exp(-reg.adherence * delta))
+	if lent > 0.5 and porte.y < 0.0: # en stationnaire, il ralentit tout seul avant de toucher
+		porte.y = maxf(porte.y, -8.0 - maxf(hauteur_sol - modele.taille.y * 0.5 - 3.0, 0.0) * 0.8)
+	_subir_le_vent(delta, lent)
+	vel = vel.lerp(porte + _souffle, 1.0 - exp(-reg.adherence * delta))
+	_guetter_le_sol(delta)
 	position += vel * delta
 	position.x = clampf(position.x, -rel.demi.x + 60.0, rel.demi.x - 60.0)
 	position.z = clampf(position.z, -rel.demi.y + 60.0, rel.demi.y - 60.0)
@@ -373,6 +460,8 @@ func _voler(delta: float) -> void:
 		position.y -= (hauteur_sol - reg.plafond) * minf(delta * 3.0, 1.0)
 	altitude = clampf(hauteur_sol, ALTITUDES.x, ALTITUDES.y) # il y restera quand on rendra les commandes
 	_toucher_le_sol(delta)
+	if not vivant:
+		return
 	var penche := deg_to_rad(reg.roulis_max)
 	var veut_roulis := clampf(_taux / maxf(virage_air, 0.1) * lerpf(0.25, 1.0, minf(part, 1.0)) - manette.x * 0.25, -1.0, 1.0) * penche
 	_roulis = lerpf(_roulis, veut_roulis, 1.0 - exp(-4.5 * delta))
@@ -414,6 +503,8 @@ func _tomber(delta: float) -> void:
 	position += vel * delta
 	hauteur_sol = position.y - convoi.relief.hauteur(position.x, position.z)
 	_toucher_le_sol(delta)
+	if not vivant:
+		return
 	altitude = ALTITUDES.x
 	pique = move_toward(pique, 0.0, delta)
 	_roulis = lerpf(_roulis, 0.12 if pose else sin(convoi.temps * 1.3) * 0.2, 1.0 - exp(-2.0 * delta))
@@ -476,7 +567,10 @@ func _process(delta: float) -> void:
 	_faire_feu(delta)
 	if conduit:
 		_voler(delta)
+		if not vivant:
+			return
 	else:
+		impact_dans = INF
 		_suivre_le_but(delta)
 	if convoi.blizzard > 0.5 and exposition > 0.7:
 		coque = maxf(coque - fiche.coque * 0.006 * delta, fiche.coque * 0.1) # secoué, jamais détruit

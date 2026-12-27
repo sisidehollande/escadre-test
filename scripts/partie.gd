@@ -516,6 +516,24 @@ func revenir_de_surface(de: Surface, coque_part: float) -> void:
 	_fin_trajet()
 	commandes.selectionner([v])
 
+## Appelé par la surface : le vaisseau descendu s'est écrasé.
+func perdre_au_sol(de: Surface, _raison: String) -> void:
+	Jeu.echanger(de, self)
+	var v := descendu
+	descendu = null
+	Voile.dissiper(1.0)
+	v.visible = false
+	v.vivant = false
+	v.coque = 0.0
+	if secteur.mondes:
+		v.position = planete.pos + (v.position - planete.pos).normalized() * (planete.rayon + Terrain.ORBITE)
+		v.hauteur = v.position.y
+	camera.aller_a(v.position, true)
+	commandes.selection.erase(v)
+	Reseau.noter_mort(v)
+	v.detruit.emit(v)
+	v.queue_free()
+
 func _exit_tree() -> void:
 	_abandonner_calcul()
 

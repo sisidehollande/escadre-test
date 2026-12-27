@@ -15,6 +15,14 @@ static func part(vitesse: float, espace := false) -> float:
 	var haut := r.mortel_espace if espace else r.mortel_sol
 	return minf(pow(clampf((vitesse - bas) / maxf(haut - bas, 1.0), 0.0, 1.0), r.exposant), r.plafond)
 
+## Vaisseau contre le sol : part de la coque retirée, 1 = détruit. « assiette » : 1 = à plat sur le ventre, 0 = sur la tranche.
+static func ecrasement(vit: Vector3, normale: Vector3, assiette: float) -> float:
+	var r := reglages()
+	var droit := maxf(-vit.dot(normale), 0.0)
+	var glisse := (vit - normale * vit.dot(normale)).length()
+	var force := (droit + glisse * r.ecrasement_glisse) * lerpf(r.ecrasement_de_travers, r.ecrasement_a_plat, smoothstep(0.55, 0.97, assiette))
+	return minf(pow(maxf(force - r.ecrasement_seuil, 0.0) / (r.ecrasement_mortel - r.ecrasement_seuil), r.ecrasement_exposant), 1.0)
+
 ## Le plus lourd s'en sort mieux. 1 contre plus lourd que soi, ou contre un mur (masse INF).
 static func partage(ma_masse: float, autre: float) -> float:
 	return 1.0 if is_inf(autre) else minf(2.0 * autre / maxf(ma_masse + autre, 0.01), 1.0)

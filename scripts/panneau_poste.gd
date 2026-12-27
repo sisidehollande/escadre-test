@@ -65,7 +65,7 @@ func refaire() -> void:
 	if not f.paroles.is_empty():
 		_label("%s : « %s »" % [f.contact, f.paroles[(Profil.escales + int(poste.centre.x)) % f.paroles.size()]], Jeu.TEXTE_DOUX)
 	_label("Ici, l'air est filtré : tes machines se rechargent et se réparent.", Jeu.TEXTE)
-	_label("%d crédits     Soute %d/%d" % [Profil.credits, Profil.charge(), Profil.places()], Jeu.ACCENT)
+	_label("%s     Soute %d/%d" % [Profil.texte_credits(), Profil.charge(), Profil.places()], Jeu.ACCENT)
 	var total := 0
 	for id: String in Profil.cale:
 		total += _prix(id, RACHAT) * int(Profil.cale[id])

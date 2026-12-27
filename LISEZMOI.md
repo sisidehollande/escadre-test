@@ -225,6 +225,8 @@ Les chiffres (rangée du haut ou pavé numérique) choisissent l'arme, sur tous 
 
 Plus tu vas vite, plus ça fait mal. Doucement, tu rebondis sans dégât.
 
+- **Vaisseau contre le sol :** tout dépend de la vitesse, de l'angle et de la façon de toucher. Se poser doucement ne casse rien, racler le sol arrache des morceaux, piquer dedans détruit le vaisseau. « REMONTE » s'affiche quand un choc grave approche.
+- **Vent :** en l'air, il te fait dériver, tourne ton nez et te secoue. Les petits vaisseaux y sont plus sensibles, un canyon abrite. La flèche des instruments montre où il pousse.
 - **Au sol :** parois, rochers, bâtiments, machines et ennemis. Un speeder lancé percute les bandits et les bêtes, mais il y laisse de la coque. Frotter une pente coûte moins que taper un mur.
 - **Dans l'espace :** astéroïdes, épaves, habitats et vaisseaux. Le bouclier encaisse d'abord. Le plus lourd s'en sort mieux.
 - **Ton vaisseau ne meurt jamais d'un choc.** Le côté qui tape perd des pièces (voir juste après), et la coque garde toujours au moins 8 %. Un speeder ou un mécha peut encore y rester s'il est déjà abîmé.
@@ -526,10 +528,11 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | `donnees/comptoirs/` | habitats et marchand : position, prix, besoins, population, répliques |
 | `donnees/contrats/` | genres de contrats : texte, quantités, primes |
 | `donnees/postes/` | bases des colons : plan en lettres, état, habitants, butin, journaux |
-| `donnees/collisions.tres` | chocs : vitesse sans dégât, vitesse mortelle, rebond, aide au pilotage |
+| `donnees/collisions.tres` | chocs : vitesse sans dégât, vitesse mortelle, rebond, aide au pilotage. `ecrasement_…` : vaisseau contre le sol |
 | `donnees/armature.tres` | pannes : force des tirs et des chocs sur les pièces, fuites, feu, réparation |
 | `donnees/organes/` | pièces vitales : solidité, feu, explosion, durée et prix de réparation |
-| `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
+| `donnees/essai.tres` | aides pour tester : `credits_illimites` (mets `false` pour jouer normalement) |
+| `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, vent (`vent_derive`, `vent_rafales`), km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
 | `donnees/reseau.tres` | à plusieurs : port, nombre de joueurs, combat entre joueurs, zones protégées, équipes, part de la soute perdue |
 | `donnees/recolte.tres` | récolte : bras, harpon, treuil, masse des épaves, benne |
 | `donnees/sons.tres` | volume de chaque bruitage, et sons étouffés quand ils se répètent |

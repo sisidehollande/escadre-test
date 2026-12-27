@@ -58,8 +58,16 @@ extends Resource
 @export var stationnaire := 34.0
 @export var montee_stationnaire := 60.0
 @export var plafond := 620.0
-## Redresse tout seul quand le sol arrive trop vite.
+## Suit le relief quand on vole droit. Si on pointe vers le sol, il n'aide plus.
 @export var aide_sol := true
+
+@export_group("Vent")
+## Dérive : 1 = le vent emporte le vaisseau à sa vraie vitesse, 0 = il ne le pousse pas.
+@export var vent_derive := 1.0
+## Rafales : elles secouent le nez, l'aile et l'altitude. 0 = aucune.
+@export var vent_rafales := 1.0
+## En vol stationnaire, les propulseurs annulent cette part de la dérive.
+@export var vent_tenue := 0.55
 
 @export_group("Impression de vitesse")
 ## Km/h affichés pour une unité par seconde. Le même pour tous les véhicules : même chiffre, même vitesse à l'écran.

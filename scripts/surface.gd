@@ -344,6 +344,11 @@ func remonter(force := false) -> void:
 		return
 	coque_vaisseau = porteur.coque / porteur.fiche.coque
 	organes_vaisseau = porteur.armature.ecrire()
+	_quitter_le_sol()
+	Jeu.orbite.revenir_de_surface(self, coque_vaisseau)
+
+## Le vaisseau n'est plus là : la base est rangée jusqu'à la prochaine visite.
+func _quitter_le_sol() -> void:
 	if Jeu.aventure:
 		_rembarquer()
 		_synchroniser()
@@ -355,7 +360,41 @@ func remonter(force := false) -> void:
 	interface.refaire_fiches()
 	porteur.queue_free()
 	porteur = null
-	Jeu.orbite.revenir_de_surface(self, coque_vaisseau)
+
+## Le vaisseau s'est écrasé.
+func perdre_porteur() -> void:
+	if en_transit:
+		return
+	en_transit = true
+	var cause := "Tu t'es écrasé sur %s à %d km/h." % [planete.nom, int(porteur.vitesse_choc * CameraTactique.pilotage().kmh)]
+	if is_instance_valid(porteur.escadrille):
+		porteur.escadrille.tout_ranger()
+	commandes.rendre_commandes()
+	interface.annuler_placement()
+	camera.suivi = null
+	camera.set_process(false) # la caméra reste derrière l'épave
+	var ou := porteur.position
+	var gros := porteur.demi_long
+	var t := 0.0
+	while t < 3.2:
+		await get_tree().process_frame
+		if not is_inside_tree(): # le joueur est retourné au menu en route
+			return
+		var d := minf(get_process_delta_time(), 0.05)
+		t += d
+		for i in 2: # l'épave brûle
+			if randf() < d * 45.0:
+				effets.cube(ou + Vector3(randf_range(-0.6, 0.6) * gros, -4.0, randf_range(-0.6, 0.6) * gros), Vector3.UP * randf_range(18, 48) + vent * 0.12 + Effets._hasard() * 6.0,
+					[Color("433533"), Color("282126"), Color("5c5560"), Color("f5ad38"), Color("d6731f")][randi() % 5], randf_range(0.8, 1.8), randf_range(2.5, 6.5))
+	camera.set_process(true)
+	organes_vaisseau = {}
+	coque_vaisseau = 1.0
+	_quitter_le_sol()
+	if is_instance_valid(Jeu.orbite):
+		Jeu.orbite.perdre_au_sol(self, cause)
+	else: # mission lancée du menu : la Compagnie en envoie un autre
+		message.emit(cause + " Un autre vaisseau arrive", Jeu.ENNEMI)
+		reprendre(fiche_vaisseau, 1.0)
 
 ## Aventure : les méchas remontent avec le vaisseau, et leur soute avec eux.
 func _rembarquer() -> void:

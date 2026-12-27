@@ -218,7 +218,7 @@ func _bouton(parent: Control, texte: String, aide: String, action: Callable, lar
 
 func _maj_credits() -> void:
 	if is_instance_valid(_credits):
-		_credits.text = "%d crédits   Soute %d/%d" % [Profil.credits, Profil.charge(), Profil.places()]
+		_credits.text = "%s   Soute %d/%d" % [Profil.texte_credits(), Profil.charge(), Profil.places()]
 
 func ouvrir(p: Page) -> void:
 	page = p

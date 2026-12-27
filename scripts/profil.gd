@@ -33,7 +33,18 @@ var plan: Plan:
 		return flotte[actif].plan
 ## Dessin du vaisseau posé sur une planète : pas forcément l'actif, quand un amiral en transporte d'autres.
 var plan_sol: Plan
-var credits := 0
+## Ce que le joueur peut dépenser. En mode essai (donnees/essai.tres), la somme ne baisse jamais.
+var credits: int:
+	get:
+		return ILLIMITE if illimites else _credits
+	set(v):
+		if illimites:
+			_credits += maxi(v - ILLIMITE, 0) # les gains comptent quand même, pas les dépenses
+		else:
+			_credits = v
+var _credits := 0
+var illimites: bool = load("res://donnees/essai.tres").credits_illimites
+const ILLIMITE := 999999999
 var stock := {}      ## module -> nombre possédé, posé ou non
 var mechas := {}     ## fiche de machine (nom de fichier) -> nombre possédé
 var cale := {}       ## matière -> quantité à bord
@@ -100,7 +111,7 @@ func nouvelle_partie() -> void:
 	flotte = [{"plan": Plan.charger("res://donnees/plans/1_luciole.json"), "coque": 1.0, "a_bord": true}]
 	actif = 0
 	astroports = {}
-	credits = 120
+	_credits = 120
 	stock = {}
 	for m in plan.modules:
 		stock[m.id] = int(stock.get(m.id, 0)) + 1
@@ -134,6 +145,10 @@ func nouvelle_partie() -> void:
 	plan_sol = plan
 	sauver()
 
+## La somme, telle qu'on l'affiche.
+func texte_credits() -> String:
+	return "Crédits illimités" if illimites else "%d crédits" % credits
+
 func _offrir(f: String) -> void:
 	var p := Plan.charger(Plan.DOSSIER_PLANS + f + ".json")
 	for m in p.modules:
@@ -142,7 +157,7 @@ func _offrir(f: String) -> void:
 
 func partie_libre() -> void:
 	nouvelle_partie()
-	credits = 250000
+	_credits = 250000
 	chantier = CHANTIERS.size() - 1
 	for id in Plan.tous_les_modules():
 		stock[id] = 12
@@ -174,7 +189,7 @@ func sauver() -> void:
 		push_error("Sauvegarde impossible")
 		return
 	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {})}),
-		"actif": actif, "astroports": astroports, "credits": credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
+		"actif": actif, "astroports": astroports, "credits": _credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
 		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "primes": primes,
 		"armes_sol": armes_sol, "equipement": equipement, "munitions": munitions, "reglages": reglages, "camps": camps,
 		"colonies": _colonies_ecrites(), "contrats": contrats, "contrats_vus": contrats_vus, "reputation": reputation, "fouilles": fouilles,
@@ -191,7 +206,7 @@ func charger() -> bool:
 		flotte.append({"plan": Plan.lire(v.plan), "coque": float(v.coque), "a_bord": bool(v.get("a_bord", true)), "organes": v.get("organes", {})})
 	actif = clampi(int(d.get("actif", 0)), 0, flotte.size() - 1)
 	astroports = d.get("astroports", {})
-	credits = int(d.get("credits", 0))
+	_credits = int(d.get("credits", 0))
 	stock = _entiers(d.get("stock", {}))
 	mechas = _entiers(d.get("mechas", {}))
 	cale = _entiers(d.get("cale", {}))

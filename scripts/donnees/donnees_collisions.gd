@@ -19,6 +19,19 @@ extends Resource
 ## Frotter une pente trop raide fait moins mal que taper un mur.
 @export var raclage := 0.25
 
+@export_group("Vaisseau contre le sol")
+## Choc sans mal : se poser doucement. En unités par seconde vers le sol (1 = 1,6 km/h).
+@export var ecrasement_seuil := 14.0
+## Choc qui détruit un vaisseau intact.
+@export var ecrasement_mortel := 150.0
+## 1 = les dégâts montent tout droit. Plus grand = doux au début, brutal à la fin.
+@export var ecrasement_exposant := 1.5
+## Part de la vitesse le long du sol qui compte aussi : glisser sur le ventre à toute allure arrache des morceaux.
+@export var ecrasement_glisse := 0.12
+## Toucher à plat, ou du nez et de l'aile : le choc est multiplié par ces nombres.
+@export var ecrasement_a_plat := 0.85
+@export var ecrasement_de_travers := 1.35
+
 @export_group("Ce qu'on percute")
 ## Dégâts multipliés contre un ennemi au sol percuté.
 @export var percuter := 3.0
