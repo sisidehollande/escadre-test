@@ -33,6 +33,7 @@ const ACTIONS := {
 	"paillettes": [1, "Paillettes contre les radars", VOL, [KEY_Z, 0]],
 	"furtif": [1, "Mode furtif", ESPACE, [KEY_X, 0]],
 	"drones": [1, "Drones", PARTOUT, [KEY_T, 0]],
+	"ping": [1, "Ping aux alliés (garder enfoncé : la roue)", ESPACE, [KEY_N, -8]],
 	"reparer": [1, "Réparer", PARTOUT, [KEY_H, 0]],
 	"arme_1": [2, "Arme ou outil 1", PARTOUT, [KEY_1, KEY_KP_1]],
 	"arme_2": [2, "Arme ou outil 2", PARTOUT, [KEY_2, KEY_KP_2]],
@@ -65,7 +66,7 @@ const NOMS_TOUCHES := {KEY_SPACE: "Espace", KEY_CTRL: "Ctrl", KEY_SHIFT: "Maj", 
 	KEY_UP: "Haut", KEY_DOWN: "Bas", KEY_LEFT: "Gauche", KEY_RIGHT: "Droite", KEY_KP_ADD: "Pavé +", KEY_KP_SUBTRACT: "Pavé -", KEY_KP_MULTIPLY: "Pavé *", KEY_KP_DIVIDE: "Pavé /", KEY_KP_PERIOD: "Pavé ."}
 const NOMS_SOURIS := {-1: "Clic gauche", -2: "Clic droit", -3: "Clic molette", -4: "Molette haut", -5: "Molette bas", -8: "Souris 4", -9: "Souris 5"}
 ## Une touche tenue ne peut pas être un cran de molette.
-const TENUES := ["avancer", "reculer", "gauche", "droite", "monter", "plonger", "sauter", "regarder", "tirer", "turbo", "ordres"]
+const TENUES := ["avancer", "reculer", "gauche", "droite", "monter", "plonger", "sauter", "regarder", "tirer", "turbo", "ordres", "ping"]
 const FLECHES := {"avancer": KEY_UP, "reculer": KEY_DOWN, "gauche": KEY_LEFT, "droite": KEY_RIGHT}
 ## Place des lettres d'un clavier français, si le système ne sait pas nommer ses touches.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}

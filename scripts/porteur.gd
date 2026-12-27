@@ -82,10 +82,12 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 			if compte.has(a.nom):
 				var groupe: DonneesArme = a.duplicate()
 				groupe.degats *= compte[a.nom]
+				groupe.set_meta("canons", compte[a.nom])
 				groupe.portee = maxf(groupe.portee, 420.0) # il tire de haut
 				compte.erase(a.nom)
 				armer(groupe, _corps, Vector3(0, -modele.taille.y * 0.2, -demi_long * 0.4), Vector3.ZERO)
 				arsenal[-1]._mesh.visible = false
+				arsenal[-1].par_coup = groupe.get_meta("canons")
 		if not f.drones.is_empty():
 			escadrille = EscadrilleSol.new()
 			c.add_child(escadrille)

@@ -18,3 +18,4 @@ longueur = 5.0
 epaisseur = 1.3
 couleur = Color(1.0, 0.9059, 0.5843, 1)
 son = "grenaille"
+chargeur = 90

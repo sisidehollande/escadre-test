@@ -248,7 +248,7 @@ func a_cacher() -> Array:
 
 func _reperes_conduite(d: Control, m: Machine) -> void:
 	_dessiner_hostiles(d)
-	HudMissiles.alerte(d, convoi.camera, m, surface().tirs.menaces(m), false, convoi.temps)
+	HudMissiles.alerte(d, convoi.camera, m, surface().tirs.menaces(m), false, convoi.temps, m is Porteur and m.armature.hors_service("3_radar"))
 	if m is Porteur:
 		HudMissiles.reserve(d, m.reserve, Vector2(11, d.size.y - 69))
 	d.draw_rect(Rect2(4, 4, 92, 16), Color(Jeu.FOND, 0.75))
@@ -329,6 +329,9 @@ func _radar(d: Control, m: Machine) -> void:
 	d.draw_arc(c, r * 0.5, 0, TAU, 24, Color(Jeu.BORD, 0.5), 1.0)
 	d.draw_rect(Rect2(c - Vector2.ONE, Vector2(3, 3)), Color.WHITE)
 	var points := []
+	if fmod(convoi.temps, 0.24) < 0.16: # missiles qui arrivent
+		for t in surface().tirs.menaces(m):
+			points.append([t.pos, Jeu.ENNEMI, 3])
 	for g in convoi.relief.gisements:
 		if g.vu and g.stock > 0.0:
 			points.append([g.pos, Color("9d78f2") if g.filon else Jeu.ACCENT, 1])

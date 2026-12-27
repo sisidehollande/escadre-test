@@ -241,12 +241,19 @@ func ranger_postes(noms: Array, gauche: float, zone: float) -> Array:
 	return r
 
 ## Une case : chiffre, nom raccourci s'il le faut, et barre de recharge.
-func dessiner_poste(d: CanvasItem, r: Rect2, numero: int, nom: String, choisi: bool, plein: float, teinte: Color) -> void:
+func dessiner_poste(d: CanvasItem, r: Rect2, numero: int, nom: String, choisi: bool, plein: float, teinte: Color, reste := -1) -> void:
 	d.draw_rect(r, Color(FOND, 0.85))
 	d.draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2.ONE), ACCENT if choisi else BORD, false, 1.0)
 	var c := ACCENT if choisi else TEXTE
 	d.draw_string(police_texte, r.position + Vector2(4, 11), str(numero), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE if choisi else JOUEUR)
-	var tient := func(t: String) -> bool: return police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= r.size.x - 17.0
+	var pris := 0.0
+	if reste == 0:
+		plein = 0.0
+	if reste >= 0: # munitions, à droite
+		var n := str(reste)
+		pris = police_texte.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 4.0
+		d.draw_string(police_texte, r.position + Vector2(r.size.x - pris, 11), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, ENNEMI if reste == 0 else TEXTE_DOUX)
+	var tient := func(t: String) -> bool: return police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= r.size.x - 17.0 - pris
 	if not tient.call(nom) and nom.begins_with("Missile "): # c'est la sorte de missile qui compte
 		nom = nom.trim_prefix("Missile ")
 		nom = "M. " + nom if tient.call("M. " + nom) else nom.capitalize()

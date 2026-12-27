@@ -19,3 +19,4 @@ couleur = Color(0.949, 0.3373, 0.2941, 1)
 son = "missile"
 taille = 0.62
 guidage = 1
+chargeur = 160

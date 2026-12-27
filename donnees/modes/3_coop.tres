@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DonneesMode" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_mode.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="2"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_drone.tres" id="v0"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_ecorcheur.tres" id="v1"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_rapace.tres" id="v2"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_pillard.tres" id="v3"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_pilleur.tres" id="v4"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_casseur.tres" id="v5"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_ravageur.tres" id="v6"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_leviathan.tres" id="b"]
+
+[resource]
+script = ExtResource("1")
+nom = "Coop : survie"
+description = "De 1 à 4 pilotes contre dix vagues, puis un Léviathan. Un allié tombé revient à la vague suivante."
+genre = 2
+joueurs_max = 4
+vagues = 10
+ennemis = Array[ExtResource("2")]([ExtResource("v0"), ExtResource("v1"), ExtResource("v2"), ExtResource("v3"), ExtResource("v4"), ExtResource("v5"), ExtResource("v6")])
+boss = ExtResource("b")
+ennemis_max = 7
+force_depart = 0.45
+force_en_plus = 0.2
+entracte = 10.0

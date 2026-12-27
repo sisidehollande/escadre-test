@@ -7,6 +7,8 @@ var _etat: Label
 var _alerte: Label
 var _invite: Label
 var roue: RoueOrdres
+var roue_ping: RoueOrdres
+var _resultat: Control
 var _carte: PanelContainer
 
 func aventure() -> Aventure:
@@ -62,6 +64,10 @@ func installer(p: Partie) -> void:
 	roue = RoueOrdres.new()
 	roue.consignes = aventure().consignes
 	_racine.add_child(roue)
+	roue_ping = RoueOrdres.new()
+	roue_ping.consignes = Reseau.pings
+	_racine.add_child(roue_ping)
+	Reseau.rencontre.interrompue.connect(_hote_parti)
 	var f := FichesEscadre.new()
 	f.a = aventure()
 	_racine.add_child(f)
@@ -72,6 +78,9 @@ func _process(_d: float) -> void:
 	if partie == null:
 		return
 	var a := aventure()
+	if a.arene:
+		_suivre_rencontre(a)
+		return
 	_credits.text = Profil.texte_credits()
 	_carte.modulate = Color(1, 1, 1, randf_range(0.05, 0.35)) if a.evenement == Aventure.Evenement.IONIQUE else Color.WHITE
 	_etat.text = Touches.texte("Vue d'ensemble : clique un vaisseau, puis {vue} pour le piloter") if a.commandes.conduite == null and not a.fini else ""
@@ -92,6 +101,47 @@ func _process(_d: float) -> void:
 	if a.alerte_eruption > 0.0 or a.evenement == Aventure.Evenement.ERUPTION:
 		_invite.text = "À l'abri" if a.a_l_abri else "Exposé au soleil"
 		_invite.add_theme_color_override("font_color", Jeu.VERT if a.a_l_abri else Jeu.ENNEMI)
+
+# ------------------------------------------------------------------ rencontres
+func _suivre_rencontre(a: Aventure) -> void:
+	_credits.text = ""
+	_alerte.text = " " # la place du bandeau, dessiné par la surcouche
+	_etat.text = ""
+	_invite.text = ""
+	if Reseau.rencontre.en_jeu() and is_instance_valid(a.observe) and a.observe.jumeau:
+		_etat.text = Touches.texte("Tu suis %s   [{changer}] suivant") % Reseau.pseudo_de(a.observe.jumeau.peer)
+
+func fermer_resultat() -> void:
+	if _resultat:
+		_resultat.queue_free()
+		_resultat = null
+	if _menu:
+		_fermer_menu()
+
+func resultat() -> void:
+	var r := Reseau.rencontre
+	if _menu:
+		_fermer_menu()
+	var gagne := r.gagnants == Reseau.equipe if r.gagnants > 0 else false
+	Sons.jouer("victoire" if gagne else "defaite")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	var l := _label(PanneauRencontre.resultat(r), Jeu.TEXTE)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	v.add_child(PanneauRencontre.tableau(r))
+	_resultat = fenetre(_racine, "Victoire" if gagne else ("Égalité" if r.gagnants == 0 else "Défaite"), Jeu.VERT if gagne else (Jeu.ACCENT if r.gagnants == 0 else Jeu.ENNEMI),
+		[["Retour au salon", _rentrer], ["Quitter la partie", Jeu.retour_menu]], v)
+
+func _hote_parti() -> void:
+	if not is_inside_tree() or not aventure().arene:
+		return
+	fermer_resultat()
+	aventure().rendre_profil()
+	aventure().fini = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_resultat = fenetre(_racine, "Partie terminée", Jeu.ACCENT, [["Menu principal", Jeu.retour_menu]], _label("L'hôte a quitté la partie.", Jeu.TEXTE_DOUX))
 
 func _texte_invite(a: Aventure) -> String:
 	if not is_instance_valid(a.vaisseau) or not a.vaisseau.vivant:
@@ -115,7 +165,14 @@ func _rentrer() -> void:
 	get_tree().change_scene_to_file("res://scenes/hangar.tscn")
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("ui_cancel") and partie and not partie.fini and not partie.en_descente:
+	var a := aventure()
+	if a and a.arene and is_instance_valid(a.observe) and not _menu and not _resultat: # éliminé : la souris tourne autour de l'allié suivi
+		if e is InputEventMouseMotion:
+			a.souris_vue(e.relative)
+		elif Touches.action(e, Touches.ESPACE) in ["changer", "tirer"]:
+			a.observer_suivant()
+			return
+	if e.is_action_pressed("ui_cancel") and partie and (not partie.fini or a.arene) and not partie.en_descente and not _resultat:
 		if _menu:
 			_fermer_menu()
 		else:
@@ -134,5 +191,5 @@ func _montrer_aide() -> void:
 
 func _fermer_menu() -> void:
 	super()
-	if partie.commandes.conduite:
+	if partie.commandes.conduite or is_instance_valid(aventure().observe):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

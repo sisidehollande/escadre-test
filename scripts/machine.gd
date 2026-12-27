@@ -6,6 +6,7 @@ signal perdue(m: Machine)
 
 const RAYON_ROUE := 6.3
 
+var chargeurs: Chargeurs    ## munitions ; null = sans limite (missions du menu)
 var proie: Variant = null  ## ennemi montré avec la roue d'ordres : ses armes le préfèrent aux autres
 var convoi: Convoi
 var fiche: DonneesMachine

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesMode" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_mode.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Duel : 1 contre 1"
+description = "Un pilote contre un autre, deux manches gagnantes."
+genre = 1
+joueurs_max = 2
+par_equipe = 1
+manches = 2
+duree = 240.0

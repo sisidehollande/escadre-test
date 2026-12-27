@@ -20,10 +20,15 @@ var _t_vue := 0.0
 ## Une arme de mécha est trop grosse pour une moto.
 const TAILLE_SPEEDER := 0.66
 var taille := 1.0
+var par_coup := 1 ## canons qui tirent ensemble : autant de munitions à chaque coup
 
 func installer(a: DonneesArme, m: Machine, matiere: Material) -> void:
 	arme = a
 	machine = m
+	if Jeu.aventure and not m.volant: # les munitions d'un vaisseau viennent de son dessin
+		if m.chargeurs == null:
+			m.chargeurs = Chargeurs.new()
+		m.chargeurs.ajouter(a)
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = LecteurVox.charger(a.modele, true).maillage
 	_mesh.material_override = matiere
@@ -45,6 +50,10 @@ func charge() -> float:
 	return 1.0 - clampf(_recharge / arme.cadence, 0.0, 1.0)
 
 ## Rangée : elle se recharge quand même.
+## Munitions restantes. -1 : elle ne s'épuise pas.
+func compte() -> int:
+	return machine.chargeurs.compte(arme.nom) if machine.chargeurs else -1
+
 func refroidir(delta: float) -> void:
 	_recharge = maxf(_recharge - delta, 0.0)
 	_coups = 0
@@ -97,6 +106,10 @@ func actualiser(delta: float) -> void:
 		_entre -= delta
 		if _entre <= 0.0:
 			_tirer(s, point)
+	elif gachette and _recharge <= 0.0 and compte() == 0:
+		_recharge = 0.8
+		if machine.conduit:
+			Sons.jouer("refus", 0.5)
 	elif gachette and _recharge <= 0.0 and -global_basis.z.dot(d) > 0.94:
 		_recharge = arme.cadence
 		_coups = arme.rafale
@@ -120,6 +133,12 @@ func _accrocher(delta: float, ici: Vector3) -> void:
 		Sons.jouer("verrou", 0.8)
 
 func _tirer(s: Surface, point: Vector3) -> void:
+	if machine.chargeurs:
+		if not machine.chargeurs.prendre(arme.nom, par_coup):
+			_coups = 0
+			return
+		if compte() == 0:
+			s.message.emit("%s : plus de munitions" % arme.nom, Jeu.ENNEMI)
 	_coups -= 1
 	_entre = 0.12
 	_recul = clampf(arme.degats * arme.plombs * 0.12, 0.6, 4.0)

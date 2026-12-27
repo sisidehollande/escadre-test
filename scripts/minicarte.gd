@@ -47,7 +47,7 @@ func _draw() -> void:
 			draw_rect(Rect2(_vers(r.pos).floor(), Vector2.ONE), Color("67534b"))
 	for e in partie.terrain.epaves:
 		draw_rect(Rect2(_vers(e.pos).floor(), Vector2(2, 2)), Jeu.ACCENT)
-	for a in partie.terrain.planetes:
+	for a in partie.terrain.planetes if not (partie is Aventure and partie.arene) else []:
 		if partie.secteur.mondes:
 			draw_circle(_vers(a.pos), a.rayon * k, a.fiche.globe_moyen.darkened(0.25), true, -1, false)
 			draw_arc(_vers(a.pos), a.rayon * k, 0, TAU, 24, a.fiche.globe_clair, 1.0)
@@ -56,9 +56,10 @@ func _draw() -> void:
 	if partie is Aventure:
 		for id in partie.balises:
 			Balise.icone(self, _vers(partie.balises[id].position).floor())
-	var s := _vers(partie.terrain.station_pos).floor()
-	draw_rect(Rect2(s - Vector2(2, 0), Vector2(5, 1)), Jeu.VERT)
-	draw_rect(Rect2(s - Vector2(0, 2), Vector2(1, 5)), Jeu.VERT)
+	if not (partie is Aventure and partie.arene):
+		var s := _vers(partie.terrain.station_pos).floor()
+		draw_rect(Rect2(s - Vector2(2, 0), Vector2(5, 1)), Jeu.VERT)
+		draw_rect(Rect2(s - Vector2(0, 2), Vector2(1, 5)), Jeu.VERT)
 	if partie is Aventure:
 		for c in partie.comptoirs:
 			var q := _vers(c.pos).floor()
@@ -66,6 +67,12 @@ func _draw() -> void:
 			draw_rect(Rect2(q - Vector2(2, 0), Vector2(5, 1)), t)
 			draw_rect(Rect2(q - Vector2(0, 2), Vector2(1, 5)), t)
 	var clignote := fmod(partie.temps, 1.0) < 0.6
+	if partie is Aventure and Reseau.actif():
+		for r in Reseau.pings.actifs: # les repères des alliés
+			var q := _vers(r.pos).clamp(Vector2(4, 4), size - Vector2(4, 4)).floor()
+			var teinte: Color = Pings.MESSAGES[r.id][2]
+			draw_arc(q, 3.0 + fmod(partie.temps, 0.9) * 5.0, 0, TAU, 14, teinte, 1.0)
+			draw_rect(Rect2(q - Vector2.ONE, Vector2(3, 3)), teinte)
 	for n in partie.nids:
 		if partie is Aventure and not n.repere:
 			continue
@@ -80,6 +87,12 @@ func _draw() -> void:
 		var o := _vers(v.position).clamp(Vector2.ZERO, size) # hors du secteur, il reste au bord
 		var d := Vector2(v.avant().x, v.avant().z)
 		draw_line(o, o + d * 6.0, Color.WHITE, 1.0)
+		var missiles := partie.projectiles.menaces(v)
+		if not missiles.is_empty() and fmod(partie.temps, 0.24) < 0.16: # trop près pour l'échelle de la carte : on montre d'où ils viennent
+			draw_arc(o, 11.0, 0, TAU, 20, Jeu.ENNEMI, 1.0)
+			for t in missiles:
+				var q := Vector2(t.pos.x - v.position.x, t.pos.z - v.position.z).normalized() * 11.0
+				draw_rect(Rect2((o + q).floor() - Vector2.ONE, Vector2(3, 3)), Jeu.ENNEMI)
 		draw_rect(Rect2(o.floor() - Vector2.ONE, Vector2(3, 3)), Color.WHITE)
 		return
 	for v: Vaisseau in partie.flottes[0]:

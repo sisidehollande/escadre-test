@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesMode" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_mode.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Équipes : 4 contre 4"
+description = "Deux équipes, deux manches gagnantes. Un vaisseau détruit attend la manche suivante."
+genre = 1
+joueurs_max = 8
+par_equipe = 4
+manches = 2
+duree = 240.0

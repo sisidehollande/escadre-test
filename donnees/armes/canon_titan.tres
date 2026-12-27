@@ -21,3 +21,4 @@ couleur = Color(1, 0.90588236, 0.58431375, 1)
 longueur = 22.0
 epaisseur = 4.6
 son = "canon_lourd"
+chargeur = 60

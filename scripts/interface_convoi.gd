@@ -395,7 +395,7 @@ func _outils(d: Control, m: Machine) -> void:
 		return
 	var gauche := 172.0
 	var zone := d.size.x - gauche - (124.0 if m is Speeder or m is Porteur else 6.0)
-	var noms := l.map(func(p: Array) -> String: return p[1].arme.nom if p[0] == Machine.Outil.ARME else ("Foreuse" if p[0] == Machine.Outil.FOREUSE else ("Drones" if p[0] == Machine.Outil.DRONES else NOMS[m.fiche.capacite])))
+	var noms := l.map(func(p: Array) -> String: return p[1].arme.nom + (" %d" % p[1].compte() if p[1].compte() >= 0 else "") if p[0] == Machine.Outil.ARME else ("Foreuse" if p[0] == Machine.Outil.FOREUSE else ("Drones" if p[0] == Machine.Outil.DRONES else NOMS[m.fiche.capacite])))
 	var besoin: float = noms.reduce(func(t: float, n: String) -> float: return t + Jeu.police_texte.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 22.0, 0.0)
 	var haut := noms.size() / 2 if besoin > zone + 40.0 and noms.size() > 4 else 0 # deux rangées s'il y a trop d'armes
 	var places := Jeu.ranger_postes(noms.slice(0, haut), gauche, zone) if haut > 0 else []
@@ -405,7 +405,9 @@ func _outils(d: Control, m: Machine) -> void:
 		var t := "Foreuse"
 		var plein := 1.0
 		var teinte := Jeu.ACCENT
+		var reste := -1
 		if l[i][0] == Machine.Outil.ARME:
+			reste = l[i][1].compte()
 			t = l[i][1].arme.nom
 			plein = l[i][1].charge()
 			teinte = l[i][1].arme.couleur
@@ -417,7 +419,7 @@ func _outils(d: Control, m: Machine) -> void:
 			t = "Drones"
 			plein = m.escadrille.energie()
 			teinte = Jeu.JOUEUR
-		Jeu.dessiner_poste(d, r, i + 1, t, i == m.poste_actuel(), plein, teinte)
+		Jeu.dessiner_poste(d, r, i + 1, t, i == m.poste_actuel(), plein, teinte, reste)
 
 ## Compteur de vitesse et jauge de turbo.
 func _compteur(d: Control, m: Speeder) -> void:

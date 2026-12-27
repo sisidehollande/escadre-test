@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesSecteur" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_secteur.gd" id="2"]
+
+[resource]
+script = ExtResource("2")
+nom = "Arène"
+taille = 7000.0
+hauteur = 1300.0
+bordure = 1500.0
+bordure_haute = 700.0
+epaisseur = 2.4
+mondes = false
+champs_asteroides = 8
+asteroides_par_champ = 8
+etalement = 1.5
+rochers_fond = 40
+nebuleuses = 3
+epaves = 0
+couleur_nebuleuse_1 = Color(0.35, 0.14, 0.28, 1)
+couleur_nebuleuse_2 = Color(0.09, 0.3, 0.42, 1)
+bonus_solo = 1.0
+nombre_nids = 0

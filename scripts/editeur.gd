@@ -746,6 +746,8 @@ func poser_module(c: Vector2i) -> bool:
 		return false
 	var e := _place(c)
 	var r: String = e.refus
+	if r == "" and not _portee and plan.nb_pixels() + plan.modules.size() > 0 and Garage.trop_grosse(plan, module_choisi):
+		r = "Trop grosse pour ce vaisseau : agrandis-le d'abord"
 	if r == "" and not _se_procurer(module_choisi):
 		r = "Pas assez de crédits : elle coûte %d cr" % Plan.module(module_choisi).prix
 	if r != "":

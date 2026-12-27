@@ -12,6 +12,8 @@ var fiche_vaisseau: DonneesVaisseau
 var coque_vaisseau := 1.0
 ## Ses organes abîmés : {clé: part de vie}.
 var organes_vaisseau := {}
+## Munitions du vaisseau : le même objet qu'en orbite, ce qui est tiré ici manque là-haut.
+var chargeurs_vaisseau: Chargeurs
 var porteur: Porteur
 ## Aventure : ce que la base contient et produit.
 var colonie: Colonie
@@ -117,6 +119,8 @@ func _creer_porteur() -> void:
 		ou = colonie.centre()
 	porteur.installer_vaisseau(self, fiche_vaisseau, coque_vaisseau, ou + Vector3.UP * 130.0)
 	porteur.reprendre_organes(organes_vaisseau)
+	porteur.chargeurs = chargeurs_vaisseau
+	porteur.reserve.chargeurs = chargeurs_vaisseau
 	machines.push_front(porteur)
 
 # ------------------------------------------------------------------ la base (Aventure)
@@ -1036,6 +1040,9 @@ func deposer_si_mecha(m: Machine, delta: float) -> void:
 		deposer(m, delta)
 
 ## Près du vaisseau ou d'un abri, le pilote refait le plein d'oxygène.
+func _plat_loin(a: Vector3, b: Vector3) -> float:
+	return Machine._plat(a - b).length()
+
 func dans_refuge(p: Vector3) -> bool:
 	if porteur and Machine._plat(porteur.position - p).length() < 190.0:
 		return true
@@ -1246,10 +1253,15 @@ func _process(delta: float) -> void:
 const USURE_AIR := 0.22
 
 func _respirer(delta: float) -> void:
+	if porteur and porteur.chargeurs and porteur.hauteur_sol < 60.0 and porteur.vel.length() < 20.0: # posé près d'une de nos bases : elle refait ses munitions
+		if batiments.any(func(b: Batiment) -> bool: return b.alimente and _plat_loin(b.position, porteur.position) < 260.0):
+			porteur.chargeurs.recharger(0.03, delta)
 	for m in machines:
 		if m.volant or not m.vivant:
 			continue
 		if dans_refuge(m.position):
+			if m.chargeurs:
+				m.chargeurs.recharger(0.05, delta)
 			if m is Speeder:
 				m.energie = minf(m.energie + m.fiche.energie * 0.08 * delta, m.fiche.energie)
 		else:

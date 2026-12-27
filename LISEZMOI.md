@@ -79,7 +79,27 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 
 Un joueur héberge, jusqu'à sept autres le rejoignent. Tout le monde doit avoir la même version du jeu.
 
-**Héberger :** menu **Jouer à plusieurs**, choisis ton nom et ton équipe, puis **Héberger**. *Aventure* : chacun commence petit. *Partie libre* : tous les vaisseaux tout de suite. L'adresse à donner s'affiche dans le hangar, bouton **Joueurs en ligne**, et dans le menu Échap. La première fois, Windows demande si le jeu peut utiliser le réseau : accepte.
+**Héberger :** menu **Jouer à plusieurs**, choisis ton nom et ton équipe, puis **Héberger**. *Aventure* : chacun commence petit. *Partie libre* : tous les vaisseaux tout de suite. Les autres modes sont juste en dessous. L'adresse à donner s'affiche dans le hangar, bouton **Joueurs en ligne**, et dans le menu Échap. La première fois, Windows demande si le jeu peut utiliser le réseau : accepte.
+
+**Les modes en équipe**
+
+| Mode | Règle |
+|---|---|
+| Duel, 2 contre 2, 3 contre 3, 4 contre 4 | deux manches gagnantes, quatre minutes au plus par manche. Un vaisseau détruit attend la manche suivante. Au bout du temps, l'équipe la moins abîmée gagne |
+| Coop : survie | de 1 à 4 pilotes contre dix vagues, puis un Léviathan. Tout est réparé et rechargé entre deux vagues, et un allié tombé revient. Ses ennemis passent à ceux qui restent |
+
+- L'hôte choisit le mode et la **taille des vaisseaux** : légers, moyens, lourds ou toutes tailles.
+- Au **salon**, chacun choisit et prépare son vaisseau, change d'équipe s'il reste une place, puis clique **Prêt**. Équipes complètes : le départ est automatique. Sinon, l'hôte clique **Lancer**.
+- On peut arriver en cours de route : tu entres à la manche ou à la vague suivante.
+- Éliminé, tu suis un allié : la souris tourne autour de lui, **Tab** passe au suivant.
+- Un seul vaisseau par pilote dans les modes en équipe. La rencontre ne change rien à ta soute ni à tes vaisseaux.
+- Réglages : une fiche par mode dans `donnees/modes/`, l'arène dans `donnees/secteurs/arene_01.tres`.
+
+**Ping aux alliés : touche N**, ou le bouton du côté de la souris
+- Appui court : « Attaquez Colin » si tu vises un ennemi, sinon « Par ici ».
+- Maintenu : une roue propose Attaquez, Danger, Par ici, J'arrive, À l'aide et Repli.
+- Les alliés voient le repère dans l'espace et sur la carte, avec ton nom et la distance. Il suit le vaisseau montré. Les adversaires ne voient rien.
+- Il marche aussi dans l'aventure à plusieurs, entre joueurs de la même équipe.
 
 **Rejoindre**
 - **Dans la même maison :** la partie apparaît toute seule dans la liste.
@@ -288,8 +308,8 @@ Chaque vaisseau, ennemis compris, porte des pièces vitales à leur vraie place 
 | Filoguidé | ton viseur | rien à verrouiller, tu le conduis | esquiver |
 
 - **Verrouiller :** choisis le missile avec son chiffre, garde la cible dans le cercle. Le losange vert « Verrouillé » dit que tu peux tirer. Au volant, un missile ne part jamais tout seul.
-- **Alerte :** un missile qui arrive s'affiche au-dessus du viseur, avec la touche qui le trompe. Les flèches rouges montrent d'où il vient, vu de dessus. « Radar ennemi » prévient avant même le tir.
-- **Leurres :** chaque vaisseau a quatre salves de chaque sorte, qui se refont avec le temps. Les pièces **Lance-leurres** et **Lance-paillettes** en ajoutent six.
+- **Alerte :** « MISSILE EN APPROCHE » s'affiche au-dessus du viseur, avec son type, son côté, le temps avant l'impact et la touche qui le trompe. Il clignote aussi sur la carte. Si ton radar est détruit, plus rien ne te prévient. Les flèches rouges montrent d'où il vient, vu de dessus. « Radar ennemi » prévient avant même le tir.
+- **Leurres :** chaque vaisseau emporte six salves de chaque sorte. Elles ne se refont pas en vol : on les recharge au port. Les pièces **Lance-leurres** et **Lance-paillettes** en ajoutent six.
 - **Virer sec** sème un missile : au-delà d'un certain angle, il ne te voit plus.
 - Les **lasers de défense** abattent les missiles qui passent à leur portée.
 - Les torpilles se trompent avec des paillettes, l'essaim et les roquettes avec des leurres.
@@ -352,9 +372,21 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 
 **Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 80 secondes pour revenir. Sinon, chaque tourelle arrête deux pillards, et les autres volent une partie du stock.
 
+### Garage
+- Toute arme achetée propose de s'installer tout de suite. Le jeu trouve la place, et la suivante se met en face.
+- S'il n'y a plus de place, il propose de remplacer une pièce du même genre.
+- Une arme trop grosse reste en stockage : « Ne fonctionne pas sur Guêpe : trop grosse ». Elle pourra servir sur un autre vaisseau (flèches **<** et **>**).
+- Le garage est dans tous les habitats et chez le marchand. Réglages des tailles : haut de `scripts/garage.gd`.
+
+### Chargeurs
+- Missiles, obus, plasma et flammes ont des munitions, comptées sur chaque case d'arme. Lasers, lance solaire et arc ionique fabriquent leurs tirs et ne s'épuisent pas.
+- Le plein se fait au port (**Carburant et munitions**), la moitié est offerte à chaque escale. Une escale sur le pont d'un géant recharge les petits vaisseaux, et un vaisseau d'escorte à sec y rentre tout seul.
+- Au sol, les machines se rechargent près de ton vaisseau, et le vaisseau près d'une de tes bases.
+- Réglage : `chargeur` dans chaque fiche de `donnees/armes/` (0 = énergie). Prix : haut de `scripts/chargeurs.gd`.
+
 ### Armurerie
 
-- **Seize armes de vaisseau** : mitrailleur, dispersion, canon, fournaise, laser, arc ionique, torpilles, plasma, essaim, batterie lourde, canon à rail, et cinq missiles. Elles se posent dans l'atelier.
+- **Seize armes de vaisseau** : mitrailleur, dispersion, canon, fournaise, laser, arc ionique, torpilles, plasma, essaim, batterie lourde, canon à rail, et cinq missiles. Elles se montent au garage, ou à la main dans l'atelier.
 - **Sept armes au sol** pour les speeders et les méchas : fusil à impulsion et chevrotine (offerts), lance-flammes, roquettes, arc électrique, lance-grenades, canon à rail.
 - **Munitions** : standard, perforante, incendiaire, ionique, explosive. Tu les paies une fois, pour toutes tes armes.
 - **Améliorations** : puissance, cadence et portée, trois niveaux chacune.
@@ -642,6 +674,9 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `vaisseau.gd` | déplacement, ordres, intelligence des ennemis, capacités, dégâts |
 | `touches.gd`, `options.gd` | les touches (liste ACTIONS) et la fenêtre Options |
 | `tourelle.gd`, `projectiles.gd` | visée et tirs |
+| `rencontre.gd`, `panneau_rencontre.gd` | modes en équipe et coop : salon, manches, vagues, score |
+| `pings.gd` | repères envoyés aux alliés |
+| `garage.gd`, `chargeurs.gd` | où se monte une pièce achetée, et les munitions |
 | `autodirecteur.gd`, `leurres.gd`, `hud_missiles.gd` | ce que voit un missile, les leurres, et l'alerte à l'écran |
 | `chocs.gd` | calcul des dégâts de collision, au sol et dans l'espace |
 | `armature.gd`, `schema.gd` | pièces vitales, pannes et réparation, et leur schéma à l'écran |

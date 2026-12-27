@@ -22,7 +22,7 @@ func installer(a: DonneesArme, v: Vaisseau, matiere: Material) -> void:
 	mesh = LecteurVox.charger(a.modele, true).maillage
 	material_override = matiere
 	scale = Vector3.ONE * a.taille
-	_recharge = randf() * a.cadence
+	_recharge = 0.0 if Jeu.aventure and v.camp == Vaisseau.JOUEUR else randf() * a.cadence # nos armes sont prêtes au départ
 	_recherche = randf() * 0.4
 	if position.z > v.demi_long * 0.3: # les tourelles arrière regardent vers l'arrière
 		angle = PI
@@ -82,7 +82,7 @@ func actualiser(delta: float) -> void:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
 			_tirer(ici, vise)
-	elif _recharge <= 0.0 and absf(angle_difference(angle, voulu)) < 0.14:
+	elif _recharge <= 0.0 and porteur.a_munitions(arme) and absf(angle_difference(angle, voulu)) < 0.14:
 		_recharge = arme.cadence * randf_range(0.92, 1.08)
 		_coups = arme.rafale
 		_tirer(ici, vise)
@@ -135,6 +135,9 @@ func _choisir(ici: Vector3) -> void:
 				break
 
 func _tirer(ici: Vector3, vise: Vector3) -> void:
+	if not porteur.prendre_munition(arme):
+		_coups = 0
+		return
 	_coups -= 1
 	_entre_coups = 0.1
 	var puissance := porteur.bonus_degats * porteur.bonus_hauteur(cible)
@@ -194,6 +197,10 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
 			_tirer_libre(ici, d.normalized())
+	elif porteur.gachette and not porteur.a_munitions(arme):
+		if porteur.armes_en_main == arme.nom and porteur._dit_verrou <= 0.0:
+			porteur._dit_verrou = 1.2
+			Sons.jouer("refus", 0.5)
 	elif porteur.gachette and arme.verrouillage > 0.0 and porteur.cible_verrouillee(arme) == null:
 		if porteur.armes_en_main == arme.nom and porteur._dit_verrou <= 0.0: # pas de cible accrochée : le missile reste au rail
 			porteur._dit_verrou = 1.2
@@ -204,6 +211,9 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 		_tirer_libre(ici, d.normalized())
 
 func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
+	if not porteur.prendre_munition(arme):
+		_coups = 0
+		return
 	dir = _trembler(dir)
 	porteur.se_devoiler()
 	_coups -= 1

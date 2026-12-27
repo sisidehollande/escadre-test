@@ -14,8 +14,22 @@ static func _largeur(s: String) -> float:
 static func _au_centre(d: Control, s: String, y: float, c: Color) -> void:
 	_ecrire(d, s, Vector2(roundf((d.size.x - _largeur(s)) * 0.5), y), c)
 
-## Missiles qui arrivent sur « moi » : d'où ils viennent, à quelle distance, et comment s'en défaire.
-static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projectiles.Tir], radar: bool, temps: float) -> void:
+## D'où vient un missile, vu du vaisseau. Son avant est « avant ».
+static func _cote(vers: Vector3, avant: Vector3) -> String:
+	if absf(vers.y) > Vector2(vers.x, vers.z).length() * 1.3:
+		return "par le dessus" if vers.y > 0.0 else "par le dessous"
+	var a := rad_to_deg(angle_difference(atan2(avant.x, avant.z), atan2(vers.x, vers.z)))
+	if absf(a) < 45.0:
+		return "de face"
+	if absf(a) > 135.0:
+		return "par l'arrière"
+	return "par la gauche" if a > 0.0 else "par la droite"
+
+## Alerte du radar : missiles qui arrivent sur « moi », d'où ils viennent, dans combien de temps, et comment s'en défaire.
+## « panne » : le radar est détruit, il ne prévient plus de rien.
+static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projectiles.Tir], radar: bool, temps: float, panne := false) -> void:
+	if panne:
+		return
 	var c := (d.size * 0.5).round()
 	if menaces.is_empty():
 		if radar: # un radar ennemi nous accroche, rien n'est encore parti
@@ -26,8 +40,17 @@ static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projec
 	var loin := proche.pos.distance_to(moi.global_position)
 	var rouge := Jeu.ENNEMI if fmod(temps, 0.24) < 0.16 else Color("ffa088")
 	var genre := proche.arme.guidage
-	_au_centre(d, "%s  %d" % [Autodirecteur.NOMS[genre], int(loin / 10.0)], c.y - 84, rouge)
-	_au_centre(d, Touches.texte(Autodirecteur.PARADES[genre]), c.y - 73, Jeu.TEXTE)
+	var titre := "MISSILE EN APPROCHE" if menaces.size() == 1 else "%d MISSILES EN APPROCHE" % menaces.size()
+	var w := Jeu.police_titre.get_string_size(titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var o0 := Vector2(roundf((d.size.x - w) * 0.5), c.y - 96)
+	d.draw_rect(Rect2(o0.x - 8, o0.y - 16, w + 16, 21), Color(Jeu.FOND, 0.7))
+	d.draw_rect(Rect2(o0.x - 7.5, o0.y - 15.5, w + 15, 20), rouge, false, 1.0)
+	d.draw_string(Jeu.police_titre, o0, titre, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, rouge)
+	var vers := proche.pos - moi.global_position
+	var approche := (proche.vit - Autodirecteur.vitesse_de(moi)).dot(-vers.normalized())
+	var dans := ", impact dans %d s" % maxi(ceili(loin / approche), 1) if approche > 40.0 else ""
+	_au_centre(d, "%s %s%s" % [Autodirecteur.NOMS[genre], _cote(vers, moi.avant()), dans], c.y - 82, Color.WHITE)
+	_au_centre(d, _parade(moi, genre), c.y - 71, Jeu.ACCENT)
 	_biper(temps, clampf(loin / 1400.0, 0.11, 0.5), 0.55)
 	for t in menaces.slice(0, 6):
 		var v: Vector3 = cam.global_basis.inverse() * (t.pos - moi.global_position)
@@ -44,6 +67,16 @@ static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projec
 			var e := cam.unproject_position(t.pos).round()
 			if Rect2(Vector2.ZERO, d.size).has_point(e):
 				d.draw_polyline(PackedVector2Array([e + Vector2(0, -5), e + Vector2(5, 0), e + Vector2(0, 5), e + Vector2(-5, 0), e + Vector2(0, -5)]), Autodirecteur.COULEURS[t.arme.guidage], 1.0)
+
+## Quoi faire : lâcher les bons leurres s'il en reste, sinon virer.
+static func _parade(moi: Node3D, genre: int) -> String:
+	var t: String = Autodirecteur.PARADES[genre]
+	var r: Leurres.Reserve = moi.reserve if "reserve" in moi else null
+	for g in 2:
+		var nom: String = ["leurres", "paillettes"][g]
+		if t.contains("{%s}" % nom) and (r == null or r.stock[g] <= 0):
+			return "Vire" if r == null or r.plein[g] <= 0 else "Plus de %s : vire" % nom
+	return Touches.texte(t)
 
 static func _biper(temps: float, pas: float, force: float) -> void:
 	if temps < _bip and _bip - temps < 1.0:

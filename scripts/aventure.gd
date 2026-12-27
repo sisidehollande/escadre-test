@@ -63,6 +63,8 @@ var _taille_bloc := 2
 
 ## Vrai quand la carte est prête : le réseau peut y montrer les autres.
 var ouverte := false
+## Vrai : on est dans l'arène d'une rencontre (rencontre.gd), sans habitats ni planètes.
+var arene := false
 ## Bout du rayon de la foreuse, pour que les autres le voient. Zéro = éteinte.
 var rayon_foreuse := Vector3.ZERO
 
@@ -70,8 +72,9 @@ func _ready() -> void:
 	Profil.assurer()
 	Jeu.orbite = self
 	solo = false
-	secteur = load(SECTEUR).duplicate()
-	secteur.graine = Profil.graine
+	arene = Reseau.rencontre.en_jeu()
+	secteur = load(Reseau.rencontre.mode.secteur if arene else SECTEUR).duplicate()
+	secteur.graine = Reseau.rencontre.graine if arene else Profil.graine
 	projectiles.partie = self
 	add_child(recolte)
 	recolte.installer(self)
@@ -82,7 +85,10 @@ func _ready() -> void:
 	terrain.etirer(secteur.epaisseur)
 	rendu.fond.set_shader_parameter("couleur_1", secteur.couleur_nebuleuse_1)
 	rendu.fond.set_shader_parameter("couleur_2", secteur.couleur_nebuleuse_2)
-	_placer_comptoirs()
+	if arene:
+		_degager_departs()
+	else:
+		_placer_comptoirs()
 	_garnir_asteroides()
 	if not Profil.primes.has("nid") and not Reseau.actif():
 		for p in terrain.positions_nids:
@@ -93,7 +99,10 @@ func _ready() -> void:
 	commandes.installer(self)
 	interface.installer(self)
 	Reseau.nouvelle.connect(message.emit)
-	repartir()
+	if arene:
+		preparer_manche()
+	else:
+		repartir()
 	ouverte = true
 
 # ------------------------------------------------------------------ mise en place
@@ -285,6 +294,213 @@ func _placer_balises() -> void:
 		b.installer(900.0, 34.0)
 		balises[id] = b
 
+# ------------------------------------------------------------------ rencontres : équipes et vagues
+var observe: Vaisseau                 ## éliminé, on regarde ce vaisseau
+var _souris_vue := Vector2.ZERO
+var _relance := 0.0
+var _place_depart := Vector3.ZERO
+
+func _pilote_en_vie() -> bool:
+	return not fini and is_instance_valid(vaisseau) and vaisseau.vivant
+
+## Aucun rocher là où les camps apparaissent.
+func _degager_departs() -> void:
+	if terrain._station:
+		terrain._station.visible = false
+	var e: float = Reseau.rencontre.mode.ecart * 0.5
+	for p in [Vector3.ZERO, Vector3(0, 0, e), Vector3(0, 0, -e)]:
+		for i in terrain.rochers.size():
+			var r := terrain.rochers[i]
+			if r.rayon > 0.0 and Vector2(r.pos.x - p.x, r.pos.z - p.z).length() < 620.0 + r.rayon:
+				terrain.retirer_rocher(i)
+
+## Début d'une manche ou d'une vague. Dans une vague, celui qui a tenu reste où il est : on répare et on recharge sur place.
+func preparer_manche() -> void:
+	var r := Reseau.rencontre
+	interface.fermer_resultat()
+	for i in Profil.flotte.size():
+		if i == Profil.actif or i in en_vol:
+			Profil.flotte[i].coque = 1.0
+			Profil.flotte[i].organes = {}
+			Profil.flotte[i].munitions = {}
+	reserves = Profil.plan.bilan()
+	Profil.oxygene = reserves.oxygene
+	Profil.carburant = reserves.carburant
+	if _cale_avant == null:
+		_cale_avant = Profil.cale
+	Profil.cale = {}
+	if r.en_vagues() and _pilote_en_vie():
+		for v: Vaisseau in en_vol.values():
+			v.remettre_a_neuf()
+		_place_depart = vaisseau.position
+	else:
+		_sortir_dans_l_arene(r.place(r.moi()))
+	r.demander("arrive", r.manche)
+
+## La soute et les vaisseaux du joueur, comme avant la rencontre.
+var _cale_avant: Variant = null
+
+func rendre_profil() -> void:
+	if _cale_avant != null:
+		Profil.cale = _cale_avant
+		_cale_avant = null
+	for v in Profil.flotte:
+		v.coque = 1.0
+		v.organes = {}
+		v.munitions = {}
+	Profil.sauver()
+
+func _sortir_dans_l_arene(ou: Array) -> void:
+	for v in en_vol.values():
+		if is_instance_valid(v):
+			flottes[0].erase(v)
+			v.queue_free()
+	en_vol.clear()
+	for b in _bandits:
+		if is_instance_valid(b):
+			flottes[1].erase(b)
+			b.queue_free()
+	_bandits.clear()
+	projectiles.tirs.clear()
+	fini = false
+	observe = null
+	camera.pilote = null
+	principal = _sortir(Profil.actif, ou[0], ou[1])
+	principal.visee = ou[1]
+	_place_depart = ou[0]
+	camera.aller_a(ou[0], true)
+	camera._placer(0.0)
+	piloter(principal)
+
+func commencer_manche() -> void:
+	var r := Reseau.rencontre
+	if not _pilote_en_vie():
+		return
+	Sons.jouer("alerte", 0.6)
+	if r.en_vagues():
+		_lancer_vague()
+
+## Mes assaillants arrivent. Les alliés voient les leurs, et peuvent tirer sur tous.
+func _lancer_vague() -> void:
+	var r := Reseau.rencontre
+	var f := Rencontre.force(vaisseau.fiche)
+	var l := r.composer_vague(f)
+	var a := TAU * absf(sin(r.graine * 0.37 + r.manche * 2.1)) + r.dedans.find(r.moi()) * 0.5
+	var centre := vaisseau.position * 0.6 + Vector3(sin(a), 0, cos(a)) * 1500.0
+	for i in l.size():
+		_ajouter_assaillant(l[i], centre + Vector3((i - (l.size() - 1) * 0.5) * 110.0, randf_range(-90, 90), 0).rotated(Vector3.UP, a), 1.0)
+	if r.manche == r.mode.vagues and r.dedans[0] == r.moi():
+		var b := _ajouter_assaillant(r.mode.boss, centre + Vector3(sin(a), 0, cos(a)) * 700.0, 1.0)
+		b.coque_max = clampf(r.force_commune(f) * 4.5, 1500.0, r.mode.boss.coque)
+		b.coque = b.coque_max
+		b.bouclier_max = minf(b.bouclier_max, b.coque_max * 0.15)
+		b._boucliers = b.bouclier_max
+		b.bouclier = b.bouclier_max
+	r.demander("vague", r.manche)
+
+func _ajouter_assaillant(f: DonneesVaisseau, p: Vector3, coque_part: float) -> Vaisseau:
+	var m := secteur.taille * 0.47
+	p = p.clamp(Vector3(-m, -900, -m), Vector3(m, 900, m))
+	var d := vaisseau.position - p
+	var b := ajouter(f, Vaisseau.ENNEMI, p, atan2(-d.x, -d.z))
+	b.hauteur = p.y
+	b.altitude = p.y
+	b.arriver_en_saut()
+	b.coque = b.coque_max * coque_part
+	b.role = Vaisseau.Role.ASSAUT
+	b.repere = true
+	_bandits.append(b)
+	b.attaquer(vaisseau)
+	return b
+
+## À chaque image : on tient les vaisseaux au départ, on relance les assaillants, on suit un allié si l'on est tombé.
+func _tenir_arene(delta: float) -> void:
+	var r := Reseau.rencontre
+	if not r.en_jeu():
+		return
+	_bandits = _bandits.filter(func(b: Variant) -> bool: return is_instance_valid(b) and b.vivant)
+	if not _pilote_en_vie():
+		_observer(delta)
+		return
+	if r.etape == Rencontre.Etape.DEPART:
+		vaisseau.vel = Vector3.ZERO
+		vaisseau._vit_y = 0.0
+		vaisseau.gachette = false
+		vaisseau.position = _place_depart
+		vaisseau.hauteur = _place_depart.y
+		vaisseau.altitude = _place_depart.y
+	_relance -= delta
+	if _relance <= 0.0:
+		_relance = 1.0
+		for b in _bandits:
+			b.repere = true
+			if b.ordre != Vaisseau.Ordre.ATTAQUER or not is_instance_valid(b.cible) or not b.cible.vivant:
+				b.attaquer(vaisseau)
+
+## Notre vaisseau est détruit : nos assaillants passent à un allié, et on regarde la suite.
+func _tomber() -> void:
+	var r := Reseau.rencontre
+	var allies := r.vivants.filter(func(p: int) -> bool: return p != r.moi() and Reseau.allie(p))
+	r.demander("tombe", r.manche)
+	Sons.jouer("defaite", 0.5)
+	if r.en_vagues() and not allies.is_empty() and not _bandits.is_empty():
+		var l := []
+		for b in _bandits:
+			if is_instance_valid(b) and b.vivant:
+				l.append([b.fiche.resource_path.get_file().get_basename(), b.position, b.coque / b.coque_max, b.coque_max])
+				flottes[1].erase(b)
+				b.queue_free()
+		_bandits.clear()
+		Reseau.rencontre.confier.rpc_id(allies[randi() % allies.size()], l)
+
+## Les assaillants d'un allié tombé s'en prennent à nous.
+func adopter(l: Array) -> void:
+	for x in l.slice(0, 12):
+		if x is Array and x.size() == 4 and x[0] is String and x[1] is Vector3 and ResourceLoader.exists(Jeu.DOSSIER_VAISSEAUX + x[0].get_file() + ".tres"):
+			var b := _ajouter_assaillant(load(Jeu.DOSSIER_VAISSEAUX + x[0].get_file() + ".tres"), x[1], 1.0)
+			b.coque_max = clampf(float(x[3]), 10.0, 30000.0)
+			b.coque = b.coque_max * clampf(float(x[2]), 0.02, 1.0)
+
+func _observer(_delta: float) -> void:
+	if is_instance_valid(observe) and observe.vivant:
+		camera.tourner(_souris_vue, -1.2, 1.2)
+	else:
+		observer_suivant()
+	_souris_vue = Vector2.ZERO
+
+func observer_suivant() -> void:
+	var l := amis.filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.vivant)
+	if l.is_empty():
+		if is_instance_valid(camera.pilote) and camera.pilote != observe:
+			return
+		observe = null
+		camera.pilote = null
+		return
+	observe = l[(l.find(observe) + 1) % l.size()]
+	observe.visee = observe.cap
+	camera.tangage = -0.12
+	camera.pilote = observe
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func souris_vue(d: Vector2) -> void:
+	_souris_vue += d
+
+## La rencontre est jouée : résultat, puis retour au salon.
+func finir_rencontre() -> void:
+	if is_instance_valid(vaisseau):
+		vaisseau.gachette = false
+	for b in _bandits:
+		if is_instance_valid(b):
+			flottes[1].erase(b)
+			b.queue_free()
+	_bandits.clear()
+	fini = true
+	commandes.rendre_commandes()
+	camera.pilote = null
+	observe = null
+	rendre_profil()
+	interface.resultat()
+
 # ------------------------------------------------------------------ plusieurs vaisseaux
 func _sortir(i: int, p: Vector3, angle: float) -> Vaisseau:
 	var plan: Plan = Profil.flotte[i].plan
@@ -294,6 +510,8 @@ func _sortir(i: int, p: Vector3, angle: float) -> Vaisseau:
 	v.armature.lire(Profil.flotte[i].get("organes", {}))
 	v.armature.marquer(v._matiere)
 	v.set_meta("numero", i)
+	v.chargeurs = Chargeurs.du_plan(plan, Profil.flotte[i].get("munitions", {}))
+	v.reserve.chargeurs = v.chargeurs
 	en_vol[i] = v
 	if not v.fiche.drones.is_empty():
 		v.escadrille = Escadrille.new()
@@ -315,6 +533,8 @@ func piloter(v: Vaisseau) -> void:
 
 ## Vaisseaux transportés qui n'ont pas encore décollé.
 func a_quai() -> Array[int]:
+	if Reseau.rencontre.par_equipes():
+		return []
 	return Profil.embarques().filter(func(i: int) -> bool: return not en_vol.has(i))
 
 ## Vaisseau de l'escadre que la touche L lancera ou rappellera : son numéro dans Profil.flotte.
@@ -322,6 +542,8 @@ var choix_pont := -1
 
 ## L'escadre du pont : tous les vaisseaux transportés, sauf ceux qui sont détruits.
 func escadre() -> Array[int]:
+	if Reseau.rencontre.par_equipes():
+		return []
 	return Profil.embarques() if Profil.pont() > 0 else ([] as Array[int])
 
 ## Le choix de la touche L. S'il n'existe plus, le premier vaisseau à quai, sinon le premier de la liste.
@@ -372,6 +594,10 @@ func etat_de(i: int) -> String:
 func lancer_ou_apponter() -> void:
 	if not is_instance_valid(principal) or fini:
 		return
+	if Reseau.rencontre.par_equipes():
+		message.emit("Un vaisseau par pilote dans ce mode", Jeu.TEXTE_DOUX)
+		Sons.jouer("refus", 0.5)
+		return
 	if vaisseau != principal:
 		if vaisseau.position.distance_to(principal.position) > principal.demi_long + 190.0:
 			message.emit("Trop loin de %s pour apponter" % principal.fiche.nom, Jeu.TEXTE_DOUX)
@@ -419,6 +645,7 @@ func _ranger_vaisseau(v: Vaisseau) -> void:
 	var i: int = v.get_meta("numero")
 	Profil.flotte[i].coque = v.coque / v.coque_max
 	Profil.flotte[i].organes = v.armature.ecrire()
+	Profil.flotte[i].munitions = {} # rechargé sur le pont
 	en_vol.erase(i)
 	flottes[0].erase(v)
 	effets.onde(v.position, 50.0, Jeu.VERT)
@@ -453,6 +680,10 @@ func _escorter() -> void:
 			else:
 				v.aller(principal.position)
 				v.altitude = principal.hauteur
+			continue
+		if v != principal and v.chargeurs.a_sec() and is_instance_valid(principal): # plus rien à tirer : il va se recharger
+			rappeler(v, false)
+			message.emit("%s : plus de munitions, je rentre" % v.fiche.nom, Jeu.ACCENT)
 			continue
 		if consignes.conduire(v):
 			continue
@@ -551,12 +782,16 @@ func _process(delta: float) -> void:
 		if not en_descente and not fini and is_instance_valid(vaisseau):
 			_escorter()
 	terrain.suivre_camera(camera.centre)
+	if arene:
+		_tenir_arene(delta)
+		if not _pilote_en_vie() or Reseau.rencontre.etape == Rencontre.Etape.DEPART:
+			return
 	_voyager(delta)
 	_ambiance(delta)
 	if en_descente or fini or not is_instance_valid(vaisseau) or not vaisseau.vivant:
 		limite.arreter()
 		return
-	for n in Profil.avancer_colonies(delta):
+	for n in Profil.avancer_colonies(delta) if not arene else []:
 		message.emit(n[0], n[1])
 		Sons.jouer("alerte" if n[1] == Jeu.ENNEMI else "achat", 0.6)
 	_survivre(delta)
@@ -567,13 +802,16 @@ func _process(delta: float) -> void:
 		vaisseau._mourir()
 	if fini or not is_instance_valid(vaisseau) or not vaisseau.vivant:
 		return
-	_approcher_monde(delta)
+	if not arene:
+		_approcher_monde(delta)
 	if en_descente:
 		return
 	consignes.avancer(delta)
 	_reparer_en_vol(delta)
 	_utiliser_outil(delta)
 	recolte.avancer(delta, vaisseau)
+	if arene:
+		return
 	_suivre_evenements(delta)
 	_suivre_raid(delta)
 
@@ -727,6 +965,8 @@ func organe_perdu(v: Vaisseau, o: Armature.Organe) -> void:
 	if v == vaisseau:
 		Sons.jouer("alerte", 0.35)
 		conseil("panne", "Une pièce est hors service : arrête-toi et appuie sur H pour réparer")
+	if arene: # pas de débris à ramasser pendant une rencontre
+		return
 	if o.id == "c_soute": # le chargement s'échappe par le trou
 		for id: String in Profil.cale.keys():
 			var n := ceili(int(Profil.cale[id]) * 0.3)
@@ -1122,6 +1362,12 @@ func _sur_destruction(v: Vaisseau) -> void:
 		return
 	victimes += 1
 	var a_un_autre := Reseau.actif() and Reseau.joueurs.has(v.dernier_tireur) and v.temps_tireur > Reseau.horloge() - 15.0
+	if arene:
+		if v in _bandits:
+			_bandits.erase(v)
+		if not a_un_autre:
+			Reseau.rencontre.demander("detruit")
+		return
 	if not a_un_autre:
 		for n in Contrats.signaler(DonneesContrat.Type.BANDITS):
 			message.emit(n[0], n[1])
@@ -1146,11 +1392,12 @@ func _sur_destruction(v: Vaisseau) -> void:
 
 ## Un de nos vaisseaux est détruit. S'il en reste un en vol, le joueur continue avec lui.
 func _perdre(v: Vaisseau) -> void:
-	if Reseau.actif() and v == principal:
+	if Reseau.actif() and v == principal and not arene:
 		_semer_cargaison(v)
 	var i: int = v.get_meta("numero")
 	Profil.flotte[i].coque = 0.0
 	Profil.flotte[i].organes = {}
+	Profil.flotte[i].munitions = {}
 	en_vol.erase(i)
 	if en_vol.is_empty():
 		_naufrage()
@@ -1184,6 +1431,8 @@ func _semer_cargaison(v: Vaisseau) -> void:
 
 ## Prime d'un bandit abattu, ici ou chez un équipier.
 func toucher_prime(butin: int) -> void:
+	if arene:
+		return
 	for n in Contrats.signaler(DonneesContrat.Type.BANDITS):
 		message.emit(n[0], n[1])
 	if butin > 0:
@@ -1196,6 +1445,9 @@ func _naufrage() -> void:
 	fini = true
 	vaisseau.gachette = false
 	commandes.rendre_commandes()
+	if arene:
+		_tomber()
+		return
 	var cause := _cause if _cause != "" else ("Tu as manqué d'oxygène." if Profil.oxygene <= 0.0 else "Ta coque n'a pas tenu.")
 	if _cause == "" and Reseau.actif() and Reseau.joueurs.has(vaisseau.dernier_tireur) and vaisseau.temps_tireur > Reseau.horloge() - 15.0:
 		cause = "%s t'a détruit." % Reseau.pseudo_de(vaisseau.dernier_tireur)
@@ -1222,6 +1474,7 @@ func accoster() -> void:
 	for i in en_vol:
 		Profil.flotte[i].coque = en_vol[i].coque / en_vol[i].coque_max
 		Profil.flotte[i].organes = en_vol[i].armature.ecrire()
+		Profil.flotte[i].munitions = en_vol[i].chargeurs.ecrire()
 	Profil.amarre = -1
 	Profil.au_large = []
 	if vaisseau != principal and is_instance_valid(principal): # seul le petit vaisseau s'amarre
@@ -1237,6 +1490,8 @@ func accoster() -> void:
 func refus_descente(v: Vaisseau) -> String:
 	if v == null:
 		return "Pas de vaisseau"
+	if arene:
+		return "Pas pendant une rencontre"
 	if not _bandits.is_empty():
 		return "Pas avec des bandits aux trousses"
 	if terrain.planete_sous(v.position).is_empty():

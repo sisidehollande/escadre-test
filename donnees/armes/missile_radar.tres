@@ -21,3 +21,4 @@ couleur = Color(0.2745, 0.7843, 0.9333, 1)
 longueur = 13.0
 epaisseur = 2.2
 son = "missile"
+chargeur = 6

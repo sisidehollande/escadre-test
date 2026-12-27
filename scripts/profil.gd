@@ -209,7 +209,7 @@ func sauver() -> void:
 	if f == null:
 		push_error("Sauvegarde impossible")
 		return
-	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false))}),
+	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false)), "munitions": v.get("munitions", {})}),
 		"actif": actif, "astroports": astroports, "credits": _credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
 		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "primes": primes,
 		"armes_sol": armes_sol, "equipement": equipement, "munitions": munitions, "reglages": reglages, "camps": camps,
@@ -224,7 +224,7 @@ func charger() -> bool:
 		return false
 	flotte.clear()
 	for v in d.flotte:
-		flotte.append({"plan": Plan.lire(v.plan), "coque": float(v.coque), "a_bord": bool(v.get("a_bord", true)), "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false))})
+		flotte.append({"plan": Plan.lire(v.plan), "coque": float(v.coque), "a_bord": bool(v.get("a_bord", true)), "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false)), "munitions": v.get("munitions", {})})
 	actif = clampi(int(d.get("actif", 0)), 0, flotte.size() - 1)
 	astroports = d.get("astroports", {})
 	_credits = int(d.get("credits", 0))
@@ -586,7 +586,21 @@ func reparer(part := 1.0) -> void:
 
 func prix_plein() -> int:
 	var b := plan.bilan()
-	return ceili((maxf(b.oxygene - oxygene, 0.0) + maxf(b.carburant - carburant, 0.0)) * 0.15)
+	var t := (maxf(b.oxygene - oxygene, 0.0) + maxf(b.carburant - carburant, 0.0)) * 0.15
+	for v in flotte:
+		if not v.get("munitions", {}).is_empty():
+			t += Chargeurs.du_plan(v.plan, v.munitions).prix()
+	return ceili(t - 0.01)
+
+## Munitions de toute la flotte. « part » : au moins cette part du plein.
+func recharger_munitions(part := 1.0) -> void:
+	for v in flotte:
+		if part >= 1.0:
+			v["munitions"] = {}
+		elif not v.get("munitions", {}).is_empty():
+			var c := Chargeurs.du_plan(v.plan, v.munitions)
+			c.remplir(part)
+			v["munitions"] = c.ecrire()
 
 ## Remplit les réserves avec une unité de matière : glace, propergol ou air comprimé. Renvoie son nom, ou rien.
 ## « source » : la soute, ou le stock d'une base.
@@ -624,6 +638,7 @@ func naufrage() -> void:
 		v.coque = maxf(v.coque, 0.05)
 	coque = 1.0
 	flotte[actif].organes = {}
+	recharger_munitions()
 	comptoir = "1_port_brumaire"
 	var b := plan.bilan()
 	oxygene = b.oxygene
@@ -639,6 +654,7 @@ func faire_escale(id: String) -> void:
 	for v in flotte: # une épave remorquée jusqu'ici attend d'être réparée
 		v.coque = maxf(v.coque, 0.05)
 	var b := plan.bilan()
+	recharger_munitions(0.5)
 	oxygene = maxf(oxygene, b.oxygene * 0.5)
 	carburant = maxf(carburant, b.carburant * 0.5)
 	for k in epuises.keys() if not Reseau.actif() else []: # les astéroïdes se renouvellent au bout de quelques escales

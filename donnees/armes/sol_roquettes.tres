@@ -20,3 +20,4 @@ epaisseur = 2.2
 couleur = Color(0.949, 0.3373, 0.2941, 1)
 son = "missile"
 guidage = 1
+chargeur = 36

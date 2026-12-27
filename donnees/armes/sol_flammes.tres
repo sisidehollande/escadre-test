@@ -19,3 +19,4 @@ longueur = 4.5
 epaisseur = 4.0
 couleur = Color(0.9608, 0.6784, 0.2196, 1)
 son = "flamme"
+chargeur = 900

@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "20"
+const VERSION := "23"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -40,11 +40,15 @@ var hote := false
 var pseudo := "Pilote"
 var equipe := 0
 var adresse := ""             ## dernière partie rejointe
+var dernier_mode := "1_aventure"
+var derniere_classe := 1
 var joueurs := {}             ## les autres : numéro de réseau -> Joueur
 var victoires := 0
 var adresse_publique := ""    ## trouvée en interrogeant la box
 var port_ouvert := false
 var monde: Aventure           ## l'espace, quand on y est
+var rencontre: Rencontre      ## modes en équipe et en coopération (rencontre.gd)
+var pings: Pings              ## repères envoyés aux alliés (pings.gd)
 
 static var _reglages: DonneesReseau
 
@@ -78,6 +82,14 @@ func _ready() -> void:
 		pseudo = _propre(c.get_value("joueur", "pseudo", pseudo))
 		equipe = clampi(int(c.get_value("joueur", "equipe", 0)), 0, reglages().equipes.size() - 1)
 		adresse = str(c.get_value("joueur", "adresse", ""))
+		dernier_mode = str(c.get_value("joueur", "mode", dernier_mode))
+		derniere_classe = clampi(int(c.get_value("joueur", "classe", 1)), 0, Rencontre.CLASSES.size() - 1)
+	rencontre = Rencontre.new()
+	rencontre.name = "Rencontre"
+	add_child(rencontre)
+	pings = Pings.new()
+	pings.name = "Pings"
+	add_child(pings)
 	multiplayer.connected_to_server.connect(_sur_connexion)
 	multiplayer.connection_failed.connect(func() -> void: _echouer("Personne ne répond à cette adresse"))
 	multiplayer.server_disconnected.connect(_sur_perte_hote)
@@ -88,6 +100,8 @@ func retenir() -> void:
 	c.set_value("joueur", "pseudo", pseudo)
 	c.set_value("joueur", "equipe", equipe)
 	c.set_value("joueur", "adresse", adresse)
+	c.set_value("joueur", "mode", dernier_mode)
+	c.set_value("joueur", "classe", derniere_classe)
 	c.save(FICHIER)
 
 static func _propre(t: Variant) -> String:
@@ -102,8 +116,9 @@ var _fil_box: Thread
 var _attente := 0.0
 var _ecart_hote := 0.0
 
-## Ouvre une partie. Renvoie pourquoi c'est impossible, ou une chaîne vide.
-func heberger(libre: bool) -> String:
+## Ouvre une partie. « mode » : une fiche de donnees/modes/ pour jouer en équipes ou en coopération, avec la taille des vaisseaux.
+## Renvoie pourquoi c'est impossible, ou une chaîne vide.
+func heberger(libre: bool, mode := "", classe := 1) -> String:
 	quitter()
 	var p := ENetMultiplayerPeer.new()
 	if p.create_server(reglages().port, maxi(reglages().joueurs_max - 1, 1), 4) != OK:
@@ -117,6 +132,7 @@ func heberger(libre: bool) -> String:
 	Profil.epuises = {} # chaque partie repart avec des astéroïdes neufs
 	_caravane_depart = Profil.caravane - Aventure.VITESSE_CARAVANE * horloge()
 	retenir()
+	rencontre.ouvrir(mode, classe)
 	_fil_box = Thread.new()
 	_fil_box.start(_ouvrir_box.bind(UPNP.new()))
 	return ""
@@ -197,6 +213,8 @@ func quitter() -> void:
 		return
 	_oublier_tous()
 	phase = Phase.HORS
+	rencontre.arreter()
+	pings.vider()
 	hote = false
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
@@ -227,7 +245,11 @@ func _sur_perte_hote() -> void:
 	if phase == Phase.APPEL:
 		_echouer("L'hôte a fermé la partie")
 		return
+	var y_etait := rencontre.active()
 	quitter()
+	if y_etait:
+		rencontre.interrompue.emit()
+		return
 	nouvelle.emit("L'hôte a quitté : tu continues seul", Jeu.ACCENT)
 
 func _sur_depart(p: int) -> void:
@@ -237,6 +259,7 @@ func _sur_depart(p: int) -> void:
 	for n: Jumeau in j.navires.values():
 		_effacer(n, Fin.DISPARU)
 	joueurs.erase(p)
+	rencontre.desinscrire(p)
 	nouvelle.emit("%s est parti" % j.pseudo, Jeu.TEXTE_DOUX)
 	change.emit()
 
@@ -252,17 +275,25 @@ func _bonjour(infos: Dictionary) -> void:
 			if multiplayer.multiplayer_peer is ENetMultiplayerPeer and p in multiplayer.get_peers():
 				multiplayer.multiplayer_peer.disconnect_peer(p))
 		return
+	if rencontre.complet():
+		_non.rpc_id(p, "La partie est complète")
+		get_tree().create_timer(0.5).timeout.connect(func() -> void:
+			if multiplayer.multiplayer_peer is ENetMultiplayerPeer and p in multiplayer.get_peers():
+				multiplayer.multiplayer_peer.disconnect_peer(p))
+		return
 	_regler_ligne(p)
 	var j := _inscrire(p, infos)
 	var autres := {HOTE: _carte_de_visite()}
 	for q: int in joueurs:
 		if q != p:
 			autres[q] = {"pseudo": joueurs[q].pseudo, "equipe": joueurs[q].equipe, "lieu": joueurs[q].lieu, "victoires": joueurs[q].victoires}
-	_bienvenue.rpc_id(p, {"graine": Profil.graine, "libre": Profil.libre, "epuises": Profil.epuises, "stocks": _stocks, "caravane": _caravane_depart, "heure": horloge(), "joueurs": autres})
+	_bienvenue.rpc_id(p, {"graine": Profil.graine, "libre": Profil.libre, "epuises": Profil.epuises, "stocks": _stocks, "caravane": _caravane_depart, "heure": horloge(), "joueurs": autres, "rencontre": rencontre.ecrire() if rencontre.mode else {}})
 	for q: int in joueurs:
 		if q != p:
 			_arrivant.rpc_id(q, p, infos)
 	_se_presenter(p)
+	if rencontre.mode:
+		rencontre.inscrire(p)
 	nouvelle.emit("%s a rejoint la partie" % j.pseudo, Jeu.VERT)
 	change.emit()
 
@@ -296,6 +327,8 @@ func _bienvenue(m: Dictionary) -> void:
 	Profil.graine = int(m.graine)
 	Profil.epuises = m.epuises
 	_stocks = m.stocks
+	if not m.rencontre.is_empty():
+		rencontre.lire(m.rencontre)
 	accepte.emit()
 	change.emit()
 
@@ -440,6 +473,7 @@ func noter_mort(v: Vaisseau) -> void:
 @rpc("any_peer", "reliable")
 func _recompense(butin: int) -> void:
 	if _qui() and monde:
+		rencontre.demander("detruit")
 		monde.toucher_prime(clampi(butin, 0, 500))
 
 @rpc("any_peer", "reliable")
@@ -465,6 +499,7 @@ func _partir(n: int, fin: int, tueur: int) -> void:
 		var qui := "Tu as" if tueur == multiplayer.get_unique_id() else ("%s a" % joueurs[tueur].pseudo if joueurs.has(tueur) else "")
 		if tueur == multiplayer.get_unique_id():
 			victoires += 1
+			rencontre.demander("detruit")
 		elif joueurs.has(tueur):
 			joueurs[tueur].victoires += 1
 		nouvelle.emit("%s détruit %s" % [qui, j.pseudo] if qui != "" else "%s a perdu son vaisseau" % j.pseudo, Jeu.ACCENT)
@@ -535,6 +570,8 @@ func a_viser(v: Vaisseau) -> bool:
 		return true
 	if v.jumeau.pnj:
 		return not v.pacifique
+	if rencontre.par_equipes():
+		return rencontre.combat()
 	return joueurs.has(v.jumeau.peer) and joueurs[v.jumeau.peer].hostile > horloge() and not protege(v.position)
 
 func rendre_hostile(p: int) -> void:
@@ -782,7 +819,7 @@ func toucher(v: Vaisseau, d: float, a: DonneesArme, ou: Vector3, dir: Vector3, z
 		if not reglages().pvp or allie(t.peer):
 			return
 		if protege(v.position) or monde and is_instance_valid(monde.vaisseau) and protege(monde.vaisseau.position):
-			if _dit_protege < horloge():
+			if _dit_protege < horloge() and not rencontre.active():
 				_dit_protege = horloge() + 6.0
 				nouvelle.emit("Zone protégée : aucun dégât entre joueurs ici", Jeu.VERT)
 			return
@@ -1067,6 +1104,8 @@ func caravane() -> float:
 func protege(p: Vector3) -> bool:
 	if not actif():
 		return false
+	if rencontre.en_jeu():
+		return not rencontre.combat()
 	var r := reglages().rayon_protege
 	if monde:
 		return monde.comptoirs.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < r)
@@ -1119,7 +1158,7 @@ func _annoncer(delta: float) -> void:
 	if _voix == null:
 		_voix = PacketPeerUDP.new()
 		_voix.set_broadcast_enabled(true)
-	var m := "ESCADRE|%s|%s|%d|%d" % [VERSION, pseudo.replace("|", " "), joueurs.size() + 1, reglages().joueurs_max]
+	var m := "ESCADRE|%s|%s|%d|%d|%s" % [VERSION, pseudo.replace("|", " "), joueurs.size() + 1, rencontre.mode.joueurs_max if rencontre.mode else reglages().joueurs_max, rencontre.mode.nom if rencontre.mode else ("Partie libre" if Profil.libre else "Aventure")]
 	for a in ["255.255.255.255", "127.0.0.1"]:
 		if _voix.set_dest_address(a, reglages().port + 1) == OK:
 			_voix.put_packet(m.to_utf8_buffer())
@@ -1139,9 +1178,9 @@ func _ecouter_annonces(_delta: float) -> void:
 		return
 	while _ecoute.get_available_packet_count() > 0:
 		var m := _ecoute.get_packet().get_string_from_utf8().split("|")
-		if m.size() == 5 and m[0] == "ESCADRE":
+		if m.size() >= 5 and m[0] == "ESCADRE":
 			var neuf := not trouvees.has(_ecoute.get_packet_ip())
-			trouvees[_ecoute.get_packet_ip()] = {"version": m[1], "pseudo": _propre(m[2]), "joueurs": m[3].to_int(), "places": m[4].to_int(), "vu": horloge()}
+			trouvees[_ecoute.get_packet_ip()] = {"version": m[1], "pseudo": _propre(m[2]), "joueurs": m[3].to_int(), "places": m[4].to_int(), "mode": m[5].left(32) if m.size() > 5 else "", "vu": horloge()}
 			if neuf:
 				change.emit()
 	for a: String in trouvees.keys():

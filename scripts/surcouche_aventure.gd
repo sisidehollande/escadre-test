@@ -8,13 +8,19 @@ func aventure() -> Aventure:
 func _draw() -> void:
 	super()
 	var a := aventure()
+	if a and a.arene:
+		_bandeau(a)
+	if a and Reseau.actif():
+		Reseau.pings.dessiner(self, a, _indicateur if a._pilote_en_vie() else func(_p: Vector3, _c: Color, _n: String) -> void: pass)
 	if a == null or a.fini or not is_instance_valid(a.vaisseau):
 		return
 	Schema.parasites(self, size, 1.0 - minf(a.vaisseau.armature.rendement("2_optique"), lerpf(0.5, 1.0, a.vaisseau.armature.rendement("1_poste"))))
 	_jauges(a)
 	_soute(a)
 	_etat(a)
-	_bases()
+	if not a.arene:
+		_bases()
+	_allies(a)
 	_pont(a)
 	if a.commandes.conduite:
 		_machines(a)
@@ -27,12 +33,69 @@ func _panneau(r: Rect2, bord: Color) -> void:
 func _largeur(t: String) -> float:
 	return Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
+# ------------------------------------------------------------------ rencontres et alliés
+func _centrer(t: String, y: float, c: Color, taille := 18) -> void:
+	var p := Jeu.police_titre if taille > 8 else Jeu.police_texte
+	var x := roundf((size.x - p.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x) * 0.5)
+	draw_string(p, Vector2(x + 1, y + 1), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, Jeu.FOND)
+	draw_string(p, Vector2(x, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, taille, c)
+
+## En haut : le score et le temps, ou la vague. Au milieu : le compte à rebours, et le résultat de la manche.
+func _bandeau(a: Aventure) -> void:
+	var r := Reseau.rencontre
+	if not r.active():
+		return
+	var c := roundf(size.x * 0.5)
+	if r.par_equipes():
+		_panneau(Rect2(c - 92, 3, 184, 20), Jeu.BORD)
+		_centrer("%d:%02d" % [int(r.reste) / 60, int(r.reste) % 60] if r.combat() else "Manche %d" % r.manche, 18, Jeu.ENNEMI if r.combat() and r.reste < 20.0 else Color.WHITE)
+		for e in [1, 2]:
+			var s := -1.0 if e == 1 else 1.0
+			var teinte := Rencontre.COULEURS[e]
+			var t := str(r.scores[e])
+			draw_string(Jeu.police_titre, Vector2(c + s * 78.0 - (0.0 if e == 1 else Jeu.police_titre.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x), 18), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, teinte)
+			var k := 0
+			for p: int in r.membres(e): # un carré par pilote : plein tant qu'il vole
+				if p in r.dedans:
+					var o := Vector2(c + s * (58.0 - k * 7.0) - 2.0, 10)
+					draw_rect(Rect2(o, Vector2(5, 6)), teinte if p in r.vivants else Color("2a3350"))
+					k += 1
+	else:
+		_panneau(Rect2(c - 92, 3, 184, 20), Jeu.BORD)
+		_centrer("Vague %d/%d" % [r.manche, r.mode.vagues] + ("   %d ennemis" % r.ennemis_restants() if r.combat() else ""), 18, Color.WHITE)
+	if r.etape == Rencontre.Etape.DEPART:
+		if r.reste < 0.0:
+			var l := r.dedans.filter(func(p: int) -> bool: return not p in r.arrives)
+			_centrer("On attend %s" % r.pseudo(l[0]) if not l.is_empty() else "Prêts", size.y * 0.32, Jeu.TEXTE)
+		else:
+			_centrer(str(ceili(r.reste)), size.y * 0.34, Jeu.ACCENT, 36)
+			if r.par_equipes():
+				_centrer("Tu es avec les %s" % Rencontre.EQUIPES[r.equipes.get(r.moi(), 1)], size.y * 0.34 + 14, Rencontre.COULEURS[r.equipes.get(r.moi(), 1)], 8)
+	elif r.etape == Rencontre.Etape.ENTRACTE:
+		_centrer(r.annonce, size.y * 0.32, Jeu.VERT if r.en_vagues() else Color.WHITE)
+		_centrer("Suite dans %d s" % ceili(r.reste), size.y * 0.32 + 14, Jeu.TEXTE_DOUX, 8)
+
+## Les alliés et l'état de leur coque.
+func _allies(a: Aventure) -> void:
+	var l := []
+	for p: int in Reseau.pings.allies() if Reseau.actif() else []:
+		var v: Vaisseau = null
+		for x in a.amis:
+			if is_instance_valid(x) and x.vivant and x.jumeau and x.jumeau.peer == p and (v == null or x.demi_long > v.demi_long):
+				v = x
+		if v:
+			l.append({"nom": Reseau.pseudo_de(p), "part": v.coque / v.coque_max, "id": "", "couleur": Jeu.JOUEUR})
+		elif a.arene and p in Reseau.rencontre.dedans:
+			l.append({"nom": Reseau.pseudo_de(p), "part": 0.0, "id": "", "couleur": Color("5c6b83")})
+	if not l.is_empty():
+		RoueOrdres.liste(self, Vector2(6, 30 + (0 if a.arene else 15 * Profil.colonies.values().filter(func(c: Colonie) -> bool: return c.active()).size())), "Alliés   [%s] ping" % Touches.nom("ping"), l)
+
 ## L'air ne se montre que s'il manque : tant que le support de vie marche, il n'y a rien à surveiller.
 func _air_visible(a: Aventure) -> bool:
 	return Profil.oxygene < a.reserves.oxygene * 0.995 or a.vaisseau.armature.rendement("8_oxygene") < 0.7
 
 func _haut_jauges(a: Aventure) -> float:
-	return 59.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0)
+	return 69.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0)
 
 ## L'escadre du pont : qui est à bord, qui est dehors. Le triangle montre celui que la touche L lance ou rappelle.
 func _pont(a: Aventure) -> void:
@@ -72,8 +135,11 @@ func _jauges(a: Aventure) -> void:
 	HudMissiles.reserve(self, v.reserve, Vector2(11, y + 64 + haut - 11))
 	if v.fiche.furtivite > 0.0:
 		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
+	var vit := kmh(v)
+	_ecrire("Vitesse", Vector2(11, y + 21), Jeu.TEXTE_DOUX)
+	_ecrire(vit, Vector2(150 - _largeur(vit), y + 21), Color.WHITE)
 	for i in l.size():
-		var o := y + 21 + i * 10
+		var o := y + 31 + i * 10
 		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif"]
 		_ecrire(l[i][0], Vector2(11, o), Jeu.ENNEMI if bas and fmod(a.temps, 0.7) < 0.4 else Jeu.TEXTE_DOUX)
 		draw_rect(Rect2(72, o - 5, 78, 4), Color("05060f"))
@@ -136,13 +202,16 @@ func _soute(a: Aventure) -> void:
 		_ecrire(q, Vector2(x + 105 - _largeur(q), o), Jeu.TEXTE)
 
 func _machines(a: Aventure) -> void:
-	if Reseau.actif() and Reseau.protege(a.vaisseau.position):
+	if Reseau.actif() and not a.arene and Reseau.protege(a.vaisseau.position):
 		var z := "Zone protégée"
 		_ecrire(z, Vector2(roundf((size.x - _largeur(z)) * 0.5), size.y - 48), Color(Jeu.VERT, 0.85))
 	var l := a.postes()
 	var gauche := 162.0
 	var zone := size.x - gauche - 122.0
-	var noms := l.map(func(p: Dictionary) -> String: return p.nom)
+	var restes := l.map(func(p: Dictionary) -> int: return a.vaisseau.chargeurs.compte(p.groupe if p.groupe != "" else p.nom) if p.outil == Aventure.Outil.CANONS else -1)
+	var noms := []
+	for k in l.size():
+		noms.append(l[k].nom + (" %d" % restes[k] if restes[k] >= 0 else ""))
 	var besoin: float = noms.reduce(func(t: float, n: String) -> float: return t + _largeur(n) + 22.0, 0.0)
 	var rangs := [noms] if besoin <= zone + 20.0 else [noms.slice(0, noms.size() / 2), noms.slice(noms.size() / 2)] # un géant a deux rangées de postes
 	var i := 0
@@ -151,7 +220,7 @@ func _machines(a: Aventure) -> void:
 		for q in places:
 			var foreuse: bool = l[i].outil == Aventure.Outil.FOREUSE
 			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 36 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
-				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT)
+				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT, restes[i])
 			i += 1
 	if a.vaisseau.escadrille:
 		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 32 - rangs.size() * 20))
@@ -273,7 +342,8 @@ func _indicateurs() -> void:
 	_etiquettes.clear()
 	_noms.clear()
 	var a := aventure()
-	_zone_descente()
+	if not a.arene: # dans l'arène, les planètes ne sont qu'un décor
+		_zone_descente()
 	if a.evenement == Aventure.Evenement.IONIQUE: # le radar ne voit plus rien
 		return
 	for c in a.comptoirs:
@@ -301,6 +371,14 @@ func _indicateurs() -> void:
 	for v: Vaisseau in a.flottes[1]:
 		if v.jumeau and not v.jumeau.pnj and v.repere:
 			_indicateur(v.position, Jeu.ENNEMI, Reseau.pseudo_de(v.jumeau.peer))
+	if a.arene and Reseau.rencontre.en_vagues(): # les quatre plus proches suffisent, et toujours le chef
+		var ici := a.vaisseau.position if a._pilote_en_vie() else a.camera.centre
+		var l: Array = a.flottes[1].filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.vivant)
+		l.sort_custom(func(x: Vaisseau, y: Vaisseau) -> bool: return x.position.distance_squared_to(ici) < y.position.distance_squared_to(ici))
+		for i in l.size():
+			var chef: bool = l[i].fiche == Reseau.rencontre.mode.boss
+			if i < 4 or chef:
+				_indicateur(l[i].position, Jeu.ENNEMI, l[i].fiche.nom.to_upper() if chef else "ENNEMI")
 	for n in a.nids:
 		if n.repere:
 			_indicateur(n.position, Jeu.ENNEMI, "NID")
@@ -309,7 +387,7 @@ func _indicateurs() -> void:
 		if not a.camera.is_position_behind(d.position) and Rect2(Vector2.ZERO, size).has_point(e):
 			draw_rect(Rect2(e + Vector2(-1, -9), Vector2(3, 1)), d.fiche.couleur)
 			draw_rect(Rect2(e + Vector2(0, -8), Vector2(1, 1)), d.fiche.couleur)
-	for b in a._bandits:
+	for b in a._bandits if not a.arene else []:
 		if is_instance_valid(b):
 			_indicateur(b.position, Jeu.ENNEMI, "BANDIT")
 

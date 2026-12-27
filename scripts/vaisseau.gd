@@ -82,6 +82,7 @@ var dernier_tireur := 0       ## numéro du joueur qui nous a touchés en dernie
 var temps_tireur := -99.0
 
 var escadrille: Escadrille
+var chargeurs: Chargeurs       ## munitions ; null = sans limite (ennemis, modes de stratégie)
 var reserve: Leurres.Reserve   ## leurres thermiques et paillettes
 ## Missiles tenus à la main : nom de l'arme -> {cible, part}. part = 1 : verrouillé, on peut tirer.
 var verrous := {}
@@ -392,6 +393,22 @@ func _tirer_lance() -> void:
 			partie.effets.etincelles(v.position, Color.WHITE, 16, 90.0, 0.6, 3.0)
 			v.encaisser(fiche.degats_lance * bonus_degats, null, position + lance_dir * t, lance_dir)
 
+# ------------------------------------------------------------------ munitions
+func a_munitions(a: DonneesArme) -> bool:
+	return chargeurs == null or chargeurs.pret(a.nom)
+
+## Un coup part. Faux si le chargeur est vide.
+func prendre_munition(a: DonneesArme) -> bool:
+	if chargeurs == null:
+		return true
+	if not chargeurs.prendre(a.nom):
+		return false
+	if chargeurs.compte(a.nom) == 0:
+		partie.message.emit("%s : plus de munitions%s" % [a.nom, "" if conduit else " (%s)" % fiche.nom], Jeu.ENNEMI)
+		if conduit:
+			Sons.jouer("alerte", 0.5)
+	return true
+
 # ------------------------------------------------------------------ missiles et leurres
 ## Lâche une salve. Renvoie faux s'il n'en reste plus.
 func lacher_leurres(genre: int) -> bool:
@@ -595,6 +612,17 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 		_mourir()
 	elif role == Role.GARDE and ordre != Ordre.ATTAQUER: # on ne se laisse pas tirer dessus sans réagir
 		attaquer(partie.plus_proche(position, 1 - camp, 1200.0))
+
+## Tout est réparé et rechargé, entre deux vagues.
+func remettre_a_neuf() -> void:
+	coque = coque_max
+	bouclier = bouclier_max
+	feu = 0.0
+	repare = false
+	armature.lire({})
+	armature.marquer(_matiere)
+	if chargeurs:
+		chargeurs.remplir()
 
 func _montrer_impact(ou: Vector3) -> void:
 	if bouclier > 0.0 and _bulle:

@@ -2,7 +2,7 @@
 class_name Hangar
 extends Node3D
 
-enum Page { ACCUEIL, ATELIER, MARCHE, BOUTIQUE, FLOTTE, ARMURERIE, CONTRATS, MARCHAND }
+enum Page { ACCUEIL, ATELIER, MARCHE, BOUTIQUE, FLOTTE, ARMURERIE, CONTRATS, MARCHAND, GARAGE }
 
 const PLATEFORME := Vector3(0, 6, 8)
 
@@ -63,6 +63,11 @@ func _ready() -> void:
 	couche.add_child(_racine)
 	_racine.gui_input.connect(_tourner_a_la_souris)
 	Profil.change.connect(_maj_credits)
+	Reseau.rencontre.change.connect(_suivre_rencontre)
+	Reseau.rencontre.interrompue.connect(func() -> void:
+		if is_instance_valid(_fenetre):
+			_fenetre.queue_free()
+		_fenetre = Interface.fenetre(_racine, "Partie terminée", Jeu.ACCENT, [["Menu principal", Jeu.retour_menu]], _label("L'hôte a quitté la partie.", Jeu.TEXTE_DOUX)))
 	Reseau.change.connect(func() -> void:
 		if page == Page.ACCUEIL and not _parti and is_instance_valid(_contenu):
 			ouvrir(Page.ACCUEIL))
@@ -91,6 +96,8 @@ func _message(titre: String, texte: String, bouton: String) -> void:
 var _montre := 0
 
 func _a_montrer() -> int:
+	if page == Page.GARAGE:
+		return _au_garage
 	return Profil.actif if page in [Page.ATELIER, Page.FLOTTE, Page.ARMURERIE] else Profil.vaisseau_amarre()
 
 ## Reconstruit le modèle 3D à partir du dessin.
@@ -221,6 +228,8 @@ func _maj_credits() -> void:
 		_credits.text = "%s   Soute %d/%d" % [Profil.texte_credits(), Profil.charge(), Profil.places()]
 
 func ouvrir(p: Page) -> void:
+	if p != Page.ACCUEIL and Reseau.rencontre.active() and Reseau.rencontre.suis_pret(): # on change de vaisseau : plus prêt
+		Reseau.rencontre.demander("pret", "")
 	page = p
 	if is_instance_valid(_maquette) and _montre != _a_montrer():
 		refaire_maquette()
@@ -252,6 +261,7 @@ func ouvrir(p: Page) -> void:
 		Page.ARMURERIE: _armurerie()
 		Page.CONTRATS: _contrats()
 		Page.MARCHAND: _marchand()
+		Page.GARAGE: _garage()
 	_maj_credits()
 
 ## Le dessin a pu réduire les réservoirs ou la soute.
@@ -274,7 +284,60 @@ func _colonne(large: float) -> VBoxContainer:
 	p.add_child(v)
 	return v
 
+# ------------------------------------------------------------------ salon d'une rencontre
+var _pret_vu := false
+
+func _suivre_rencontre() -> void:
+	if page == Page.ACCUEIL and not _parti and is_instance_valid(_contenu) and _pret_vu != Reseau.rencontre.suis_pret():
+		ouvrir(Page.ACCUEIL)
+
+## Pendant une rencontre, le hangar ne sert qu'à choisir et préparer son vaisseau.
+func _accueil_rencontre() -> void:
+	var r := Reseau.rencontre
+	_pret_vu = r.suis_pret()
+	var v := _colonne(222)
+	v.add_child(_label("Salon", Jeu.ACCENT, true))
+	_paragraphe(v, r.mode.description, Jeu.TEXTE_DOUX, 200)
+	v.add_child(HSeparator.new())
+	_bouton(v, "Choisir un vaisseau", "", ouvrir.bind(Page.FLOTTE), 200, true)
+	_bouton(v, "Concevoir le vaisseau", "", ouvrir.bind(Page.ATELIER), 200, true)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	v.add_child(h)
+	_bouton(h, "Garage", "", func() -> void:
+		_au_garage = Profil.actif
+		ouvrir(Page.GARAGE), 98, true)
+	_bouton(h, "Armurerie", "", ouvrir.bind(Page.ARMURERIE), 98, true)
+	_bouton(v, "Inviter : adresse et joueurs", "", func() -> void:
+		if is_instance_valid(_fenetre):
+			_fenetre.queue_free()
+		_fenetre = Interface.fenetre(_racine, "Partie à plusieurs", Jeu.JOUEUR, [["Fermer", func() -> void: _fenetre.queue_free()]], Salon.liste()), 200)
+	var esp := Control.new()
+	esp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(esp)
+	var pb: Array = Profil.plan.problemes(Profil.pixels_max(), Profil.stock_pour_actif()).slice(0, 2)
+	var gros := r.refus_vaisseau(Profil.actif)
+	if gros != "":
+		pb.append(gros)
+	if not pb.is_empty():
+		_paragraphe(v, "\n".join(pb), Jeu.ENNEMI, 200)
+	var pret := _bouton(v, "Annuler" if _pret_vu else "Prêt", "", func() -> void:
+		Sons.jouer("achat" if not r.suis_pret() else "clic", 0.6)
+		if not r.suis_pret():
+			Profil.sauver()
+		r.demander("pret", "" if r.suis_pret() else Profil.plan.nom), 200, true)
+	pret.add_theme_color_override("font_color", Jeu.TEXTE if _pret_vu else Jeu.VERT)
+	pret.disabled = not pb.is_empty()
+	_bouton(v, "Quitter la partie", "", func() -> void:
+		Profil.sauver()
+		Jeu.retour_menu(), 200)
+	_fiche_vaisseau()
+	_contenu.add_child(PanneauRencontre.new())
+
 func _accueil() -> void:
+	if Reseau.rencontre.active():
+		_accueil_rencontre()
+		return
 	var f := comptoir()
 	var v := _colonne(222)
 	v.add_child(_label(f.nom, Jeu.ACCENT, true))
@@ -294,6 +357,14 @@ func _accueil() -> void:
 	if Profil.vaisseau_amarre() != Profil.actif:
 		v.add_child(_label("À quai : %s. %s attend au large" % [Profil.flotte[Profil.vaisseau_amarre()].plan.nom, Profil.plan.nom], Jeu.VERT))
 	v.add_child(HSeparator.new())
+	var hg := HBoxContainer.new()
+	hg.add_theme_constant_override("separation", 4)
+	v.add_child(hg)
+	_bouton(hg, "Garage", "Monter sur ton vaisseau les armes et les modules achetés.", func() -> void:
+		_au_garage = Profil.actif
+		ouvrir(Page.GARAGE), 200 if f.mobile else 98, true)
+	if not f.mobile:
+		_bouton(hg, "Armurerie", "Armes, munitions spéciales et améliorations.", ouvrir.bind(Page.ARMURERIE), 98, true)
 	if f.hangar:
 		_bouton(v, "Concevoir le vaisseau", "L'atelier : coque, couleurs, relief et modules.", ouvrir.bind(Page.ATELIER), 200, true)
 		_bouton(v, "Flotte et chantier", "Choisir, acheter et charger tes vaisseaux.", ouvrir.bind(Page.FLOTTE), 200, true)
@@ -307,12 +378,11 @@ func _accueil() -> void:
 	_bouton(h, "Marché", "Vendre ta récolte.", ouvrir.bind(Page.MARCHE), 200 if f.mobile else 98, true)
 	if not f.mobile:
 		_bouton(h, "Boutique", "Méchas, speeders et agrandissements.", ouvrir.bind(Page.BOUTIQUE), 98, true)
-		_bouton(v, "Armurerie", "Armes, munitions et améliorations.", ouvrir.bind(Page.ARMURERIE), 200, true)
 	var r := Profil.prix_reparation()
 	var b1 := _bouton(v, "Vaisseaux intacts" if r == 0 else "Réparer coque et organes : %d cr" % r, "Remet à neuf tous tes vaisseaux.", _reparer, 200)
 	b1.disabled = r == 0
 	var q := Profil.prix_plein()
-	var b2 := _bouton(v, "Réservoirs pleins" if q == 0 else "Oxygène et carburant : %d cr" % q, "L'habitat offre la moitié du plein à chaque escale.", _plein, 200)
+	var b2 := _bouton(v, "Réservoirs et munitions pleins" if q == 0 else "Carburant et munitions : %d cr" % q, "L'habitat offre la moitié du plein à chaque escale.", _plein, 200)
 	b2.disabled = q == 0
 	var esp := Control.new()
 	esp.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -431,6 +501,7 @@ func _marchand() -> void:
 			Profil.marchand_pris[cle] = true
 			Profil.stock[id] = int(Profil.stock.get(id, 0)) + 1
 			Profil.remises[id] = int(Profil.remises.get(id, 0)) + 1
+			_apres_achat.call_deferred(id)
 			return true)
 	var arme := Armurerie.armes_sol().filter(func(a: String) -> bool: return not Profil.possede_arme(a))
 	if not arme.is_empty():
@@ -501,6 +572,7 @@ func _plein() -> void:
 	if Profil.payer(Profil.prix_plein()):
 		Profil.oxygene = b.oxygene
 		Profil.carburant = b.carburant
+		Profil.recharger_munitions()
 		_achat_fait()
 	else:
 		Sons.jouer("refus")
@@ -592,7 +664,7 @@ func _boutique() -> void:
 		l.add_child(_label("Chantier naval", Jeu.JOUEUR))
 		_article(l, null, "Chantier niveau %d" % (Profil.chantier + 2), "Des coques jusqu'à %d %% de la taille de base, pour tous tes vaisseaux." % int(c[0] * 100.0) if c[0] < 5.0 else "Toute la grille de dessin, pour tous tes vaisseaux.", c[1], -1, Profil.agrandir_chantier)
 	l.add_child(_label("Pièces de vaisseau", Jeu.JOUEUR))
-	l.add_child(_label("Moteurs, ailes, soutes, armes : tout s'achète dans l'atelier, sept marques au choix.", Jeu.TEXTE_DOUX))
+	l.add_child(_label("Moteurs, ailes, soutes, armes : tout s'achète dans l'atelier, sept marques au choix. Le garage les monte pour toi.", Jeu.TEXTE_DOUX))
 	if comptoir().hangar:
 		_bouton(l, "Ouvrir l'atelier", "", ouvrir.bind(Page.ATELIER), 200)
 	else:
@@ -638,6 +710,134 @@ func _article(l: Control, image: Texture2D, nom: String, texte: String, prix: in
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = Profil.credits < prix
 
+# ------------------------------------------------------------------ garage
+var _au_garage := 0      ## numéro du vaisseau sur lequel on travaille
+var _defile_garage := 0
+var _dernier_achat := "" ## il passe en tête de liste
+
+## Ce que donne une pièce sur ce vaisseau, en une ligne.
+func _compatible(e: Dictionary, plan: Plan) -> String:
+	if e.refus != "":
+		return "Ne fonctionne pas sur %s : %s" % [plan.nom, e.refus]
+	if e.retire >= 0:
+		return "Va sur %s, à la place de : %s" % [plan.nom, Plan.module(plan.modules[e.retire].id).nom]
+	return "Va sur %s" % plan.nom
+
+## Une pièce vient d'être achetée : on la monte tout de suite, ou elle attend en stockage.
+func _apres_achat(id: String) -> void:
+	var plan: Plan = Profil.plan
+	var e := Garage.essayer(plan, id)
+	var nom := Plan.module(id).nom
+	if e.refus != "":
+		_dernier_achat = id
+		_message(nom, "%s.\nElle reste en stockage." % _compatible(e, plan), "Compris")
+		return
+	if is_instance_valid(_fenetre):
+		_fenetre.queue_free()
+	_dernier_achat = id
+	var texte := "Installer sur %s ?" % plan.nom
+	if e.retire >= 0:
+		texte = "Plus de place libre sur %s.\nElle prendrait celle de : %s." % [plan.nom, Plan.module(plan.modules[e.retire].id).nom]
+	_fenetre = Interface.fenetre(_racine, nom, Jeu.JOUEUR, [["Installer", func() -> void:
+		_fenetre.queue_free()
+		_installer(Profil.actif, id)], ["Garder en stockage", func() -> void: _fenetre.queue_free()]], _label(texte, Jeu.TEXTE))
+
+func _installer(i: int, id: String) -> void:
+	if not Garage.monter(Profil.flotte[i].plan, id):
+		Sons.jouer("refus")
+		return
+	_apres_montage(i)
+
+func _demonter(i: int, id: String) -> void:
+	var r := Garage.demonter(Profil.flotte[i].plan, id)
+	if r != "":
+		_message(Plan.module(id).nom, "Impossible de la retirer : %s" % (r.left(1).to_lower() + r.substr(1)), "Compris")
+		Sons.jouer("refus")
+		return
+	_apres_montage(i)
+
+func _apres_montage(i: int) -> void:
+	refaire_maquette()
+	_ajuster_reserves()
+	_achat_fait()
+
+func _garage() -> void:
+	_au_garage = clampi(_au_garage, 0, Profil.flotte.size() - 1)
+	var plan: Plan = Profil.flotte[_au_garage].plan
+	var v := _entete(352, "Garage")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	v.add_child(h)
+	var suivant := func(pas: int) -> void:
+		_au_garage = posmod(_au_garage + pas, Profil.flotte.size())
+		_defile_garage = 0
+		ouvrir(Page.GARAGE)
+	if Profil.flotte.size() > 1:
+		_bouton(h, "<", "Vaisseau précédent", suivant.bind(-1), 20)
+	var n := _label(plan.nom, Jeu.JOUEUR, true)
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(n)
+	if Profil.flotte.size() > 1:
+		_bouton(h, ">", "Vaisseau suivant", suivant.bind(1), 20)
+	var d := ScrollContainer.new()
+	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(d)
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 3)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.add_child(l)
+	l.add_child(_label("En stockage", Jeu.ACCENT))
+	var ranges := Profil.stock.keys().filter(func(id: String) -> bool: return Garage.en_stock(id) > 0)
+	ranges.sort_custom(func(a: String, b: String) -> bool:
+		var ea: bool = Garage.essayer(plan, a).refus == ""
+		if a == _dernier_achat or b == _dernier_achat:
+			return a == _dernier_achat and a != b
+		if ea != (Garage.essayer(plan, b).refus == ""):
+			return ea
+		var ca := Plan.module(a).genre == DonneesModule.Genre.CANON # les armes d'abord
+		return ca if ca != (Plan.module(b).genre == DonneesModule.Genre.CANON) else a < b)
+	for id: String in ranges:
+		var e := Garage.essayer(plan, id)
+		_ligne_garage(l, id, Garage.en_stock(id), _compatible(e, plan) + ("" if e.refus == "" else ". Reste en stockage"), Jeu.VERT if e.refus == "" else Jeu.ENNEMI,
+			"Stockage" if e.refus != "" else ("Installer" if e.retire < 0 else "Remplacer"), _installer.bind(_au_garage, id), e.refus == "")
+	if ranges.is_empty():
+		l.add_child(_label("Rien. Achète des pièces à l'armurerie ou chez le marchand.", Jeu.TEXTE_DOUX))
+	l.add_child(_label("Monté sur %s" % plan.nom, Jeu.ACCENT))
+	var montes := {}
+	for m in plan.modules:
+		montes[m.id] = int(montes.get(m.id, 0)) + 1
+	var ids := montes.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		var ca := Plan.module(a).genre == DonneesModule.Genre.CANON
+		return ca if ca != (Plan.module(b).genre == DonneesModule.Genre.CANON) else a < b)
+	for id: String in ids:
+		if not Plan.module(id).porteuse: # le fuselage et les ailes se changent à l'atelier
+			_ligne_garage(l, id, montes[id], Plan.module(id).description, Jeu.TEXTE_DOUX, "Retirer", _demonter.bind(_au_garage, id), true)
+	d.set_deferred("scroll_vertical", _defile_garage)
+	d.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _defile_garage = int(x))
+
+func _ligne_garage(l: Control, id: String, n: int, texte: String, c: Color, bouton: String, action: Callable, actif: bool) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	l.add_child(h)
+	var t := TextureRect.new()
+	t.custom_minimum_size = Vector2(24, 24)
+	t.texture = Editeur.dessiner_module(id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(t)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	v.add_child(_label(Plan.module(id).nom + ("   x%d" % n if n > 1 else ""), Jeu.TEXTE))
+	_paragraphe(v, texte, c, 214)
+	var b := _bouton(h, bouton, "", action, 62)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.disabled = not actif
+
 # ------------------------------------------------------------------ armurerie
 var _arme_vue := "sol_impulsion"
 var _module_vu := ""     ## module de canon choisi, vide pour une arme au sol
@@ -657,8 +857,13 @@ func _armurerie() -> void:
 	l.add_theme_constant_override("separation", 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.add_child(l)
-	l.add_child(_label("Vaisseaux", Jeu.JOUEUR))
-	for a in Armurerie.armes_vaisseau():
+	var grosses := Armurerie.armes_vaisseau().filter(func(a: Array) -> bool: return Garage.trop_grosse(Profil.plan, a[0]))
+	l.add_child(_label("Pour %s" % Profil.plan.nom, Jeu.JOUEUR))
+	for a in Armurerie.armes_vaisseau().filter(func(x: Array) -> bool: return not x in grosses) + [null] + grosses:
+		if a == null:
+			if not grosses.is_empty():
+				l.add_child(_label("Trop grosses pour lui", Jeu.ENNEMI))
+			continue
 		var n := Profil.possedes(a[0])
 		_choix_arme(l, a[1], a[0], Plan.module(a[0]).nom, "x%d" % n if n > 0 else "%d cr" % Plan.module(a[0]).prix, n > 0)
 	l.add_child(_label("Speeders et méchas", Jeu.JOUEUR))
@@ -737,10 +942,20 @@ func _fiche_arme(v: VBoxContainer) -> void:
 	if a.type == DonneesArme.Type.MISSILE: effets.append(["Guidé", "Suit la chaleur", "Suit l'image", "Radar", "Radar du vaisseau", "Suit le viseur"][a.guidage])
 	if a.verrouillage > 0.0: effets.append("Verrouille en %.1f s" % a.verrouillage)
 	if a.antimissile: effets.append("Abat les missiles")
-	v.add_child(_label("   ".join(effets) if not effets.is_empty() else "Aucun effet spécial", a.couleur))
-	var achat := _bouton(v, ("Acheter : %d cr" if not possede else "En acheter un autre : %d cr") % prix if not possede or _module_vu != "" else "Tu as cette arme", "Une arme de vaisseau se pose ensuite dans l'atelier.", func() -> void:
+	effets.append("Énergie, sans munitions" if a.chargeur <= 0 else "%d munitions" % a.chargeur)
+	_paragraphe(v, "   ".join(effets), a.couleur, 300)
+	if _module_vu != "":
+		var e := Garage.essayer(Profil.plan, _module_vu)
+		v.add_child(_label(_compatible(e, Profil.plan), Jeu.VERT if e.refus == "" else Jeu.ENNEMI))
+	else:
+		v.add_child(_label("Pour les speeders et les méchas, pas pour un vaisseau", Jeu.ACCENT))
+	var achat := _bouton(v, ("Acheter : %d cr" if not possede else "En acheter un autre : %d cr") % prix if not possede or _module_vu != "" else "Tu as cette arme", "", func() -> void:
 		if Profil.acheter_module(_module_vu) if _module_vu != "" else Profil.acheter_arme(id):
 			_achat_fait()
+			if _module_vu != "":
+				_apres_achat(_module_vu)
+			else:
+				_message(base.nom, "Arme de speeder et de mécha : elle ne fonctionne pas sur un vaisseau.\nChoisis la machine qui la porte en bas de cette page.", "Compris")
 		else:
 			Sons.jouer("refus"), 300)
 	achat.disabled = Profil.credits < prix or possede and _module_vu == ""

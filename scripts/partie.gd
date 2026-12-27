@@ -399,6 +399,7 @@ func descendre() -> void:
 	s.fiche_vaisseau = v.fiche
 	s.coque_vaisseau = v.coque / v.coque_max
 	s.organes_vaisseau = v.armature.ecrire()
+	s.chargeurs_vaisseau = v.chargeurs
 	_fin_trajet()
 	Jeu.echanger(self, s)
 	if not neuve:

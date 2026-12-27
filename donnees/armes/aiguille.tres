@@ -17,3 +17,4 @@ epaisseur = 3.4
 couleur = Color(0.7059, 0.9686, 0.9608, 1)
 son = "rail"
 taille = 0.62
+chargeur = 60

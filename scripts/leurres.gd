@@ -12,10 +12,11 @@ class Leurre:
 	var porteur: Node3D    ## celui qu'il protège
 	var salve := 0
 
-## Les salves d'un vaisseau, qui se refont avec le temps.
+## Les salves d'un vaisseau. Celles du joueur viennent de ses munitions (chargeurs.gd) ; celles des autres se refont avec le temps.
 class Reserve:
 	var stock := [0, 0]
 	var plein := [0, 0]
+	var chargeurs: Chargeurs
 	var _repos := [0.0, 0.0]
 	var _refait := [0.0, 0.0]
 
@@ -26,6 +27,10 @@ class Reserve:
 	func avancer(delta: float) -> void:
 		for g in 2:
 			_repos[g] = maxf(_repos[g] - delta, 0.0)
+			if chargeurs:
+				stock[g] = chargeurs.compte(["leurres", "paillettes"][g])
+				plein[g] = chargeurs.plein[["leurres", "paillettes"][g]]
+				continue
 			if stock[g] >= plein[g]:
 				_refait[g] = 0.0
 				continue
@@ -38,6 +43,8 @@ class Reserve:
 		if stock[g] <= 0 or _repos[g] > 0.0:
 			return false
 		stock[g] -= 1
+		if chargeurs:
+			chargeurs.prendre(["leurres", "paillettes"][g])
 		_repos[g] = Leurres.reglages().entre_salves
 		return true
 

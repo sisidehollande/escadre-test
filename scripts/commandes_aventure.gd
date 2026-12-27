@@ -6,6 +6,8 @@ func aventure() -> Aventure:
 	return partie as Aventure
 
 func _entree_conduite(e: InputEvent) -> void:
+	if _entree_ping(e):
+		return
 	if roue() and roue().ouverte:
 		roue().entree(e)
 		return
@@ -19,12 +21,52 @@ func _entree_conduite(e: InputEvent) -> void:
 	else:
 		_touche_aventure(e, Touches.ESPACE)
 
+## Ping : un appui court montre ce que l'on vise, un appui long ouvre la roue. Vrai si l'évènement est pris.
+var _appui_ping := -1.0
+
+func _entree_ping(e: InputEvent) -> bool:
+	var rp := roue_ping()
+	if rp and rp.ouverte:
+		rp.entree(e)
+		return true
+	if Reseau.actif() and Touches.action(e, Touches.ESPACE) == "ping":
+		_appui_ping = 0.0
+		return true
+	return false
+
+func _tenir_ping(d: float) -> void:
+	if _appui_ping < 0.0:
+		return
+	var rp := roue_ping()
+	if partie.fini or get_tree().paused or aventure().en_descente:
+		_appui_ping = -1.0
+		rp.fermer()
+		return
+	_appui_ping += d
+	if Touches.tenue("ping"):
+		if _appui_ping > Pings.APPUI_LONG and not rp.ouverte and not rp.ouvrir():
+			_appui_ping = -1.0
+			Reseau.pings.envoyer("ici") # dit pourquoi : il n'y a pas d'allié
+		if rp.ouverte and conduite:
+			conduite.gachette = false
+		return
+	_appui_ping = -1.0
+	if rp.ouverte:
+		rp.valider()
+	else:
+		Reseau.pings.envoyer_vise()
+
+func roue_ping() -> RoueOrdres:
+	return (partie.interface as InterfaceAventure).roue_ping
+
 func roue() -> RoueOrdres:
 	return (partie.interface as InterfaceAventure).roue
 
 ## La roue reste ouverte tant que la touche est tenue. Pendant ce temps, on ne tire pas.
 func _process(d: float) -> void:
 	super(d)
+	if partie and roue_ping():
+		_tenir_ping(d)
 	if partie == null or roue() == null or not roue().ouverte:
 		return
 	if conduite == null or partie.fini or get_tree().paused or aventure().en_descente:
@@ -65,6 +107,8 @@ func _touche_aventure(e: InputEvent, ou: int) -> void:
 
 ## En vue d'ensemble, les mêmes touches marchent. Le clic droit envoie le vaisseau quelque part.
 func _touche(e: InputEvent) -> void:
+	if _entree_ping(e):
+		return
 	var t := Touches.action(e, Touches.ESPACE)
 	if Touches.chiffre(e) > 0: # comme au sol : un chiffre choisit un vaisseau
 		var l: Array = aventure().en_vol.values()

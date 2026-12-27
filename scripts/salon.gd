@@ -4,7 +4,10 @@ extends VBoxContainer
 
 var _nom: LineEdit
 var _equipe: OptionButton
-var _libre: OptionButton
+var _mode: OptionButton
+var _modes: Array[String] = []
+var _classe: OptionButton
+var _detail: Label
 var _adresse: LineEdit
 var _etat: Label
 var _maison: VBoxContainer
@@ -20,10 +23,18 @@ func _ready() -> void:
 	_ranger("Ton nom", _nom)
 	_ranger("Équipe", _equipe)
 	add_child(HSeparator.new())
-	_libre = _choix(["Aventure", "Partie libre"], 0)
-	_libre.tooltip_text = "Aventure : tout le monde commence petit. Partie libre : tout est débloqué, chacun avec tous les vaisseaux."
-	var l := _ranger("Ouvrir une partie", _libre)
+	_modes = Rencontre.modes()
+	_mode = _choix(_modes.map(func(m: String) -> String: return Rencontre.lire_mode(m).nom), maxi(_modes.find(Reseau.dernier_mode), 0))
+	_mode.item_selected.connect(func(_i: int) -> void: _decrire())
+	var l := _ranger("Ouvrir une partie", _mode)
 	l.add_child(_bouton("Héberger", _heberger))
+	_classe = _choix(Rencontre.CLASSES.map(func(c: Array) -> String: return c[0]), Reseau.derniere_classe)
+	_ranger("Vaisseaux", _classe)
+	_detail = _texte("", Jeu.TEXTE_DOUX)
+	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_detail.custom_minimum_size = Vector2(330, 22)
+	add_child(_detail)
+	_decrire()
 	add_child(HSeparator.new())
 	_adresse = _saisie(Reseau.adresse, 60)
 	_adresse.placeholder_text = "adresse de l'hôte"
@@ -89,6 +100,14 @@ func _bouton(t: String, action: Callable) -> Button:
 	_boutons.append(b)
 	return b
 
+## Ce que fait le mode choisi. La taille des vaisseaux ne sert que dans une rencontre.
+func _decrire() -> void:
+	var m := Rencontre.lire_mode(_modes[_mode.selected])
+	_detail.text = m.description
+	_classe.disabled = m.genre == DonneesMode.Genre.LIBRE
+	_classe.get_parent().visible = not _classe.disabled
+	_equipe.disabled = m.genre != DonneesMode.Genre.LIBRE # dans une rencontre, les équipes se font au salon
+
 func _se_nommer() -> void:
 	Reseau.pseudo = Reseau._propre(_nom.text)
 	Reseau.equipe = _equipe.selected
@@ -99,7 +118,9 @@ func _dire(t: String, c: Color) -> void:
 
 func _heberger() -> void:
 	_se_nommer()
-	var r := Reseau.heberger(_libre.selected == 1)
+	Reseau.dernier_mode = _modes[_mode.selected]
+	Reseau.derniere_classe = _classe.selected
+	var r := Reseau.heberger(Rencontre.lire_mode(Reseau.dernier_mode).tout_debloque, Reseau.dernier_mode, _classe.selected)
 	if r != "":
 		_dire(r, Jeu.ENNEMI)
 		Sons.jouer("refus")
@@ -133,7 +154,7 @@ func _montrer_maison() -> void:
 	for a: String in Reseau.trouvees:
 		var t: Dictionary = Reseau.trouvees[a]
 		var b := Button.new()
-		b.text = "Partie de %s   %d/%d" % [t.pseudo, t.joueurs, t.places]
+		b.text = "%s chez %s   %d/%d" % [t.mode if t.mode != "" else "Partie", t.pseudo, t.joueurs, t.places]
 		b.disabled = t.joueurs >= t.places or t.version != Reseau.VERSION
 		b.tooltip_text = "Sur ton réseau (%s)" % a if t.version == Reseau.VERSION else "Version différente du jeu"
 		b.pressed.connect(_rejoindre.bind(a))

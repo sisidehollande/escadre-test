@@ -4,7 +4,7 @@
 
 [resource]
 script = ExtResource("1")
-salves_de_base = Vector2i(4, 4)
+salves_de_base = Vector2i(6, 6)
 recharge = 14.0
 entre_salves = 0.5
 fusees_par_salve = 6

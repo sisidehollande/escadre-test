@@ -16,3 +16,4 @@ longueur = 11.0
 epaisseur = 1.3
 couleur = Color(0.2745, 0.7843, 0.9333, 1)
 son = "canon_rapide"
+chargeur = 500

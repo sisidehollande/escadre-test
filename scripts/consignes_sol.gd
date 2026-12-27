@@ -185,6 +185,10 @@ func _suivre_consigne(m: Machine, c: Dictionary) -> void:
 		s.message.emit("%s : énergie basse, je rentre" % nom(m), Jeu.ACCENT)
 		m.set_meta("consigne", {"id": "rentrer", "attente": 0.0, "rang": c.rang})
 		return
+	if c.id in ["attaquer", "chasser"] and m.chargeurs and m.chargeurs.a_sec() and not m is Porteur:
+		s.message.emit("%s : plus de munitions, je rentre" % nom(m), Jeu.ACCENT)
+		m.set_meta("consigne", {"id": "rentrer", "attente": 0.0, "rang": c.rang})
+		return
 	match c.id:
 		"attaquer":
 			var h: Variant = c.proie

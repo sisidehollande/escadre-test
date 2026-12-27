@@ -71,6 +71,10 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position.round() + Vector2(0.5, 0.5), r.size.round()), Jeu.JOUEUR, false, 1.0)
 	_indicateurs()
 
+## Vitesse affichée, dans la même unité qu'au sol.
+static func kmh(v: Vaisseau) -> String:
+	return "%d km/h" % roundi((v.vel + Vector3.UP * v._vit_y).length() * CameraTactique.pilotage().kmh)
+
 ## Tableau de bord du vaisseau que l'on conduit.
 func _cockpit(v: Vaisseau) -> void:
 	_nez(v)
@@ -81,6 +85,8 @@ func _cockpit(v: Vaisseau) -> void:
 	draw_rect(Rect2(6, y, 160, 46), Color(Jeu.FOND, 0.85))
 	draw_rect(Rect2(6.5, y + 0.5, 159, 45), Jeu.JOUEUR.darkened(0.3), false, 1.0)
 	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
+	var vit := kmh(v)
+	_ecrire(vit, Vector2(160 - HudMissiles._largeur(vit), y + 10), Color.WHITE)
 	var b := [["Coque", v.coque / v.coque_max, Jeu.VERT], ["Bouclier", v.bouclier / maxf(v.bouclier_max, 1.0), Jeu.JOUEUR], ["Capacité", 1.0 - v.recharge / v.fiche.recharge_capacite, Color.WHITE], ["Altitude", (v.hauteur + v.plafond()) / (v.plafond() * 2.0), Jeu.ACCENT]]
 	for i in 4:
 		var o := Vector2(11 + 77 * (i % 2), y + 20 + 13 * (i / 2))
@@ -93,7 +99,7 @@ func _cockpit(v: Vaisseau) -> void:
 
 ## Missiles : ceux qui arrivent, et la cible que l'arme en main accroche.
 func _missiles(v: Vaisseau, c: Vector2) -> void:
-	HudMissiles.alerte(self, partie.camera, v, partie.projectiles.menaces(v), v.radar_sur_nous > 0.0, partie.temps)
+	HudMissiles.alerte(self, partie.camera, v, partie.projectiles.menaces(v), v.radar_sur_nous > 0.0, partie.temps, v.armature.hors_service("3_radar"))
 	if not v.tir_manuel:
 		return
 	var vus := {}

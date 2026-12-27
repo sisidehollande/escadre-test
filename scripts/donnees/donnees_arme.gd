@@ -41,6 +41,9 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 ## Secondes pendant lesquelles la cible est ralentie, moteurs et tourelles.
 @export var ionisation := 0.0
 
+## Munitions emportées par chaque canon de ce type. 0 = arme à énergie, elle ne s'épuise jamais.
+@export var chargeur := 0
+
 @export_group("Achat")
 @export_multiline var description := ""
 @export var prix := 0
