@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesMunition" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_munition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Ionique"
+description = "Bouclier +90 %, ralentit la cible. Dégâts -25 %."
+prix = 320
+couleur = Color(0.6157, 0.4706, 0.949, 1)
+degats = 0.75
+contre_bouclier = 1.9
+ionisation = 1.8

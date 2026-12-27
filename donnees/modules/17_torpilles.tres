@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/torpilles.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Torpilles"
+description = "Trois torpilles guidées, longue portée."
+genre = 1
+valeur = 0.0
+masse = 10.0
+prix = 560
+arme = ExtResource("2")
+dessin = Array[String](["233332", "3r33r3", "33T333", "3r33r3", "3r33r3", "2!22!2"])
+hauteurs = Array[String](["111111", "122221", "122221", "122221", "122221", "111111"])

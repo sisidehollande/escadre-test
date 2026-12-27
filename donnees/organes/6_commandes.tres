@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Commandes de vol"
+court = "Gyros"
+panne = "Le vaisseau tourne très mal."
+couleur = Color(0.6157, 0.4706, 0.949, 1)
+genres = Array[String]([])
+essentiel = true
+place = Vector3(0.0, -0.3, 0.04)
+taille = Vector3(0.16, 0.24, 0.08)
+solidite = 0.2
+arret = 0.4
+feu = 0.0
+explosion = 0.0
+urgence = 2
+duree = 5.0
+prix = 40

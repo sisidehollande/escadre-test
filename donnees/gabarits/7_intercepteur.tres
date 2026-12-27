@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Intercepteur"
+description = "Le plus vif de tous, presque rien dans le réservoir. Fait pour chasser en meute."
+largeur = 32
+longueur = 36
+pixels = 420
+prix = 950
+plan = "res://donnees/plans/e_harpie.json"
+coque = 0.6
+vitesse = 1.75
+virage = 1.5
+degats = 1.15
+soute = 0.3
+autonomie = 0.6
+encombrement = 1

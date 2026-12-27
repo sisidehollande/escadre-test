@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Drones mineurs"
+description = "Baie de deux drones qui forent et rapportent le minerai tout seuls."
+genre = 20
+valeur = 2.0
+masse = 8.0
+prix = 540
+drone = "mineur"
+dessin = Array[String](["2aAAAAa2", "a1oooo1a", "a+oOOo+a", "a1oooo1a", "a111111a", "2aaaaaa2"])
+hauteurs = Array[String](["12222221", "20111102", "20122102", "20111102", "20000002", "12222221"])

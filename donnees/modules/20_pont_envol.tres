@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Pont d'envol"
+description = "Transporte deux chasseurs, ou un vaisseau moyen."
+genre = 10
+valeur = 2.0
+masse = 26.0
+prix = 1200
+dessin = Array[String](["kjkjkjkjkjkj", "j1111ww1111k", "k1*111111*1j", "j1111111111k", "k1111ww1111j", "j1111ww1111k", "k1*111111*1j", "j1111111111k", "k1111ww1111j", "j1111ww1111k", "k1*111111*1j", "j1111111111k", "k1111ww1111j", "j1111ww1111k", "k1*111111*1j", "j1111111111k", "k1111ww1111j", "jkjkjkjkjkjk"])
+hauteurs = Array[String](["222222222222", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "200000000002", "222222222222"])

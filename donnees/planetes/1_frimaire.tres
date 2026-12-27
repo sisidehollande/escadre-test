@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="DonneesSurface" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_3hlkm"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_surface.gd" id="2_05cm4"]
+
+[resource]
+script = ExtResource("2_05cm4")
+description = "Glace, blizzards et crevasses"
+place = Vector2(-0.57, 0.54)
+profondeur = 1750.0
+rayon = 620.0
+place_monde = Vector2(-0.29, 0.08)
+altitude_monde = -700.0
+rayon_monde = 2000.0
+nom = "Frimaire"
+graine = 21
+bases_visibles = false
+longueur = 1408
+largeur = 1408
+crevasses = 80
+caches = 18
+rochers = 1000
+duree_calme = Vector2(60, 85)
+duree_blizzard = Vector2(24, 36)
+degats_blizzard = 2.4
+entre_seismes = Vector2(50, 80)
+degats_crevasse = 36.0
+gisements_visibles = 3
+ressource = "2_glace"
+toxicite = 1
+air = "Air de méthane glacé"
+faune = {"givreur": 7}
+postes = Array[String](["station_givre", "forage_7", "relais_du_col", "fosse_blanche"])
+gisements = 40
+filons = 22
+camps = 6

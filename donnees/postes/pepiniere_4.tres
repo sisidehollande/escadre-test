@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Pépinière 4"
+histoire = "On y semait des arbres pour respirer. Ils ont gardé l'air pour eux."
+place = Vector2(-0.7, -0.3)
+plan = Array[String]([".MXA", "RGE.", "XO.M", "B.X."])
+tanniere = "traqueur"
+journaux = Array[String](["Ne jamais dormir sous les troncs rouges."])

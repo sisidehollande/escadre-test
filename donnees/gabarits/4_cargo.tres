@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Cargo"
+description = "Moitié plus de place en soute."
+largeur = 44
+longueur = 56
+pixels = 900
+prix = 1300
+plan = "res://donnees/plans/2_mulet.json"
+coque = 1.1
+vitesse = 0.9
+virage = 0.7
+degats = 0.8
+soute = 1.5
+encombrement = 0

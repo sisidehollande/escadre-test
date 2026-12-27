@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Camouflage"
+description = "Cache le vaisseau (touche X). Tirer, forer ou te cogner te trahit."
+genre = 19
+valeur = 11.0
+masse = 5.0
+prix = 780
+dessin = Array[String](["AkSSkA", "k*kk*k", "S*kk*S", "k*kk*k", "AkSSkA"])
+hauteurs = Array[String](["122221", "233332", "244442", "233332", "122221"])

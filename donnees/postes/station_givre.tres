@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Station Givre"
+etat = 2
+histoire = "Huit personnes refusent de monter. Leur chauffage marche encore."
+place = Vector2(0.38, -0.42)
+plan = Array[String]([".R.E", "MXM.", ".AG.", "T.OF"])
+contact = "Oriane, chauffagiste"
+paroles = Array[String](["Le froid garde les choses en l'état. Nous compris.", "L'Arche nous demande de monter tous les mois. On répond tous les mois.", "Ferme bien le sas. L'air d'ici mord."])
+ventes = Array[String](["1_fer", "b_propergol", "c_air"])

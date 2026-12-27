@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Affût"
+modele = "res://modeles/arme_rail.vox"
+degats = 6.0
+cadence = 2.2
+portee = 340.0
+vitesse_projectile = 420.0
+dispersion = 3.0
+vitesse_rotation = 80.0
+longueur = 10.0
+epaisseur = 2.4
+couleur = Color(0.949, 0.3373, 0.2941, 1)
+son = "canon"

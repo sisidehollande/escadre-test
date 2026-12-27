@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_vj1rm"]
+
+[resource]
+script = ExtResource("1_vj1rm")
+nom = "Canon lourd"
+modele = "res://modeles/tourelle_lourde.vox"
+degats = 38.0
+cadence = 2.6
+rafale = 2
+portee = 480.0
+vitesse_projectile = 440.0
+dispersion = 0.8
+vitesse_rotation = 60.0
+couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
+longueur = 13.0
+epaisseur = 2.6
+son = "canon_lourd"

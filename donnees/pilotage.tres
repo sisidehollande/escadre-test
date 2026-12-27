@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="DonneesPilotage" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_pilotage.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+sensibilite = 1.0
+inverser_vertical = false
+angle_max = 82.0
+aide_visee = 1.6
+aide_visee_sol = 8.0
+vitesse_tourelles = 2.2
+croisiere = 2.6
+croisiere_delai = 1.6
+tolerance_tir = 6.0
+portee_manuelle = 1.7
+montee = 0.7
+montee_min = 55.0
+vitesse_base = 95.0
+vitesse_part = 1.0
+vitesse_max = 300.0
+turbo = 1.6
+duree_turbo = 6.0
+recharge_turbo = 14.0
+acceleration = 75.0
+duree_gaz = 1.1
+virage_base = 22.0
+virage_part = 0.45
+virage_max = 80.0
+roulis_max = 68.0
+adherence = 3.2
+pesanteur = 48.0
+stationnaire = 34.0
+montee_stationnaire = 60.0
+plafond = 620.0
+aide_sol = true

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Explorateur"
+description = "Un laboratoire volant : boucliers renforcés, capteurs à longue portée, vivres pour des mois."
+largeur = 72
+longueur = 72
+echelle = 1.15
+pixels = 2150
+prix = 4800
+plan = "res://donnees/plans/j_sextant.json"
+vitesse = 0.85
+virage = 0.95
+degats = 0.8
+soute = 1.3
+bouclier = 1.5
+capteurs = 1.6
+autonomie = 2.0
+encombrement = 0

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/laser.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Laser"
+description = "Fait fondre les boucliers."
+genre = 1
+valeur = 0.0
+masse = 6.0
+prix = 420
+arme = ExtResource("2")
+dessin = Array[String](["2332", "3TB3", "3BB3", "2*2*"])
+hauteurs = Array[String](["1111", "1221", "1221", "1111"])

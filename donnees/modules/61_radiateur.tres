@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Radiateur"
+description = "Évacue la chaleur des moteurs."
+genre = 17
+valeur = 4.0
+masse = 1.0
+prix = 45
+dessin = Array[String](["2a2", "SrS", "aSa", "SrS", "aSa", "SrS", "2a2"])
+hauteurs = Array[String](["111", "222", "222", "222", "222", "222", "111"])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Magma"
+description = "Laser de forage puissant, chauffe moins vite."
+genre = 2
+valeur = 4.0
+masse = 9.0
+prix = 390
+dessin = Array[String](["..+..", ".6+6.", ".5+5.", "jkjkj", "kjrjk", "jkjkj"])
+hauteurs = Array[String](["00200", "02220", "03330", "33333", "34443", "33333"])

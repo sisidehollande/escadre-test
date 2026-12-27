@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/plasma.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Plasma"
+description = "Boule lente qui explose en zone et met le feu."
+masse = 9.0
+prix = 600
+dessin = Array[String](["22222", "2vvv2", "2vTv2", "2vvv2", "2~2~2"])
+hauteurs = Array[String](["11111", "12221", "12221", "12221", "11111"])

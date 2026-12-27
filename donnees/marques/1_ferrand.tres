@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesMarque" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_marque.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Ferrand"
+logo = "FF"
+devise = "Lourd, donc solide"
+description = "Matériel de chantier. Très solide et peu cher, mais lourd."
+genres = Array[int]([0, 2, 3, 4, 6, 8, 12, 18, 14, 15])
+claire = 26
+sombre = 25
+accent = 11
+prix = 0.8
+masse = 1.35
+valeur = 1.05
+solidite = 1.5
+conso = 1.1
+chaleur = 0.8

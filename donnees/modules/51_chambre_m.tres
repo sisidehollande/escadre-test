@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Chambre M"
+description = "Cœur de moteur moyen. Colle une tuyère derrière."
+genre = 14
+valeur = 290.0
+masse = 9.0
+prix = 230
+chaleur = 5.0
+dessin = Array[String](["22aAAa22", "2aASSAa2", "aS****Sa", "aS*++*Sa", "aS****Sa", "2aASSAa2", "22aAAa22"])
+hauteurs = Array[String](["23333332", "34444443", "45555554", "45555554", "45555554", "34444443", "23333332"])

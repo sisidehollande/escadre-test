@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 5
+titre = "Évacuer {n} malades vers {cible}"
+texte = "L'infirmerie de {cible} peut les soigner. Vole en douceur."
+quantite = Vector2i(14, 26)
+prime = 120
+prime_unite = 17.0
+reputation = 2
+escales_min = 5
+poids = 5

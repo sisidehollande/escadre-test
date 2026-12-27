@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Baie"
+court = "Baie"
+panne = "Rien ne peut plus en sortir."
+couleur = Color(0.3059, 0.6039, 0.5608, 1)
+genres = Array[String](["BAIE", "PONT", "DRONES"])
+essentiel = false
+place = Vector3(0.0, 0.0, 0.3)
+taille = Vector3(0.2, 0.3, 0.15)
+solidite = 0.28
+arret = 0.5
+feu = 0.0
+explosion = 0.0
+urgence = 9
+duree = 5.0
+prix = 30

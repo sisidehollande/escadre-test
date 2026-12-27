@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_l1hl7"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_dard.tres" id="2_7vkpw"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="3_15thj"]
+
+[resource]
+script = ExtResource("3_15thj")
+nom = "Drone vorash"
+modele = "res://modeles/vorash_drone.vox"
+conduite = 0
+coque = 55.0
+bouclier = 0.0
+vitesse = 125.0
+acceleration = 130.0
+virage = 150.0
+capteurs = 620.0
+armes = Array[ExtResource("1_l1hl7")]([ExtResource("2_7vkpw")])
+butin = 4

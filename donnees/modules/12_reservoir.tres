@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Réservoir"
+description = "60 de carburant en plus."
+genre = 6
+valeur = 60.0
+masse = 4.0
+prix = 80
+dessin = Array[String](["4554", "6RR6", "5665", "5665", "6RR6", "4554"])
+hauteurs = Array[String](["1221", "2332", "2332", "2332", "2332", "1221"])

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Scorpion des mesas"
+comportement = 3
+modele = "res://modeles/bete_scorpion.vox"
+modele_patte = "res://modeles/bete_scorpion_patte.vox"
+butin = 0
+depouille = "i_biomasse"
+coque = 95.0
+vitesse = 115.0
+capteurs = 210.0
+distance = 16.0
+morsure = 5.0
+cadence_morsure = 2.0
+meute = 2
+nb_depouille = 3
+pattes = 8
+echelle = 1.1
+masse = 2.5

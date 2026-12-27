@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Dispensaire 12"
+etat = 2
+histoire = "Un médecin, deux infirmiers et la seule porte de Floréal qui s'ouvre quand on frappe."
+place = Vector2(0.18, -0.72)
+plan = Array[String](["R.M.", ".AXM", "GE.T", "...O"])
+contact = "Docteur Imre"
+paroles = Array[String](["Respire. Encore. Voilà, tu viens de coûter dix centimes de filtre.", "Je soigne les parias aussi. Ils ne me tirent dessus que le mardi.", "Les spores ne sont pas méchantes. Elles cherchent juste un logement."])
+ventes = Array[String](["c_air", "i_biomasse", "1_fer"])

@@ -1,0 +1,144 @@
+{
+	"depart": [
+		"Tous les systèmes sont prêts, superviseur. Je n'attends que votre accord pour partir."
+	],
+	"ordre": [
+		"Itinéraire calculé.",
+		"Compris. Je préviens les autres.",
+		"Nous y allons. Accrochez-vous."
+	],
+	"blizzard": [
+		"{tempete} dans quelques secondes. Le fond d'une vallée nous protégerait.",
+		"Alerte : {tempete}. Évitons les crêtes."
+	],
+	"orage": [
+		"Orage magnétique. Je n'entendrai plus les autres s'ils s'éloignent.",
+		"Nos communications se brouillent. Restons groupés."
+	],
+	"calme": [
+		"Le ciel se dégage. Profitons-en.",
+		"Vent en baisse. C'est le moment d'avancer."
+	],
+	"seisme": [
+		"Le sol bouge ! Éloignez-nous des parois.",
+		"Secousse sismique. Attention aux chutes de blocs."
+	],
+	"rocher": [
+		"Impact sur la carrosserie. Je tiens.",
+		"Un bloc nous a touchés."
+	],
+	"crevasse_vue": [
+		"Crevasse repérée devant. Je la contourne.",
+		"Le sol sonne creux ici. Nouvel itinéraire."
+	],
+	"crevasse_chute": [
+		"Le sol a cédé ! Je lance le treuil.",
+		"Une crevasse. J'ai une roue dans le vide."
+	],
+	"treuil_fini": [
+		"Je suis sortie. On peut repartir.",
+		"Treuil rentré. Merci d'avoir attendu."
+	],
+	"sonar_trouve": [
+		"Sonar : {n} écho(s) sous la surface. C'est noté sur la carte."
+	],
+	"sonar_vide": [
+		"Sonar : le sol est sain autour de nous."
+	],
+	"transfert": [
+		"Je partage mes réserves. Prenez ce qu'il vous faut.",
+		"Câbles branchés. Transfert en cours."
+	],
+	"atelier": [
+		"Atelier déployé. Ne me faites pas rouler avant la fin.",
+		"Mes bras sont sortis. Approchez les blessés."
+	],
+	"energie_basse": [
+		"Il me reste un quart de mes batteries.",
+		"Je commence à avoir froid. Mes réserves baissent."
+	],
+	"energie_vide": [
+		"Batteries vides. Je passe en survie, je ne ferai plus que ramper."
+	],
+	"expose": [
+		"Le vent arrache mes plaques. Il faut descendre !",
+		"Je suis en plein vent ici. Trouvez-nous un abri."
+	],
+	"cache": [
+		"Cache de la Compagnie ouverte. Énergie et oxygène pour tout le monde.",
+		"Le dépôt est intact. Nous faisons le plein."
+	],
+	"oxygene": [
+		"Superviseur, votre oxygène passe sous les 25 %. Je baisse la température de la cabine pour économiser."
+	],
+	"perte": [
+		"{nom} ne répond plus. Je garde sa dernière position en mémoire."
+	],
+	"arrivee": [
+		"L'avant-poste est en vue. Vous allez pouvoir respirer un autre air que le mien."
+	],
+	"arrivee_surface": [
+		"Nous avons percé la couche nuageuse. Choisissez un emplacement et je largue.",
+		"Altitude stabilisée. Les soutes sont ouvertes."
+	],
+	"retour_surface": [
+		"De retour au-dessus de la base. Tout est resté en place."
+	],
+	"porteur_vent": [
+		"Ce vent nous secoue trop. Montons, ou finissons vite."
+	],
+	"deployee": [
+		"Contact avec le sol. Tous mes systèmes répondent.",
+		"Me voilà posée. Il fait {temperature} degrés dehors, je préfère rouler."
+	],
+	"cache_surface": [
+		"Cache de la Compagnie. J'y prends ce qui peut servir."
+	],
+	"base_prete": [
+		"La base tourne toute seule. Le minerai montera en orbite, même sans nous."
+	],
+	"pilotes": [
+		"Ilyas",
+		"Maëlle",
+		"Tarek",
+		"Oriane",
+		"Bastien",
+		"Naomi",
+		"Sacha",
+		"Livia",
+		"Yanis",
+		"Solène",
+		"Malo",
+		"Inès"
+	],
+	"mecha_pose": [
+		"Les deux pieds au sol. Où est-ce que je creuse ?",
+		"Cockpit étanche, foreuse chaude. À vous."
+	],
+	"mecha_plein": [
+		"Hotte pleine, je rapporte tout ça.",
+		"J'ai mon chargement. Je rentre au dépôt."
+	],
+	"mecha_vide": [
+		"Plus rien à tirer d'ici.",
+		"Filon terminé. J'attends vos ordres."
+	],
+	"mecha_oxygene": [
+		"Mon oxygène baisse, je rentre.",
+		"Je respire sur la réserve. Demi-tour."
+	],
+	"mecha_asphyxie": [
+		"Je n'ai presque plus d'air !"
+	],
+	"mecha_depot": [
+		"Pas de dépôt : descendez le vaisseau, ou posez une plateforme."
+	],
+	"mecha_chute": [
+		"Rude, l'atterrissage.",
+		"Aïe. Mes vérins ont tout pris."
+	],
+	"speeder_pose": [
+		"Coussin d'air stable. Tenez-vous bien.",
+		"Je flotte. Prête à filer, même au-dessus du lac."
+	]
+}

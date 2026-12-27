@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_v4un5"]
+[ext_resource type="Resource" path="res://donnees/armes/canon_lourd.tres" id="2_e668h"]
+[ext_resource type="Resource" path="res://donnees/armes/laser.tres" id="3_etd7b"]
+[ext_resource type="Resource" path="res://donnees/armes/torpilles.tres" id="4_yg6yu"]
+[ext_resource type="Resource" path="res://donnees/armes/canon.tres" id="5_a5pv6"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="6_hc5bn"]
+
+[resource]
+script = ExtResource("6_hc5bn")
+nom = "Vaisseau amiral"
+description = "Lent, solide, très armé. Capacité : lance à particules qui traverse tout."
+modele = "res://modeles/amiral.vox"
+conduite = 2
+coque = 1500.0
+bouclier = 900.0
+regen_bouclier = 26.0
+vitesse = 52.0
+acceleration = 20.0
+virage = 22.0
+capteurs = 950.0
+armes = Array[ExtResource("1_v4un5")]([ExtResource("2_e668h"), ExtResource("3_etd7b"), ExtResource("3_etd7b"), ExtResource("2_e668h"), ExtResource("2_e668h"), ExtResource("4_yg6yu"), ExtResource("5_a5pv6"), ExtResource("5_a5pv6"), ExtResource("5_a5pv6"), ExtResource("5_a5pv6")])
+capacite = 1
+recharge_capacite = 22.0
+degats_lance = 420.0
+charge_lance = 0.7

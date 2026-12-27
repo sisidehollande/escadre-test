@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesTrajet" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_gslq4"]
+[ext_resource type="Resource" path="res://donnees/machines/tracteur.tres" id="2_620db"]
+[ext_resource type="Resource" path="res://donnees/machines/citerne.tres" id="3_r1em1"]
+[ext_resource type="Resource" path="res://donnees/machines/cargo.tres" id="4_8h3y3"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_trajet.gd" id="5_1wom4"]
+
+[resource]
+script = ExtResource("5_1wom4")
+nom = "Ravitaillement"
+graine = 12
+convoi = Array[ExtResource("1_gslq4")]([ExtResource("2_620db"), ExtResource("3_r1em1"), ExtResource("4_8h3y3")])
+longueur = 800
+oxygene = 340.0
+degats_blizzard = 3.4
+degats_crevasse = 36.0
+crevasses = 60
+caches = 6
+rochers = 190
+degats_rocher = 27.0
+entre_seismes = Vector2(28, 46)

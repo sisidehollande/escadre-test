@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 5
+titre = "{n} passagers pour {cible}"
+texte = "{n} personnes veulent rejoindre leurs proches à {cible}. Chacune prend une place en soute."
+quantite = Vector2i(4, 12)
+prime = 50
+prime_unite = 14.0
+poids = 12

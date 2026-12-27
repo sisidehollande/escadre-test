@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Réacteur"
+court = "Réacteur"
+panne = "Plus de courant : pas de bouclier ni de camouflage, et les canons rechargent deux fois moins vite."
+couleur = Color(1, 0.9059, 0.5843, 1)
+genres = Array[String]([])
+essentiel = true
+place = Vector3(0.0, -0.05, 0.3)
+taille = Vector3(0.18, 0.4, 0.1)
+solidite = 0.38
+arret = 0.6
+feu = 0.35
+explosion = 0.0
+urgence = 1
+duree = 8.0
+prix = 90

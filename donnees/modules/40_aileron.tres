@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Aileron"
+description = "Petite dérive."
+genre = 13
+valeur = 5.0
+masse = 1.0
+prix = 30
+porteuse = true
+solidite = 8.0
+dessin = Array[String](["....a", "...aA", "..aAA", ".SaAA", "SAaAA", "SAAaA", "S.2aa"])
+hauteurs = Array[String](["00001", "00012", "00122", "01122", "11222", "11222", "10122"])

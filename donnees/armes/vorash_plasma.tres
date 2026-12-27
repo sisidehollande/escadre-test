@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_pcyfw"]
+
+[resource]
+script = ExtResource("1_pcyfw")
+nom = "Bile de plasma"
+modele = "res://modeles/tourelle_vorash_lourde.vox"
+degats = 44.0
+cadence = 3.4
+portee = 430.0
+contre_bouclier = 1.3
+vitesse_projectile = 270.0
+dispersion = 2.0
+vitesse_rotation = 60.0
+couleur = Color(1, 0.42, 0.24, 1)
+longueur = 8.0
+epaisseur = 4.4
+son = "plasma"

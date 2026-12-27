@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Halte Simoun"
+etat = 2
+histoire = "Trois familles vivent derrière ces murs, volets fermés neuf mois sur douze."
+place = Vector2(-0.5, 0.62)
+plan = Array[String](["T.MR", ".AMX", "EG..", "M.OT"])
+contact = "Nadir, gardien du puits"
+paroles = Array[String](["Le sable monte d'un mètre par an. Nous aussi.", "Referme derrière toi. Le vent entre sans frapper."])
+ventes = Array[String](["c_air", "e_verre", "1_fer"])

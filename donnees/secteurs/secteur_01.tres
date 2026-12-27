@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="DonneesSecteur" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="1_g5ujh"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_drone.tres" id="2_ve5du"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_pillard.tres" id="3_tlsat"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_ravageur.tres" id="4_5gqjq"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_leviathan.tres" id="5_jnbmy"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/amiral.tres" id="6_jntpn"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/fregate.tres" id="7_l0w2j"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/destroyer.tres" id="8_78ocp"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/corvette.tres" id="9_fohad"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_nid.tres" id="10_j38jy"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_secteur.gd" id="11_8ebno"]
+
+[resource]
+script = ExtResource("11_8ebno")
+nom = "Système de Brumaire"
+graine = 7
+flotte_solo = Array[ExtResource("1_g5ujh")]([ExtResource("6_jntpn")])
+flotte_flottille = Array[ExtResource("1_g5ujh")]([ExtResource("6_jntpn"), ExtResource("7_l0w2j"), ExtResource("7_l0w2j"), ExtResource("8_78ocp"), ExtResource("9_fohad"), ExtResource("9_fohad"), ExtResource("9_fohad")])
+nid = ExtResource("10_j38jy")
+garnison = Array[ExtResource("1_g5ujh")]([ExtResource("2_ve5du"), ExtResource("3_tlsat"), ExtResource("2_ve5du"), ExtResource("2_ve5du"), ExtResource("4_5gqjq"), ExtResource("2_ve5du"), ExtResource("3_tlsat"), ExtResource("2_ve5du")])
+assaut = Array[ExtResource("1_g5ujh")]([ExtResource("2_ve5du"), ExtResource("2_ve5du"), ExtResource("3_tlsat"), ExtResource("2_ve5du"), ExtResource("2_ve5du"), ExtResource("3_tlsat"), ExtResource("4_5gqjq"), ExtResource("2_ve5du")])
+boss = ExtResource("5_jnbmy")
+taille = 7000.0
+champs_asteroides = 13
+nebuleuses = 6
+epaves = 9

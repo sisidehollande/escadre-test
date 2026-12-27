@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Nez pointu"
+description = "Ferme l'avant. Fend la poussière et les ennuis."
+genre = 12
+valeur = 0.0
+masse = 2.0
+prix = 30
+porteuse = true
+solidite = 22.0
+manoeuvre = 2.0
+dessin = Array[String](["...SS...", "...AA...", "..aAAa..", "..aAAa..", ".aAAAAa.", ".aAAAAa.", "2aAAAAa2"])
+hauteurs = Array[String](["00011000", "00022000", "00233200", "00233200", "02344320", "02344320", "23444432"])

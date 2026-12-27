@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Traqueur à spores"
+comportement = 3
+modele = "res://modeles/bete_traqueur.vox"
+modele_patte = "res://modeles/bete_traqueur_patte.vox"
+butin = 0
+depouille = "i_biomasse"
+coque = 60.0
+vitesse = 140.0
+capteurs = 230.0
+distance = 14.0
+morsure = 2.4
+cadence_morsure = 1.6
+meute = 2
+nb_depouille = 2
+pattes = 8
+echelle = 1.1
+masse = 1.2

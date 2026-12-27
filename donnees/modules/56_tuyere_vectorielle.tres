@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Tuyère vectorielle"
+description = "Elle s'oriente : le vaisseau tourne beaucoup mieux."
+genre = 15
+valeur = 1.0
+masse = 2.0
+prix = 120
+manoeuvre = 14.0
+dessin = Array[String]([".2SS2.", ".SaaS.", "SaAAaS", "S3SS3S", "######"])
+hauteurs = Array[String](["022220", "033330", "233332", "233332", "333333"])

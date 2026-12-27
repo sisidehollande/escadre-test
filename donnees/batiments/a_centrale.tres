@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Centrale"
+description = "Gros générateur au cristal : trois fois plus de courant."
+role = 0
+modele = "res://modeles/centrale_cristal.vox"
+materiaux = {"a_alliage": 8, "9_cristal": 4}
+coque = 320.0
+energie = 32
+rayon_reseau = 280.0

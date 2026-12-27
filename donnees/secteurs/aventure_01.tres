@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesSecteur" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_secteur.gd" id="2"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_nid.tres" id="3"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_drone.tres" id="4"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/vorash_pillard.tres" id="5"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_rapace.tres" id="6"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_pilleur.tres" id="7"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_ecorcheur.tres" id="b1"]
+[ext_resource type="Resource" path="res://donnees/vaisseaux/bandit_casseur.tres" id="b2"]
+
+[resource]
+script = ExtResource("2")
+nom = "Système de Brumaire"
+taille = 15000.0
+hauteur = 2600.0
+epaisseur = 1.9
+mondes = true
+champs_asteroides = 9
+asteroides_par_champ = 9
+etalement = 1.7
+rochers_fond = 10
+nebuleuses = 9
+epaves = 14
+bonus_solo = 1.0
+nid = ExtResource("3")
+nombre_nids = 1
+garnison = Array[ExtResource("1")]([ExtResource("4"), ExtResource("4"), ExtResource("5"), ExtResource("4"), ExtResource("5")])
+assaut = Array[ExtResource("1")]([ExtResource("6"), ExtResource("b1"), ExtResource("7"), ExtResource("b1"), ExtResource("6"), ExtResource("b2")])

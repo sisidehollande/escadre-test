@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Vaisseau amiral"
+description = "Immense. Transporte d'autres vaisseaux, mais ne se pose pas sans astroport."
+largeur = 60
+longueur = 92
+echelle = 1.6
+pixels = 3200
+prix = 6000
+plan = "res://donnees/plans/6_souverain.json"
+coque = 1.4
+vitesse = 0.5
+virage = 0.55
+degats = 1.2
+soute = 2.0
+se_pose = false
+encombrement = 0

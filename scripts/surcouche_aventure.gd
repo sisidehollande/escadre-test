@@ -1,0 +1,318 @@
+## Dessins par-dessus l'espace en mode Aventure : viseur, faille, jauges, soute et repères.
+class_name SurcoucheAventure
+extends Surcouche
+
+func aventure() -> Aventure:
+	return partie as Aventure
+
+func _draw() -> void:
+	super()
+	var a := aventure()
+	if a == null or a.fini or not is_instance_valid(a.vaisseau):
+		return
+	Schema.parasites(self, size, 1.0 - minf(a.vaisseau.armature.rendement("2_optique"), lerpf(0.5, 1.0, a.vaisseau.armature.rendement("1_poste"))))
+	_jauges(a)
+	_soute(a)
+	_etat(a)
+	_bases()
+	if a.commandes.conduite:
+		_machines(a)
+
+func _panneau(r: Rect2, bord: Color) -> void:
+	draw_rect(r, Color(Jeu.FOND, 0.85))
+	draw_rect(Rect2(r.position + Vector2(0.5, 0.5), r.size - Vector2.ONE), bord, false, 1.0)
+
+func _largeur(t: String) -> float:
+	return Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+
+func _jauges(a: Aventure) -> void:
+	var v := a.vaisseau
+	var haut := 10.0 if v.fiche.furtivite > 0.0 else 0.0
+	var y := size.y - 76.0 - haut
+	_panneau(Rect2(6, y, 150, 58 + haut), Jeu.JOUEUR.darkened(0.3))
+	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
+	var alt := "%+d m" % int(v.hauteur)
+	_ecrire(alt, Vector2(150 - _largeur(alt), y + 10), Jeu.TEXTE if absf(v.hauteur) < v.plafond() - 60.0 else Jeu.ENNEMI)
+	var l := [["Coque", v.coque / v.coque_max, Jeu.VERT], ["Bouclier", v.bouclier / maxf(v.bouclier_max, 1.0), Jeu.JOUEUR],
+		["Oxygène", Profil.oxygene / a.reserves.oxygene, Color("b4f7f5")], ["Carburant", Profil.carburant / a.reserves.carburant, Jeu.ACCENT]]
+	if haut > 0.0:
+		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
+	for i in l.size():
+		var o := y + 21 + i * 10
+		var bas: bool = l[i][1] < 0.25 and i != 1 and i != 4
+		_ecrire(l[i][0], Vector2(11, o), Jeu.ENNEMI if bas and fmod(a.temps, 0.7) < 0.4 else Jeu.TEXTE_DOUX)
+		draw_rect(Rect2(72, o - 5, 78, 4), Color("05060f"))
+		draw_rect(Rect2(72, o - 5, roundf(78 * clampf(l[i][1], 0, 1)), 4), Jeu.ENNEMI if bas else l[i][2])
+
+## Schéma des organes, au-dessus de la soute.
+func _etat(a: Aventure) -> void:
+	var v := a.vaisseau
+	var h := 24.0 + Profil.cale.size() * 9.0
+	Schema.dessiner(self, Vector2(size.x - 116.0, size.y - 22.0 - h - Schema.TAILLE.y), v.armature, v.modele, v.repare, a.peut_reparer(), a.temps)
+
+## Les bases du joueur : stock, et compte à rebours quand des pillards arrivent.
+func _bases() -> void:
+	var y := 30.0
+	for id: String in Profil.colonies:
+		var c: Colonie = Profil.colonies[id]
+		if not c.active():
+			continue
+		var alerte := c.menace > 0.0
+		var t := "%s  %d/%d" % [c.fiche().nom, c.charge(), c.places()]
+		if alerte:
+			t = "%s : %d pillards dans %d s" % [c.fiche().nom, c.assaillants, ceili(c.menace)]
+		var w := _largeur(t) + 14.0
+		_panneau(Rect2(6, y, w + 4, 13), Jeu.ENNEMI if alerte else Jeu.BORD)
+		draw_rect(Rect2(10, y + 5, 4, 4), Jeu.ENNEMI if alerte else (Jeu.ACCENT if c.charge() >= c.places() else Jeu.VERT))
+		_ecrire(t, Vector2(17, y + 10), Jeu.ENNEMI if alerte else Jeu.TEXTE)
+		y += 15.0
+	# contrats en cours, au-dessus des jauges
+	y = size.y - (92.0 if partie.vaisseau.fiche.furtivite > 0.0 else 82.0)
+	for i in range(Profil.contrats.size() - 1, -1, -1):
+		var t := Contrats.suivi(Profil.contrats[i])
+		draw_rect(Rect2(6, y - 9, _largeur(t) + 14, 11), Color(Jeu.FOND, 0.75))
+		draw_rect(Rect2(9, y - 5, 3, 3), Jeu.ACCENT)
+		_ecrire(t, Vector2(16, y - 1), Jeu.TEXTE)
+		y -= 12.0
+
+func _soute(a: Aventure) -> void:
+	var lignes: Array = Profil.cale.keys()
+	var h := 24.0 + lignes.size() * 9.0
+	var x := size.x - 116.0
+	var y := size.y - 18.0 - h
+	_panneau(Rect2(x, y, 110, h), Jeu.BORD)
+	var n := Profil.charge()
+	var plein := n >= int(a.reserves.soute)
+	_ecrire("Soute", Vector2(x + 5, y + 10), Jeu.TEXTE_DOUX)
+	var t := "%d/%d" % [n, a.reserves.soute]
+	_ecrire(t, Vector2(x + 105 - _largeur(t), y + 10), Jeu.ENNEMI if plein else Jeu.TEXTE)
+	draw_rect(Rect2(x + 5, y + 14, 100, 4), Color("05060f"))
+	var k := x + 5.0
+	for id: String in lignes: # une bande de couleur par matière
+		var w := 100.0 * int(Profil.cale[id]) / float(a.reserves.soute)
+		draw_rect(Rect2(k, y + 14, w, 4), Profil.ressource(id).couleur)
+		k += w
+	for i in lignes.size():
+		var f := Profil.ressource(lignes[i])
+		var o := y + 27 + i * 9
+		draw_rect(Rect2(x + 5, o - 5, 4, 4), f.couleur)
+		_ecrire(f.nom, Vector2(x + 13, o), Jeu.TEXTE)
+		var q := str(int(Profil.cale[lignes[i]]))
+		_ecrire(q, Vector2(x + 105 - _largeur(q), o), Jeu.TEXTE)
+
+func _machines(a: Aventure) -> void:
+	if Reseau.actif() and Reseau.protege(a.vaisseau.position):
+		var z := "Zone protégée"
+		_ecrire(z, Vector2(roundf((size.x - _largeur(z)) * 0.5), size.y - 48), Color(Jeu.VERT, 0.85))
+	var l := a.postes()
+	var gauche := 162.0
+	var zone := size.x - gauche - 122.0
+	var noms := l.map(func(p: Dictionary) -> String: return p.nom)
+	var besoin: float = noms.reduce(func(t: float, n: String) -> float: return t + _largeur(n) + 22.0, 0.0)
+	var rangs := [noms] if besoin <= zone + 20.0 else [noms.slice(0, noms.size() / 2), noms.slice(noms.size() / 2)] # un géant a deux rangées de postes
+	var i := 0
+	for k in rangs.size():
+		var places := Jeu.ranger_postes(rangs[k], gauche, zone)
+		for q in places:
+			var foreuse: bool = l[i].outil == Aventure.Outil.FOREUSE
+			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 36 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
+				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT)
+			i += 1
+	if a.vaisseau.escadrille:
+		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 32 - rangs.size() * 20))
+	# seulement ce qui ne se devine pas, et seulement si le vaisseau peut le faire
+	var aide := ["E turbo", "C regarder autour", "Espace, Ctrl monter, descendre"]
+	if a.vaisseau.fiche.furtivite > 0.0:
+		aide.append("X furtif")
+	if a.vaisseau.escadrille:
+		aide.append("T drones")
+	if a.vaisseau != a.principal:
+		aide.append("L apponter")
+	elif Profil.pont() > 0:
+		aide.append("L lancer (%d)" % a.a_quai().size())
+	if a.en_vol.size() > 1:
+		aide.append("Tab changer")
+	var ligne := "   ".join(aide)
+	_ecrire(ligne, Vector2(roundf((size.x - _largeur(ligne)) * 0.5), size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
+
+func _croix(c: Vector2, t: Color, e := 5) -> void:
+	for q in [Vector2(-e - 3, 0), Vector2(e, 0), Vector2(0, -e - 3), Vector2(0, e)]:
+		draw_rect(Rect2(c + q, Vector2(4, 1) if q.y == 0 else Vector2(1, 4)), t)
+
+## Viseur, et ce que la machine choisie peut faire.
+func _cockpit(_v: Vaisseau) -> void:
+	var a := aventure()
+	var c := _viseur()
+	_nez(a.vaisseau)
+	match a.outil:
+		Aventure.Outil.FOREUSE:
+			_croix(c, Jeu.VERT if a.sur_faille else (Jeu.ACCENT if not a.vise.is_empty() else Jeu.TEXTE), 3 if a.sur_faille else 5)
+			if not a.vise.is_empty():
+				_roche(a)
+		Aventure.Outil.CANONS:
+			_canons(a.vaisseau, c)
+		Aventure.Outil.DRONES:
+			var e := a.ennemi_vise(a.camera.oeil_visee(), a.camera.direction_visee())
+			_croix(c, Jeu.ENNEMI if e else (Jeu.ACCENT if not a.vise.is_empty() else Jeu.JOUEUR), 6)
+			if e:
+				draw_rect(Rect2(_ecran(e.position) - Vector2(9, 9), Vector2(19, 19)), Jeu.JOUEUR, false, 1.0)
+			var quoi := "Attaquer" if e else ("Miner" if not a.vise.is_empty() else "")
+			_ecrire(quoi, c + Vector2(-_largeur(quoi) * 0.5, 26).round(), Jeu.JOUEUR)
+		_:
+			_croix(c, Color("9d78f2"))
+			draw_arc(c, 34, 0, TAU, 32, Color("9d78f2", 0.35), 1.0)
+			_harpon(a, c)
+	if a.bilan.scanner > 0.0:
+		_scanner(a)
+	_furtif(a.vaisseau, c)
+
+## Camouflé : cadre discret, et alerte quand un ennemi est assez près pour voir le vaisseau.
+func _furtif(v: Vaisseau, c: Vector2) -> void:
+	if not v.furtif:
+		return
+	var vu := false
+	var proche := false
+	for e: Vaisseau in partie.flottes[1]:
+		var l := e.position.distance_to(v.position) - v.demi_long
+		vu = vu or l < Vaisseau.DISTANCE_REPERAGE
+		proche = proche or l < Vaisseau.DISTANCE_REPERAGE * 1.8
+	var t := Jeu.ENNEMI if vu else (Jeu.ACCENT if proche else Color("46c8ee"))
+	for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var p: Vector2 = c + s * Vector2(46, 30)
+		draw_rect(Rect2(p - Vector2(9 if s.x > 0 else 0, 0), Vector2(10, 1)), t)
+		draw_rect(Rect2(p - Vector2(0, 9 if s.y > 0 else 0), Vector2(1, 10)), t)
+	var texte := "Repéré !" if vu else ("Trop près" if proche else "Furtif")
+	_ecrire(texte, c + Vector2(-_largeur(texte) * 0.5, -36).round(), t)
+
+## Ce que le harpon peut accrocher, et la longueur du câble quand il tient quelque chose.
+func _harpon(a: Aventure, c: Vector2) -> void:
+	var r := a.recolte
+	var o := r.prise
+	if o.is_empty() and r.harpon == Recolte.Harpon.RANGE:
+		o = r.viser(a.camera.oeil_visee(), a.camera.direction_visee(), a.bilan.grappin)
+	var texte := "Lancer le harpon" if r.harpon == Recolte.Harpon.RANGE else ""
+	if not o.is_empty():
+		var nom: String = "%s x%d" % [Profil.ressource(o.id).nom, o.n] if o.has("n") else "Épave"
+		texte = nom if r.prise.is_empty() else "%s  câble %d" % [nom, int(r.longueur)]
+		if not a.camera.is_position_behind(o.pos):
+			var e := _ecran(o.pos)
+			for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				draw_rect(Rect2(e + s * 8.0 - Vector2(3 if s.x > 0 else 0, 0), Vector2(4, 1)), Color("9d78f2"))
+				draw_rect(Rect2(e + s * 8.0 - Vector2(0, 3 if s.y > 0 else 0), Vector2(1, 4)), Color("9d78f2"))
+	_ecrire(texte, c + Vector2(-_largeur(texte) * 0.5, -42).round(), Color("c9b4ff"))
+
+func _roche(a: Aventure) -> void:
+	var r := a.terrain.rochers[a.vise.id]
+	var f := Profil.ressource(r.matiere)
+	var p: Vector3 = r.pos + r.faille * r.rayon * 0.97
+	var e := _ecran(p)
+	if a.vise.a_portee:
+		var t := 6.0 + sin(a.temps * 9.0) * 1.5
+		var c := Color("ffe795") if not a.sur_faille else Jeu.VERT
+		draw_colored_polygon(PackedVector2Array([e + Vector2(0, -t), e + Vector2(t, 0), e + Vector2(0, t), e + Vector2(-t, 0)]), Color(c, 0.45))
+		draw_polyline(PackedVector2Array([e + Vector2(0, -t - 2), e + Vector2(t + 2, 0), e + Vector2(0, t + 2), e + Vector2(-t - 2, 0), e + Vector2(0, -t - 2)]), c, 1.0)
+	var c2 := (size * 0.5).round()
+	var texte := "%s %d" % [f.nom, ceili(r.stock)]
+	if not a.vise.a_portee:
+		texte += "  trop loin"
+	_ecrire(texte, c2 + Vector2(-_largeur(texte) * 0.5, 26).round(), f.couleur if f.couleur.get_luminance() > 0.15 else f.couleur.lightened(0.4))
+
+## Le scanner nomme le minerai des astéroïdes proches.
+func _scanner(a: Aventure) -> void:
+	for r in a.terrain.rochers:
+		if r.rayon > 0.0 and r.has("matiere") and r.pos.distance_to(a.vaisseau.position) < a.bilan.scanner and not a.camera.is_position_behind(r.pos):
+			var e := _ecran(r.pos)
+			if Rect2(Vector2(6, 40), size - Vector2(12, 120)).has_point(e):
+				var f := Profil.ressource(r.matiere)
+				draw_rect(Rect2(e - Vector2(2, 2), Vector2(4, 4)), f.couleur)
+				if f.prix >= 10:
+					_ecrire(f.nom, e + Vector2(5, 3), f.couleur.lightened(0.2))
+
+func _indicateurs() -> void:
+	_etiquettes.clear()
+	_noms.clear()
+	var a := aventure()
+	_zone_descente()
+	if a.evenement == Aventure.Evenement.IONIQUE: # le radar ne voit plus rien
+		return
+	for c in a.comptoirs:
+		var teinte := Jeu.ACCENT if c.fiche.mobile else Jeu.VERT
+		_indicateur(c.pos, teinte, c.fiche.nom)
+		var e := _ecran(c.pos + Vector3.UP * 60.0)
+		if not a.camera.is_position_behind(c.pos) and Rect2(Vector2(20, 40), size - Vector2(40, 130)).has_point(e):
+			_nommer(c.fiche.nom, e, Color(teinte, 0.4) if a.terrain.cache_par_monde(a.camera.global_position, c.pos) else teinte) # pâle : il est derrière une planète
+	for id: String in a.balises: # nos bases, sur leur planète
+		var b: Node3D = a.balises[id]
+		var nom := "Base de %s" % Profil.colonies[id].fiche().nom
+		var tete := b.position + Vector3.UP * 300.0
+		var alerte: bool = Profil.colonies[id].menace > 0.0
+		var teinte := Jeu.ENNEMI if alerte else Balise.COULEUR
+		_indicateur(tete, teinte, nom)
+		if not a.camera.is_position_behind(b.position) and not a.terrain.cache_par_monde(a.camera.global_position, tete):
+			for p in [b.position, tete]:
+				var e := _ecran(p)
+				if Rect2(Vector2(20, 30), size - Vector2(40, 120)).has_point(e):
+					Balise.icone(self, e + Vector2(0, -8), teinte)
+					_nommer(nom, e - Vector2(0, 14), teinte)
+					break
+	for v in a.amis:
+		_indicateur(v.position, Jeu.JOUEUR, Reseau.pseudo_de(v.jumeau.peer))
+	for v: Vaisseau in a.flottes[1]:
+		if v.jumeau and not v.jumeau.pnj and v.repere:
+			_indicateur(v.position, Jeu.ENNEMI, Reseau.pseudo_de(v.jumeau.peer))
+	for n in a.nids:
+		if n.repere:
+			_indicateur(n.position, Jeu.ENNEMI, "NID")
+	for d in a.drones_en_vol():
+		var e := _ecran(d.position)
+		if not a.camera.is_position_behind(d.position) and Rect2(Vector2.ZERO, size).has_point(e):
+			draw_rect(Rect2(e + Vector2(-1, -9), Vector2(3, 1)), d.fiche.couleur)
+			draw_rect(Rect2(e + Vector2(0, -8), Vector2(1, 1)), d.fiche.couleur)
+	for b in a._bandits:
+		if is_instance_valid(b):
+			_indicateur(b.position, Jeu.ENNEMI, "BANDIT")
+
+## Au volant, les lieux hors de vue s'affichent sur les côtés : du côté où il faut tourner.
+func _indicateur(p: Vector3, c: Color, nom: String) -> void:
+	var a := aventure()
+	if a.commandes.conduite == null:
+		super(p, c, nom)
+		return
+	if not a.camera.is_position_behind(p) and Rect2(Vector2.ZERO, size).has_point(a.camera.unproject_position(p)):
+		return
+	if a.vaisseau.armature.hors_service("3_radar"): # sans radar, plus de repères au bord de l'écran
+		return
+	var d := p - a.vaisseau.position
+	var tour := angle_difference(a.vaisseau.visee, atan2(-d.x, -d.z))
+	var droite := tour < 0.0
+	var vertical := 0 if absf(d.y) < maxf(90.0, Vector2(d.x, d.z).length() * 0.18) else int(signf(d.y)) # il faudra aussi monter ou descendre
+	if absf(tour) < 0.6: # en face, mais au-dessus ou au-dessous de l'image
+		var haut := d.normalized().y > a.camera.direction_visee().y
+		var o := Vector2(clampf(size.x * 0.5 - tour * size.x * 0.6, 150.0, size.x - 150.0), 30.0 if haut else size.y - 92.0).round()
+		if haut:
+			o.x = clampf(o.x, 210.0, size.x - 190.0) # entre les bases et la carte
+		elif absf(o.x - size.x * 0.5) < 130.0: # le vaisseau est là
+			o.x = size.x * 0.5 + (130.0 if tour <= 0.0 else -130.0)
+		while _etiquettes.any(func(r: Rect2) -> bool: return r.has_point(o)):
+			o.y += 11.0 if haut else -11.0
+		_etiquettes.append(Rect2(o - Vector2(60, 5), Vector2(120, 10)))
+		var t2 := "%s %d" % [nom, int(d.length() / 10.0)]
+		_ecrire(t2, o + Vector2(-roundf(_largeur(t2) * 0.5), 0), c)
+		_pointe(o + Vector2(_largeur(t2) * 0.5 + 7, -3), 1 if haut else -1, c)
+		return
+	var y := 118.0
+	while _etiquettes.any(func(r: Rect2) -> bool: return r.has_point(Vector2(1.0 if droite else 0.0, y))):
+		y += 12.0
+	_etiquettes.append(Rect2(0.5 if droite else -0.5, y - 5, 1.0, 10))
+	var t := "%s %d" % [nom, int(d.length() / 10.0)]
+	var x := size.x - 14.0 if droite else 8.0
+	var s := 1.0 if droite else -1.0
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 3 + s * 4, y - 3), Vector2(x + 3 - s * 2, y - 7), Vector2(x + 3 - s * 2, y + 1)]), c)
+	_ecrire(t, Vector2(x - 6 - _largeur(t) if droite else x + 12, y), c)
+	if vertical != 0:
+		_pointe(Vector2(x - 14 - _largeur(t) if droite else x + 18 + _largeur(t), y - 3), vertical, c)
+
+## Petit triangle : 1 = plus haut, -1 = plus bas.
+func _pointe(p: Vector2, sens: int, c: Color) -> void:
+	p = p.round()
+	draw_colored_polygon(PackedVector2Array([p + Vector2(0, -3 * sens), p + Vector2(3, 2 * sens), p + Vector2(-3, 2 * sens)]), c)

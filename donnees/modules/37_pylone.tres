@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Pylône"
+description = "Bras qui écarte un moteur ou une arme du fuselage."
+genre = 12
+valeur = 0.0
+masse = 1.5
+prix = 20
+porteuse = true
+solidite = 14.0
+dessin = Array[String](["2aaaaaa2", "SAAAAAAS", "SAAAAAAS", "2aaaaaa2"])
+hauteurs = Array[String](["11222211", "22333322", "22333322", "11222211"])

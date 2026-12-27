@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Étincelle"
+description = "Petit propulseur. Laisse le vide derrière lui."
+genre = 0
+valeur = 100.0
+masse = 4.0
+prix = 90
+dessin = Array[String](["3553", "5225", "5*25", "3223", "####"])
+hauteurs = Array[String](["1221", "2332", "2332", "2332", "2222"])

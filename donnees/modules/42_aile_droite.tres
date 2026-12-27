@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Aile droite"
+description = "Aile longue et fine : le plus de manœuvre."
+genre = 13
+valeur = 18.0
+masse = 6.0
+prix = 160
+porteuse = true
+solidite = 26.0
+dessin = Array[String](["SSaaaaaaaaaaa", "SAAAAAAAAAAAA", "SAAA5AAAA5AAA", "SaaaaaaaaaaAA", "S.........aaa"])
+hauteurs = Array[String](["1111111112222", "1122222222233", "1122322223233", "1111111111222", "1000000000111"])

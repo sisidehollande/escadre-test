@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="DonneesArmature" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_armature.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+penetration = 9.0
+penetration_par_degat = 0.9
+tir_coque = 0.8
+choc_rayon = 0.55
+choc_organes = 3.4
+choc_coque = 0.3
+choc_coque_ennemi = 0.95
+choc_laisse = 0.08
+choc_mortel_sous = 0.0
+poussee_secours = 0.2
+embardee = 26.0
+descente_en_panne = 26.0
+fuite_carburant = 1.1
+fuite_oxygene = 0.9
+feu_duree = 9.0
+feu_organe = 0.07
+feu_coque = 0.008
+vitesse_max = 35.0
+sans_ferraille = 0.5
+avec_ferraille = 0.85
+duree_extincteur = 1.0

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Passerelle"
+description = "Grand poste pour équipage nombreux. Beaucoup d'air."
+genre = 11
+valeur = 90.0
+masse = 12.0
+prix = 290
+porteuse = true
+solidite = 70.0
+dessin = Array[String](["....aAAAAa....", "..aaAAAAAAaa..", ".aAcCcCCcCcAa.", ".aCcCcCCcCcCa.", "aaAAAAAAAAAAaa", "aA*AAaaaaAA*Aa", "SaAAa5555aAAaS", "SaAAa5ww5aAAaS", "aaAAa5555aAAaa", "22333333333322"])
+hauteurs = Array[String](["00002222220000", "00223333332200", "02344444444320", "02344444444320", "23455555555432", "23455666655432", "23455777755432", "23455777755432", "23455666655432", "23333333333332"])

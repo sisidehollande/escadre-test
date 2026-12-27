@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Soute"
+court = "Soute"
+panne = "Une partie du chargement part à la dérive."
+couleur = Color(0.5569, 0.4667, 0.3882, 1)
+genres = Array[String](["SOUTE"])
+essentiel = false
+place = Vector3(0.0, -0.1, 0.0)
+taille = Vector3(0.2, 0.3, 0.15)
+solidite = 0.3
+arret = 0.6
+feu = 0.0
+explosion = 0.0
+urgence = 9
+duree = 4.0
+prix = 20

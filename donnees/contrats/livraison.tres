@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 0
+titre = "Livrer {n} {cible}"
+texte = "Les réserves baissent. Rapporte {n} unités de {cible} avant que les gens ne comptent les jours."
+quantite = Vector2i(14, 26)
+prime = 40
+prime_unite = 1.7
+poids = 16

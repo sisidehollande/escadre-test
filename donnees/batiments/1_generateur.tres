@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1_rmxet"]
+
+[resource]
+script = ExtResource("1_rmxet")
+nom = "Générateur"
+description = "Donne du courant aux bâtiments proches."
+coque = 220.0
+rayon_reseau = 230.0
+materiaux = {"1_fer": 8}

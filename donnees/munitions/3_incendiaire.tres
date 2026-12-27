@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesMunition" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_munition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Incendiaire"
+description = "Met le feu pendant 3 s. Dégâts directs -20 %."
+prix = 320
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+degats = 0.8
+brulure = 6.0

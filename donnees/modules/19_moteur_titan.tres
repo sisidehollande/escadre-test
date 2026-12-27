@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Titan"
+description = "Propulseur géant, pour vaisseau amiral."
+genre = 0
+valeur = 950.0
+masse = 42.0
+prix = 950
+dessin = Array[String](["...3333...", "..355553..", ".35444453.", "3542**2453", "354*22*453", "3542222453", "3o422224o3", "3o422224o3", "3544444453", "3322222233", "##########"])
+hauteurs = Array[String](["0002222000", "0023333200", "0234444320", "2344444432", "2344444432", "2344444432", "2444444442", "2444444442", "2344444432", "2333333332", "3333333333"])

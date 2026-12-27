@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="DonneesSons" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_sons.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+bruitages = 0.75
+interface = 0.45
+musique = 0.45
+niveaux = Dictionary[String, float]({
+"achat": 0.90,
+"alerte": 0.55,
+"arc": 0.60,
+"bouclier": 0.70,
+"bouclier_perdu": 0.55,
+"canon": 0.55,
+"canon_lourd": 0.55,
+"canon_rapide": 0.62,
+"charge": 0.60,
+"chute": 0.70,
+"collision": 0.50,
+"dard": 0.60,
+"defaite": 0.60,
+"descente": 0.60,
+"drone": 0.60,
+"explosion": 0.50,
+"explosion_grosse": 0.46,
+"flamme": 0.80,
+"forage": 0.70,
+"frole": 0.60,
+"furtif": 0.80,
+"furtif_fin": 0.80,
+"grenaille": 0.60,
+"grogne": 0.50,
+"impact": 0.42,
+"lance": 0.42,
+"largage": 0.80,
+"laser": 0.85,
+"missile": 0.75,
+"morsure": 0.70,
+"pas": 0.55,
+"plasma": 0.60,
+"prise": 0.80,
+"propulseur": 0.90,
+"radio": 0.70,
+"rail": 0.45,
+"recolte": 0.80,
+"refus": 0.70,
+"saut": 0.70,
+"seisme": 0.50,
+"sonar": 0.70,
+"treuil": 0.60,
+"turbo": 0.60,
+"victoire": 0.60
+})
+sons_interface = Array[String](["clic", "ordre", "refus", "achat", "recolte", "alerte", "victoire", "defaite", "radio", "sonar"])
+fatigue = 0.7
+plafond = -14.0

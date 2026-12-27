@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/paria_fusil.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Paria"
+comportement = 4
+modele = "res://modeles/paria.vox"
+modele_patte = "res://modeles/paria_jambe.vox"
+pattes = 2
+coque = 22.0
+vitesse = 46.0
+capteurs = 175.0
+distance = 120.0
+butin = 8
+depouille = "5_ferraille"
+echelle = 1.15
+peureux = true
+cri = ""
+meute = 3
+arme = ExtResource("2")
+masse = 0.3

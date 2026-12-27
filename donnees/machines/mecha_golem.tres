@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_npt6m"]
+
+[resource]
+script = ExtResource("1_npt6m")
+nom = "Golem"
+ia = "Pilote"
+genre = 1
+description = "Mécha porteur, soute énorme. Capacité : répare machines et bâtiments."
+modele = "res://modeles/mecha_golem.vox"
+couleur = Color(0.40784314, 0.7607843, 0.34509805, 1)
+cout = 75
+minage = 4.5
+soute = 180.0
+propulseurs = 0.7
+coque = 240.0
+vitesse = 22.0
+energie = 240.0
+capacite = 3
+recharge_capacite = 35.0
+rayon_capacite = 170.0
+arme = "sol_roquettes"
+armes_serie = Array[String](["sol_roquettes", "sol_impulsion", "sol_grenades"])
+montage = Vector3(-1.05, 0.85, 0)
+emplacements = 4
+masse = 14.0

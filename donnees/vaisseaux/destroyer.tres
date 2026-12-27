@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_p1vl1"]
+[ext_resource type="Resource" path="res://donnees/armes/canon.tres" id="2_fjef3"]
+[ext_resource type="Resource" path="res://donnees/armes/torpilles.tres" id="3_cb30b"]
+[ext_resource type="Resource" path="res://donnees/armes/laser.tres" id="4_61lvb"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="5_3bdtt"]
+
+[resource]
+script = ExtResource("5_3bdtt")
+nom = "Destroyer"
+description = "Torpilles à longue portée, coque fragile. Capacité : salve de dix torpilles."
+modele = "res://modeles/destroyer.vox"
+conduite = 2
+coque = 360.0
+regen_bouclier = 11.0
+vitesse = 70.0
+acceleration = 34.0
+virage = 40.0
+capteurs = 850.0
+armes = Array[ExtResource("1_p1vl1")]([ExtResource("2_fjef3"), ExtResource("3_cb30b"), ExtResource("3_cb30b"), ExtResource("4_61lvb")])
+capacite = 4
+cout = 160

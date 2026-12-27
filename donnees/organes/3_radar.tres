@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Radar"
+court = "Radar"
+panne = "Plus de carte ni de repères au bord de l'écran."
+couleur = Color(0.4078, 0.7608, 0.3451, 1)
+genres = Array[String](["SCANNER"])
+essentiel = true
+place = Vector3(0.0, 0.5, -0.18)
+taille = Vector3(0.12, 0.22, 0.06)
+solidite = 0.13
+arret = 0.25
+feu = 0.0
+explosion = 0.0
+urgence = 7
+duree = 4.0
+prix = 30

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Forteresse"
+description = "Bouclier de très grand vaisseau."
+genre = 5
+valeur = 520.0
+masse = 38.0
+prix = 2200
+dessin = Array[String](["..2*22*2..", ".2*25522*.", "2*55cc5522", "*25c**c52*", "25c****c52", "25c****c52", "*25c**c52*", "2255cc55*2", ".*22552*2.", "..2*22*2.."])
+hauteurs = Array[String](["0022222200", "0222442220", "2244554422", "2245665422", "2456666542", "2456666542", "2245665422", "2244554422", "0222442220", "0022222200"])

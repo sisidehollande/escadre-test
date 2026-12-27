@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Moteur"
+court = "Moteur"
+panne = "Moins de poussée. Un moteur mort d'un seul côté fait dévier le vaisseau."
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+genres = Array[String](["MOTEUR", "CHAMBRE"])
+essentiel = false
+place = Vector3(0.0, 0.0, 0.8)
+taille = Vector3(0.2, 0.4, 0.12)
+solidite = 0.26
+arret = 0.6
+feu = 0.35
+explosion = 0.0
+urgence = 0
+duree = 6.0
+prix = 55

@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Colosse"
+description = "Une ville de guerre. Hérissé de canons, porte une escadrille entière, ne quitte jamais l'orbite."
+largeur = 96
+longueur = 140
+echelle = 2.4
+pixels = 9500
+prix = 24000
+plan = "res://donnees/plans/c_colosse.json"
+coque = 2.2
+vitesse = 0.2
+virage = 0.3
+degats = 1.3
+soute = 1.2
+se_pose = false
+orbite_seulement = true
+encombrement = 0

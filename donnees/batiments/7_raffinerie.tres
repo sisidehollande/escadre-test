@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Raffinerie"
+description = "Transforme les matières du stock en produits plus chers ou plus utiles."
+role = 6
+modele = "res://modeles/raffinerie.vox"
+materiaux = {"1_fer": 18, "3_cobalt": 4}
+coque = 260.0
+energie = -5
+rayon_reseau = 90.0

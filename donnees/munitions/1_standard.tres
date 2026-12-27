@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="DonneesMunition" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_munition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Standard"
+description = "Sans avantage ni défaut."
+colore = false

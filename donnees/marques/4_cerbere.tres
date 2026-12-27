@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesMarque" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_marque.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Cerbère"
+logo = "C3"
+devise = "Trois têtes, zéro excuse"
+description = "Fournisseur des armées. Armes, blindages et boucliers."
+genres = Array[int]([1, 5, 18, 12, 11, 13, 17, 20])
+claire = 38
+sombre = 37
+accent = 31
+prix = 1.45
+masse = 1.15
+valeur = 1.2
+solidite = 1.35
+degats = 1.25

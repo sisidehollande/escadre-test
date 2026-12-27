@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Canon titan"
+modele = "res://modeles/tourelle_titan.vox"
+taille = 1.25
+bouche = 30.0
+ecart_canons = 10.0
+degats = 120.0
+cadence = 5.5
+rafale = 3
+portee = 780.0
+zone = 34.0
+vitesse_projectile = 560.0
+dispersion = 0.6
+vitesse_rotation = 28.0
+couleur = Color(1, 0.90588236, 0.58431375, 1)
+longueur = 22.0
+epaisseur = 4.6
+son = "canon_lourd"

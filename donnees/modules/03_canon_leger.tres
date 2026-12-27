@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/canon_rapide.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Mitrailleur"
+description = "Tirs rapides, courte portée."
+genre = 1
+valeur = 0.0
+masse = 3.0
+prix = 120
+arme = ExtResource("2")
+dessin = Array[String](["242", "4T4", "242"])
+hauteurs = Array[String](["111", "111", "111"])

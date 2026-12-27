@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Générateur de bouclier"
+court = "Bouclier"
+panne = "Plus de bouclier."
+couleur = Color(0.1098, 0.5255, 0.7686, 1)
+genres = Array[String](["BOUCLIER"])
+essentiel = false
+place = Vector3(0.0, 0.2, 0.1)
+taille = Vector3(0.14, 0.3, 0.08)
+solidite = 0.2
+arret = 0.4
+feu = 0.0
+explosion = 0.0
+urgence = 6
+duree = 5.0
+prix = 45

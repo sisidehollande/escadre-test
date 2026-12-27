@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesComptoir" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_comptoir.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Arche Vendémiaire"
+description = "Des serres en rotation nourrissent les autres habitats. On y sent la terre mouillée."
+place = Vector2(-0.8, -0.28)
+hangar = true
+prix = {"i_biomasse": 2.2, "7_spores": 1.4, "2_glace": 1.8, "e_verre": 1.5, "4_or": 0.7, "6_soufre": 1.4}
+population = 11700
+modele = "res://modeles/habitat_cylindre.vox"
+echelle = 1.95
+axe = Vector3(0, 0, 1)
+rotation_par_s = 0.008
+besoins = Array[String](["i_biomasse", "7_spores", "e_verre", "6_soufre"])
+contact = "Mère Solange"
+paroles = Array[String](["On a sauvé onze variétés de blé. La douzième est restée à Valverte.", "Les bêtes d'en bas ne sont pas méchantes. Elles sont chez elles.", "Goûte cette tomate. Voilà, maintenant tu comprends pourquoi on se bat."])

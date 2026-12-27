@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/grenaille.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Dispersion"
+description = "Neuf plombs à la fois. Pour le combat rapproché."
+masse = 5.0
+prix = 220
+dessin = Array[String](["2662", "3T33", "3443", "2222"])
+hauteurs = Array[String](["1221", "2222", "2222", "1111"])

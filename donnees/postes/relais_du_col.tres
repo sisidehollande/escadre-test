@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Relais du Col"
+histoire = "L'antenne tourne encore. Plus personne ne lui répond."
+place = Vector2(-0.72, -0.55)
+plan = Array[String](["R.X.", ".MOE", "XG..", "F..R"])
+tanniere = "givreur"
+journaux = Array[String](["Le vent couvre tout. On a baissé la radio pour ne plus l'entendre."])

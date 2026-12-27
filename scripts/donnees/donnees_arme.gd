@@ -1,0 +1,61 @@
+## Fiche d'une arme. Pour en créer une : duplique un fichier de donnees/armes/ et change ses valeurs.
+class_name DonneesArme
+extends Resource
+
+## ARC : éclair qui saute d'une cible à l'autre.
+enum Type { PROJECTILE, RAYON, MISSILE, ARC }
+
+@export var nom := "Arme"
+@export var type := Type.PROJECTILE
+## Modèle voxel de la tourelle.
+@export_file("*.vox") var modele := "res://modeles/tourelle_canon.vox"
+## Taille de l'arme montée sur un vaisseau.
+@export var taille := 1.0
+## Distance du centre de la tourelle au bout du canon, et écart entre les canons d'une tourelle double ou triple.
+@export var bouche := 8.0
+@export var ecart_canons := 0.0
+
+@export_group("Puissance")
+@export var degats := 10.0
+## Temps entre deux tirs, en secondes.
+@export var cadence := 1.0
+## Nombre de coups tirés d'affilée à chaque tir.
+@export var rafale := 1
+@export var portee := 300.0
+## Multiplicateur de dégâts contre les boucliers (1 = normal).
+@export var contre_bouclier := 1.0
+## Multiplicateur de dégâts contre la coque.
+@export var contre_coque := 1.0
+
+## Projectiles tirés en même temps (chevrotine).
+@export var plombs := 1
+## Rayon de l'explosion à l'impact. 0 = pas d'explosion.
+@export var zone := 0.0
+## Nombre de cibles traversées. Pour un arc : nombre de rebonds.
+@export var perce := 0
+## Dégâts par seconde du feu laissé sur la cible, pendant 3 secondes.
+@export var brulure := 0.0
+## Secondes pendant lesquelles la cible est ralentie, moteurs et tourelles.
+@export var ionisation := 0.0
+
+@export_group("Achat")
+@export_multiline var description := ""
+@export var prix := 0
+
+@export_group("Comportement")
+## Vitesse de chute (lance-grenades). 0 = tout droit.
+@export var chute := 0.0
+## Vitesse du projectile (inutile pour un rayon).
+@export var vitesse_projectile := 420.0
+## Imprécision en degrés.
+@export var dispersion := 1.5
+## Vitesse de rotation de la tourelle, en degrés par seconde.
+@export var vitesse_rotation := 150.0
+
+@export_group("Apparence")
+@export var couleur := Color("46c8ee")
+## Longueur et épaisseur du tir à l'écran.
+@export var longueur := 9.0
+@export var epaisseur := 1.4
+## Nom du son (fichier du dossier sons/, sans .wav).
+@export var son := "canon"

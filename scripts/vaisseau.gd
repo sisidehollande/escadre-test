@@ -1,0 +1,941 @@
+## Un vaisseau, joueur ou ennemi. Ses statistiques viennent de sa fiche (donnees/vaisseaux/).
+class_name Vaisseau
+extends Node3D
+
+signal detruit(v: Vaisseau)
+
+enum Ordre { AUCUN, ALLER, ATTAQUER }
+enum Role { AUCUN, GARDE, ASSAUT }
+
+const JOUEUR := 0
+const ENNEMI := 1
+## Altitude maximale, au-dessus et au-dessous du plan de jeu.
+const COULEUR_MOTEUR := [Color("46c8ee"), Color("f2564b")]
+
+var partie: Partie
+var fiche: DonneesVaisseau
+var camp := JOUEUR
+var vivant := true
+var groupe := 0
+
+# état
+var coque := 1.0
+var coque_max := 1.0
+var bouclier := 0.0
+var bouclier_max := 0.0
+var bonus_degats := 1.0
+var bonus_moteur := 1.0
+var recharge := 0.0           ## temps avant de pouvoir réutiliser la capacité
+var boost := 0.0              ## temps de postcombustion restant
+var lance_charge := 0.0       ## temps avant le tir de la lance (0 = rien en cours)
+var lance_dir := Vector3.FORWARD
+var repere := true            ## vu par les capteurs du joueur
+var dans_nebuleuse := false
+
+# mouvement
+var vel := Vector3.ZERO
+var altitude := 0.0           ## altitude demandée
+var hauteur := 0.0            ## altitude actuelle
+var _vit_y := 0.0
+var _tangage := 0.0
+var cap := 0.0                ## angle du nez ; 0 = vers le haut de la carte
+var demi_long := 20.0
+var demi_large := 8.0
+var demi_haut := 5.0
+var portee_choc2 := 900.0
+var portee_combat := 250.0
+
+# conduite directe par le joueur (touche V)
+var conduit := false
+var croisiere := 1.0        ## multiplie la vitesse quand on file droit, loin de tout (voir aventure.gd)
+var manette := Vector2.ZERO
+var visee := 0.0
+var visee_haut := 0.0
+
+# tir à la main (mode Aventure)
+var tir_manuel := false
+var gachette := false
+var armes_en_main := ""      ## armes tenues à la main : un nom, ou vide pour toutes
+var point_tir := Vector3.ZERO
+var cible_tir: Vaisseau     ## ennemi sous le viseur, ou null : chaque canon anticipe sa course
+var montee := 0.0           ## propulseurs verticaux, de -1 à 1
+var _dit_plafond := 0.0
+## Ennemi qui menace sans tirer.
+var pacifique := false
+## Effets laissés par certaines armes.
+var ionise := 0.0
+var feu := 0.0
+var _feu_dps := 0.0
+
+## Mode furtif : plus près que cette distance, un ennemi voit quand même le vaisseau.
+const DISTANCE_REPERAGE := 120.0
+## Le premier tir en sortant du camouflage fait plus mal, pendant ce nombre de secondes.
+const DUREE_SURPRISE := 1.6
+const BONUS_SURPRISE := 1.6
+var furtif := false
+var camouflage := 1.0         ## réserve, de 0 à 1
+var surprise := 0.0
+var _voile := 0.0             ## fondu à l'écran, de 0 à 1
+
+## Jeu à plusieurs : ce vaisseau est simulé chez un autre joueur, on n'en montre que le double (voir reseau.gd).
+var jumeau: Jumeau
+var dernier_tireur := 0       ## numéro du joueur qui nous a touchés en dernier
+var temps_tireur := -99.0
+
+var escadrille: Escadrille
+var _repos_choc := 0.0
+var _vu_la := Vector3.ZERO    ## dernière position connue de sa cible
+
+# ordres
+var ordre := Ordre.AUCUN
+var destination := Vector3.ZERO
+var cap_final := INF
+var cible: Vaisseau
+var poste := Vector3.ZERO      ## endroit où revenir après une riposte
+var role := Role.AUCUN
+var allure_max := INF         ## vitesse commune quand plusieurs vaisseaux partent ensemble
+var _riposte := false
+
+var armature: Armature        ## ses organes : moteurs, radar, réservoirs... (voir armature.gd)
+var repare := false           ## l'équipage répare (touche H)
+var _alerte_panne := 0.0
+var _mat_tourelles: ShaderMaterial
+var _boucliers := 0.0         ## bouclier max quand tout marche
+
+var tourelles: Array[Tourelle] = []
+var modele: LecteurVox.Modele
+var _corps: MeshInstance3D
+var _matiere: ShaderMaterial
+var _mat_flammes: ShaderMaterial
+var _flammes: Array[Node3D] = []
+var _bulle: MeshInstance3D
+var _mat_bulle: ShaderMaterial
+
+var _rotation_v := 0.0
+var _roulis := 0.0
+var _depuis_degat := 99.0
+var _eclat := 0.0
+var _flash_bouclier := 0.0
+var _arrivee := 1.0
+var _reflexion := 0.0
+var _degage := 0.0
+var _point_degage := Vector3.ZERO
+var _sens := 1.0
+var _phase := 0.0
+var _poussee := 0.0
+
+func installer(p: Partie, f: DonneesVaisseau, c: int, pos: Vector3, angle: float) -> void:
+	partie = p
+	fiche = f
+	camp = c
+	position = pos
+	poste = pos
+	altitude = pos.y
+	hauteur = pos.y
+	cap = angle
+	rotation.y = angle
+	coque_max = f.coque
+	coque = coque_max
+	bouclier_max = f.bouclier
+	bouclier = bouclier_max
+	_boucliers = bouclier_max
+	_sens = 1.0 if randf() < 0.5 else -1.0
+	_phase = randf() * TAU
+	_reflexion = randf() * 0.5
+
+	modele = LecteurVox.charger(f.modele)
+	demi_large = modele.taille.x * 0.5
+	demi_haut = modele.taille.y * 0.5
+	demi_long = modele.taille.z * 0.5
+	portee_choc2 = pow(maxf(demi_long, demi_large) + 12.0, 2)
+
+	_matiere = ShaderMaterial.new()
+	_matiere.shader = preload("res://shaders/voxel.gdshader")
+	_matiere.set_shader_parameter("demi_longueur", demi_long + 2.0)
+	_matiere.set_shader_parameter("couleur_reacteur", COULEUR_MOTEUR[c])
+	_corps = MeshInstance3D.new()
+	_corps.mesh = modele.maillage
+	_corps.material_override = _matiere
+	add_child(_corps)
+
+	armature = Armature.monter(f, modele, coque_max)
+	armature.change.connect(_sur_organe)
+	_mat_tourelles = _matiere.duplicate() # les plaies de la coque n'ont pas de sens sur une tourelle
+	var somme := 0.0
+	for i in mini(f.armes.size(), modele.tourelles.size()):
+		if f.armes[i] == null:
+			continue
+		var t := Tourelle.new()
+		t.position = modele.tourelles[i]
+		_corps.add_child(t)
+		t.installer(f.armes[i], self, _mat_tourelles)
+		tourelles.append(t)
+		for o in armature.de("a_canon"):
+			if o.tourelle == i:
+				t.organe = o
+		somme += f.armes[i].portee
+	if tourelles.size() > 0:
+		portee_combat = somme / tourelles.size()
+
+	_mat_flammes = ShaderMaterial.new()
+	_mat_flammes.shader = preload("res://shaders/flamme.gdshader")
+	_mat_flammes.set_shader_parameter("couleur", COULEUR_MOTEUR[c])
+	for r in modele.reacteurs:
+		var flamme := MeshInstance3D.new()
+		var cone := CylinderMesh.new()
+		cone.top_radius = r.rayon * 0.95
+		cone.bottom_radius = 0.0
+		cone.height = 1.0
+		cone.radial_segments = 8
+		cone.rings = 6
+		cone.cap_top = false
+		flamme.mesh = cone
+		flamme.material_override = _mat_flammes
+		flamme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flamme.rotation.x = -PI / 2.0
+		var support := Node3D.new()
+		flamme.position.z = 0.5
+		support.position = r.pos
+		support.set_meta("l", r.rayon * 7.0)
+		support.add_child(flamme)
+		_corps.add_child(support)
+		_flammes.append(support)
+
+	if bouclier_max > 0.0:
+		_bulle = MeshInstance3D.new()
+		var s := SphereMesh.new()
+		s.radius = 1.0
+		s.height = 2.0
+		s.radial_segments = 24
+		s.rings = 12
+		_bulle.mesh = s
+		_bulle.scale = Vector3(demi_large * 1.35 + 4.0, demi_haut * 1.3 + 4.0, demi_long * 1.2 + 4.0)
+		_mat_bulle = ShaderMaterial.new()
+		_mat_bulle.shader = preload("res://shaders/bouclier.gdshader")
+		_mat_bulle.set_shader_parameter("couleur", COULEUR_MOTEUR[c])
+		_bulle.material_override = _mat_bulle
+		_bulle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_bulle.visible = false
+		add_child(_bulle)
+
+## Un réglage du shader, pour la coque et ses tourelles.
+func _teindre(nom: String, valeur: Variant) -> void:
+	_matiere.set_shader_parameter(nom, valeur)
+	_mat_tourelles.set_shader_parameter(nom, valeur)
+
+## Fait apparaître le vaisseau par un saut en hyperespace.
+func arriver_en_saut() -> void:
+	_arrivee = 0.0
+	_teindre("arrivee", 0.0)
+	var av := avant()
+	partie.effets.rayon(position - av * demi_long * 9.0, position + av * demi_long * 2.0, COULEUR_MOTEUR[camp], demi_large * 0.5, 0.5)
+	partie.effets.eclair(position, COULEUR_MOTEUR[camp], 5.0, demi_long * 6.0, 0.5)
+	Sons.jouer_ici("saut", position, 0.9)
+
+func vue() -> Vector3:
+	var geant := clampf((demi_long - 70.0) / 90.0, 0.0, 1.0) # un géant se regarde de plus loin
+	return Vector3(demi_long * (2.5 + 0.35 * geant) + 58.0, demi_long * (0.55 + 0.15 * geant) + 16.0, 0.0)
+
+func avant() -> Vector3:
+	return Vector3(-sin(cap), 0, -cos(cap))
+
+func vitesse_max() -> float:
+	return fiche.vitesse * bonus_moteur * armature.poussee() * (2.3 if boost > 0.0 else 1.0) * (0.45 if ionise > 0.0 else 1.0)
+
+## Tirer d'en haut touche le dessus de la coque, moins blindé : +20 % de dégâts.
+func bonus_hauteur(v: Node3D) -> float:
+	return 1.2 if position.y - v.position.y > 60.0 else 1.0
+
+func bonus_portee() -> float:
+	return (partie.bonus_portee if camp == JOUEUR else 1.0) * (0.6 if dans_nebuleuse else 1.0)
+
+# ------------------------------------------------------------------ ordres
+func aller(point: Vector3, orientation := INF) -> void:
+	ordre = Ordre.ALLER
+	destination = Vector3(point.x, 0, point.z)
+	poste = Vector3(point.x, poste.y, point.z)
+	cap_final = orientation
+	allure_max = INF
+	cible = null
+	_riposte = false
+
+func attaquer(v: Vaisseau, riposte := false) -> void:
+	if v == null or not v.vivant:
+		return
+	ordre = Ordre.ATTAQUER
+	cible = v
+	_vu_la = v.position
+	_riposte = riposte
+	_degage = 0.0
+	if not riposte:
+		altitude = clampf(v.hauteur, -plafond(), plafond()) # on se met à sa hauteur ; R et A permettent ensuite de changer
+		poste = position
+
+## Un choc contre un rocher, un habitat ou un autre vaisseau. « n » : direction qui l'éloigne de l'obstacle.
+func percuter(force: float, n: Vector3, ou: Vector3, poids := 1.0) -> void:
+	if jumeau: # son propre ordinateur calcule le choc
+		return
+	if _repos_choc > 0.0 or force < 30.0 or not vivant:
+		return
+	_repos_choc = Chocs.reglages().repos
+	var d := minf(Chocs.part(force, true) * poids, 1.0)
+	partie.camera.secouer(clampf(force * 0.035 * poids, 1.0, 13.0), position)
+	Sons.jouer_ici("collision" if d >= 0.01 else "impact", position, clampf(0.4 + d * 1.5, 0.0, 1.0))
+	Chocs.gerbe(partie.effets, ou, d, vel + n * 30.0, modele.couleurs)
+	if d >= 0.01:
+		var avant_choc := coque
+		_encaisser_choc(d, ou, n)
+		if conduit:
+			partie.interface.annoncer_choc(maxf((avant_choc - coque) / coque_max, 0.01) if coque < avant_choc or bouclier <= 0.0 else -d)
+
+## Le bouclier amortit d'abord. Ce qui passe casse les organes près de l'impact et use un peu la coque.
+func _encaisser_choc(d: float, ou: Vector3, n: Vector3) -> void:
+	if _arrivee < 0.6:
+		return
+	var reg := Armature.reglages()
+	_depuis_degat = 0.0
+	couper_furtif()
+	_eclat = minf(1.0, _eclat + 0.1 + d)
+	if bouclier > 0.0:
+		var pris := minf(bouclier / coque_max, d)
+		bouclier -= pris * coque_max
+		_flash_bouclier = maxf(_flash_bouclier, 0.85)
+		d -= pris
+		if d < 0.005:
+			return
+	armature.choquer(_corps.to_local(ou - n * 2.0), d)
+	var mien := camp == JOUEUR
+	var perte := d * coque_max * (reg.choc_coque if mien else reg.choc_coque_ennemi)
+	if mien and coque > coque_max * reg.choc_mortel_sous: # le vaisseau reste en un seul morceau : à toi de le réparer
+		perte = minf(perte, maxf(coque - coque_max * reg.choc_laisse, 0.0))
+	coque -= perte
+	if coque <= 0.0:
+		_mourir()
+
+## Altitude la plus haute (et la plus basse) du secteur.
+func plafond() -> float:
+	return partie.secteur.hauteur
+
+## Un point de la coque, dans le monde, avec l'inclinaison du vaisseau.
+func sur_coque(p: Vector3) -> Vector3:
+	return _corps.to_global(p)
+
+## Monte (+) ou descend (-).
+func changer_altitude(de: float) -> void:
+	altitude = clampf(snappedf(altitude, 100.0) + de, -plafond(), plafond())
+
+func arreter() -> void:
+	ordre = Ordre.AUCUN
+	cible = null
+	poste = position
+	cap_final = INF
+	_riposte = false
+
+# ------------------------------------------------------------------ capacité spéciale
+func capacite_prete() -> bool:
+	return vivant and fiche.capacite != DonneesVaisseau.Capacite.AUCUNE and recharge <= 0.0 and lance_charge <= 0.0
+
+func utiliser_capacite(point: Vector3) -> bool:
+	if not capacite_prete():
+		return false
+	match fiche.capacite:
+		DonneesVaisseau.Capacite.POSTCOMBUSTION:
+			boost = 4.0
+			Sons.jouer_ici("saut", position, 0.6)
+		DonneesVaisseau.Capacite.BOUCLIER:
+			for v: Vaisseau in partie.flottes[camp]:
+				if v.position.distance_to(position) < 280.0 and v.bouclier_max > 0.0:
+					v.bouclier = minf(v.bouclier_max, v.bouclier + v.bouclier_max * 0.6)
+					v._flash_bouclier = 1.4
+			partie.effets.onde(position, 280.0, COULEUR_MOTEUR[camp])
+			Sons.jouer_ici("bouclier", position)
+		DonneesVaisseau.Capacite.SALVE:
+			var arme: DonneesArme = null
+			for t in tourelles:
+				if t.arme.type == DonneesArme.Type.MISSILE:
+					arme = t.arme
+			var cibles := partie.a_portee(point, 1 - camp, 450.0)
+			if arme == null or cibles.is_empty():
+				return false
+			for i in 10:
+				var cote := avant().rotated(Vector3.UP, (PI / 2.0 if i % 2 else -PI / 2.0) + randf_range(-0.5, 0.5))
+				partie.projectiles.tirer(arme, position + cote * demi_large + avant() * (i - 5) * 3.0, cote, camp, bonus_degats, cibles[i % cibles.size()], vel)
+			Sons.jouer_ici("missile", position, 1.0)
+		DonneesVaisseau.Capacite.LANCE:
+			var d := point - position # en 3D : la lance peut viser plus haut ou plus bas
+			lance_dir = d.normalized() if d.length() > 1.0 else avant()
+			lance_charge = fiche.charge_lance
+			Sons.jouer_ici("charge", position)
+	recharge = fiche.recharge_capacite
+	return true
+
+const PORTEE_LANCE := 1000.0
+
+func _tirer_lance() -> void:
+	var a := position + lance_dir * demi_long * 0.9
+	var b := position + lance_dir * PORTEE_LANCE
+	partie.effets.rayon(a, b, COULEUR_MOTEUR[camp], 15.0, 0.55)
+	partie.effets.rayon(a, b, Color.WHITE, 6.0, 0.4)
+	partie.effets.eclair(a, COULEUR_MOTEUR[camp], 6.0, 260.0, 0.4)
+	partie.camera.secouer(9.0, position)
+	Sons.jouer_ici("lance", position, 1.0)
+	for v: Vaisseau in partie.flottes[1 - camp].duplicate():
+		var d := v.position - position
+		var t := d.dot(lance_dir)
+		if t > 0.0 and t < PORTEE_LANCE + v.demi_long and (d - lance_dir * t).length() < v.demi_large * 0.6 + v.demi_long * 0.3 + 10.0:
+			partie.effets.etincelles(v.position, Color.WHITE, 16, 90.0, 0.6, 3.0)
+			v.encaisser(fiche.degats_lance * bonus_degats, null, position + lance_dir * t, lance_dir)
+
+# ------------------------------------------------------------------ mode furtif
+## Masse estimée d'après la taille : elle sert aux chocs.
+func masse() -> float:
+	return INF if fiche.conduite == DonneesVaisseau.Conduite.BASE else demi_long * demi_large * demi_haut
+
+## Un ennemi placé en p ne voit pas ce vaisseau.
+func invisible_pour(p: Vector3) -> bool:
+	return furtif and position.distance_to(p) > DISTANCE_REPERAGE + demi_long
+
+## Allume ou coupe le camouflage. Renvoie pourquoi c'est impossible, ou une chaîne vide.
+func basculer_furtif() -> String:
+	if furtif:
+		couper_furtif()
+		return ""
+	if fiche.furtivite <= 0.0:
+		return "Il faut un module de camouflage (atelier)"
+	if armature.hors_service("i_furtif") or armature.hors_service("4_coeur"):
+		return "Camouflage en panne"
+	if camouflage < 0.25:
+		return "Camouflage en recharge"
+	furtif = true
+	Sons.jouer_ici("furtif", position, 0.9)
+	partie.effets.onde(position, demi_long * 1.6, Color("46c8ee"))
+	return ""
+
+func couper_furtif() -> void:
+	if not furtif or jumeau:
+		return
+	furtif = false
+	Sons.jouer_ici("furtif_fin", position, 0.8)
+
+## Tirer, forer ou lancer un drone trahit le vaisseau. Le premier tir, lui, surprend.
+func se_devoiler() -> void:
+	if furtif:
+		couper_furtif()
+		surprise = DUREE_SURPRISE
+
+func _camoufler(delta: float) -> void:
+	if furtif: # aller vite use la réserve, le turbo encore plus
+		camouflage -= delta / fiche.furtivite * (0.55 + 0.45 * vel.length() / maxf(fiche.vitesse, 1.0) + (1.5 if boost > 0.0 else 0.0))
+		if camouflage <= 0.0:
+			camouflage = 0.0
+			couper_furtif()
+			if camp == JOUEUR:
+				partie.message.emit("Camouflage épuisé", Jeu.ENNEMI)
+	else:
+		camouflage = minf(camouflage + delta / (fiche.furtivite * 1.4), 1.0)
+	_voile = move_toward(_voile, 1.0 if furtif else 0.0, delta * 2.2)
+	_teindre("furtif", _voile)
+
+# ------------------------------------------------------------------ dégâts
+## La trajectoire a → b traverse-t-elle le vaisseau ?
+func contient(a: Vector3, b: Vector3) -> bool:
+	var av := avant()
+	for k in 2:
+		var d := (b if k == 0 else (a + b) * 0.5) - position
+		var z := d.dot(av) / (demi_long + 1.0)
+		var x := (d.x * av.z - d.z * av.x) / (demi_large + 1.5)
+		if x * x + z * z <= 1.0:
+			return true
+	return false
+
+## « dir » : direction du tir, pour savoir quels organes il traverse. « zone » : rayon, pour une explosion.
+func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zone := 0.0) -> void:
+	if not vivant or _arrivee < 0.6:
+		return
+	if jumeau: # le vrai vaisseau est ailleurs : on montre l'impact, et le coup part vers lui
+		if jumeau.pnj or not Reseau.protege(position):
+			_montrer_impact(ou)
+		Reseau.toucher(self, d, arme, ou, dir, zone)
+		return
+	_depuis_degat = 0.0
+	couper_furtif()
+	if arme and arme.ionisation > 0.0:
+		ionise = maxf(ionise, arme.ionisation)
+	if arme and arme.brulure > 0.0 and bouclier <= 0.0:
+		feu = 3.0
+		_feu_dps = maxf(_feu_dps, arme.brulure) if feu > 0.0 else arme.brulure
+	if bouclier > 0.0:
+		bouclier -= d * (arme.contre_bouclier if arme else 1.0)
+		_flash_bouclier = maxf(_flash_bouclier, 0.85)
+		var local := (ou - position).rotated(Vector3.UP, -cap)
+		_mat_bulle.set_shader_parameter("impact", (local / _bulle.scale).normalized() + Vector3(0, 0.3, 0))
+		partie.effets.etincelles(ou, COULEUR_MOTEUR[camp], 3, 40.0)
+		if bouclier > 0.0:
+			return
+		d = -bouclier
+		bouclier = 0.0
+		if camp == JOUEUR:
+			Sons.jouer_ici("bouclier_perdu", position, 0.8)
+	d *= arme.contre_coque if arme else 1.0
+	var l := _corps.to_local(ou)
+	if arme and arme.brulure > 0.0 and randf() < 0.25: # une arme incendiaire met le feu à ce qu'elle touche
+		for o in armature.organes:
+			if o.feu <= 0.0 and o.pv > 0.0 and o.fiche.feu > 0.0 and armature._ecart(o, l) < demi_long * 0.3:
+				o.feu = Armature.reglages().feu_duree
+				break
+	var part_coque := armature.souffler(l, zone, d) if zone > 0.0 else armature.traverser(l, _corps.global_basis.orthonormalized().inverse() * dir, d)
+	if not vivant: # un organe a explosé
+		return
+	d *= part_coque
+	coque -= d
+	_eclat = minf(1.0, _eclat + 0.06 + d / coque_max * 2.0)
+	partie.effets.etincelles(ou, Color("f5ad38"), 3, 55.0)
+	if randf() < 0.4 and modele.couleurs.size() > 0:
+		partie.effets.etincelles(ou, modele.couleurs[randi() % modele.couleurs.size()], 1, 30.0, 1.2, 2.2)
+	if coque <= 0.0:
+		_mourir()
+	elif role == Role.GARDE and ordre != Ordre.ATTAQUER: # on ne se laisse pas tirer dessus sans réagir
+		attaquer(partie.plus_proche(position, 1 - camp, 1200.0))
+
+func _montrer_impact(ou: Vector3) -> void:
+	if bouclier > 0.0 and _bulle:
+		_flash_bouclier = maxf(_flash_bouclier, 0.85)
+		_mat_bulle.set_shader_parameter("impact", ((ou - position).rotated(Vector3.UP, -cap) / _bulle.scale).normalized() + Vector3(0, 0.3, 0))
+		partie.effets.etincelles(ou, COULEUR_MOTEUR[camp], 3, 40.0)
+	else:
+		_eclat = minf(1.0, _eclat + 0.12)
+		partie.effets.etincelles(ou, Color("f5ad38"), 3, 55.0)
+
+func reparer(quantite: float) -> void:
+	if jumeau:
+		return
+	coque = minf(coque_max, coque + quantite)
+	armature.soigner(quantite / coque_max)
+
+## Le plus mal en point entre la coque et ses organes, de 0 à 1.
+func sante() -> float:
+	var p := coque / coque_max
+	for o in armature.organes:
+		p = minf(p, 0.4 + 0.6 * o.part())
+	return p
+
+# ------------------------------------------------------------------ organes
+## Un organe a changé d'état : ce qui se voit et s'entend tout de suite.
+func _sur_organe(o: Armature.Organe, avant: int, choc: bool) -> void:
+	armature.marquer(_matiere)
+	if o.etat() < 3 or avant == 3 or not vivant:
+		return
+	var ou := _corps.to_global(o.centre)
+	var gros := clampf(maxf(o.demi.x, o.demi.z) * 0.5, 2.0, 12.0)
+	partie.effets.etincelles(ou, Color("ffe795"), 12, 80.0, 0.6, 2.2)
+	for i in 10: # des morceaux s'envolent
+		partie.effets.cube(ou, vel * 0.4 + Effets._hasard() * randf_range(25, 80), modele.couleurs[randi() % modele.couleurs.size()] if modele.couleurs.size() > 0 else Color("5c6b83"), randf_range(0.7, 1.6), randf_range(1.2, 0.8 + gros * 0.6))
+	Sons.jouer_ici("collision" if choc else "impact", ou, 0.5)
+	if o.fiche.explosion > 0.0 and not (choc and camp == JOUEUR): # un choc ne fait pas exploser ton vaisseau, il le met en panne
+		o.feu = 0.0
+		partie.effets.explosion(ou, gros * 2.2, modele.couleurs, vel)
+		if conduit:
+			partie.camera.secouer(7.0, position)
+		coque -= coque_max * o.fiche.explosion
+		armature.souffler(o.centre, demi_long * 0.45, coque_max * o.fiche.explosion)
+		if coque <= 0.0:
+			_mourir()
+			return
+	partie.organe_perdu(self, o)
+
+## L'équipage répare, si le vaisseau est presque arrêté. « jusque » : part de vie rendue à l'organe.
+## Renvoie l'organe qui vient d'être fini, ou null.
+func faire_reparer(delta: float, jusque: float) -> Armature.Organe:
+	var o := armature.travailler(delta, jusque)
+	if armature.reparation and randf() < delta * 10.0:
+		partie.effets.etincelles(_corps.to_global(armature.reparation.centre + Vector3(0, armature.reparation.demi.y, 0)), Color("ffe795"), 2, 28.0, 0.3, 1.3)
+	return o
+
+func _souffrir(delta: float) -> void:
+	if repare and not partie is Aventure: # l'aventure s'en occupe elle-même, avec sa ferraille
+		var a_faire := armature.a_reparer(Armature.reglages().sans_ferraille)
+		if a_faire == null or not conduit:
+			repare = false
+			armature.arreter_reparation()
+		elif (vel + Vector3.UP * _vit_y).length() < Armature.reglages().vitesse_max or a_faire.feu > 0.0:
+			faire_reparer(delta, Armature.reglages().sans_ferraille)
+	bouclier_max = _boucliers * armature.bouclier()
+	bouclier = minf(bouclier, bouclier_max)
+	if furtif and (armature.hors_service("i_furtif") or armature.hors_service("4_coeur")):
+		couper_furtif()
+	if armature.en_feu():
+		coque -= armature.bruler(delta) * coque_max
+		if coque <= 0.0 and vivant:
+			_mourir()
+
+func _mourir() -> void:
+	vivant = false
+	Reseau.noter_mort(self)
+	_exploser()
+	detruit.emit(self)
+	queue_free()
+
+func _exploser() -> void:
+	var r := maxf(demi_long, demi_large)
+	partie.effets.explosion(position, r, modele.couleurs, vel)
+	if r > 45.0: # les gros vaisseaux explosent en plusieurs fois
+		for i in 6:
+			var p := position + avant() * randf_range(-0.8, 0.8) * demi_long + avant().rotated(Vector3.UP, PI / 2) * randf_range(-0.5, 0.5) * demi_large
+			partie.get_tree().create_timer(0.12 + i * 0.13, false).timeout.connect(partie.effets.explosion.bind(p, r * 0.45, modele.couleurs, vel))
+
+# ------------------------------------------------------------------ double d'un vaisseau simulé ailleurs
+## À chaque image : il rejoue la trajectoire reçue. Il ne décide de rien.
+func _suivre_jumeau(delta: float) -> void:
+	var e := jumeau.lire(Reseau.instant(jumeau.peer))
+	if e == null:
+		return
+	position = e.pos
+	hauteur = e.pos.y
+	altitude = e.pos.y
+	vel = Vector3(e.vel.x, 0, e.vel.z)
+	_vit_y = e.vel.y
+	cap = e.cap
+	_tangage = e.tangage
+	_roulis = e.roulis
+	_poussee = e.poussee
+	rotation = Vector3(0, cap, 0)
+	_corps.rotation = Vector3(_tangage, 0, _roulis)
+	point_tir = e.tir
+	boost = 0.2 if e.drapeaux & Jumeau.Drapeau.TURBO else 0.0
+	pacifique = e.drapeaux & Jumeau.Drapeau.PACIFIQUE != 0
+	ionise = 0.2 if e.drapeaux & Jumeau.Drapeau.IONISE else 0.0
+	coque = maxf(e.coque * coque_max, 0.1)
+	bouclier_max = _boucliers
+	bouclier = e.bouclier * _boucliers
+	var cache := e.drapeaux & Jumeau.Drapeau.FURTIF != 0
+	if cache != furtif:
+		furtif = cache
+		if position.distance_to(partie.camera.global_position) < 900.0:
+			Sons.jouer_ici("furtif" if furtif else "furtif_fin", position, 0.7)
+	_voile = move_toward(_voile, 1.0 if furtif else 0.0, delta * 2.2)
+	_teindre("furtif", _voile)
+	if _arrivee < 1.0:
+		_arrivee = minf(_arrivee + delta * 1.4, 1.0)
+		_teindre("arrivee", _arrivee)
+	for t in tourelles:
+		if t.organe == null or t.organe.pv > 0.0:
+			t._pointer(point_tir - t.global_position, 4.0 * delta)
+	if e.drapeaux & Jumeau.Drapeau.FORE:
+		partie.effets.rayon(sur_coque(Vector3(0, demi_haut, -demi_long * 0.7)), e.fore, Color("f5ad38"), 1.6, 0.06)
+		if randf() < delta * 20.0:
+			partie.effets.etincelles(e.fore, Color("f5ad38"), 2, 45.0, 0.5, 2.0)
+	_poser_drones(e.drones, delta)
+
+func _poser_drones(l: Array, delta: float) -> void:
+	var gardes := {}
+	for x in l:
+		gardes[x[0]] = x[1]
+	for d in jumeau.drones.duplicate():
+		if not gardes.has(d.k):
+			jumeau.drones.erase(d)
+			d.queue_free()
+		else:
+			d.placer(gardes[d.k], delta)
+			gardes.erase(d.k)
+	for k: int in gardes:
+		if k < fiche.drones.size():
+			var d := DroneDistant.new()
+			partie.add_child(d)
+			d.installer(jumeau, k, Escadrille.fiche(fiche.drones[k]))
+			jumeau.drones.append(d)
+
+## Pannes reçues : la coque montre ses plaies, et on annonce ce qui vient de casser.
+func montrer_organes(d: Dictionary, feux: Array) -> void:
+	var avant := {}
+	for o in armature.organes:
+		avant[o.cle] = o.etat()
+	armature.lire(d)
+	for o in armature.organes:
+		o.feu = 5.0 if o.cle in feux else 0.0
+		if o.etat() == 3 and avant[o.cle] < 3 and jumeau.annonce:
+			partie.effets.etincelles(_corps.to_global(o.centre), Color("ffe795"), 12, 80.0, 0.6, 2.2)
+			partie.organe_perdu(self, o)
+	jumeau.annonce = true # les premières pannes reçues sont anciennes : on ne les annonce pas
+	armature.marquer(_matiere)
+
+## Il a explosé, ou il est rentré au port, descendu sur une planète, parti.
+func finir_double(explose: bool) -> void:
+	if not vivant:
+		return
+	vivant = false
+	if is_inside_tree() and visible:
+		if explose:
+			_exploser()
+		else:
+			partie.effets.rayon(position, position + avant() * demi_long * 12.0, COULEUR_MOTEUR[camp], demi_large * 0.4, 0.5)
+	partie.retirer_double(self)
+	queue_free()
+
+# ------------------------------------------------------------------ à chaque image
+func _process(delta: float) -> void:
+	if not vivant:
+		return
+	delta = minf(delta, 0.05)
+	_phase += delta
+	_depuis_degat += delta
+	recharge = maxf(recharge - delta, 0.0)
+	boost = maxf(boost - delta, 0.0)
+	surprise = maxf(surprise - delta, 0.0)
+	if jumeau:
+		_suivre_jumeau(delta)
+		_afficher(delta)
+		return
+	_repos_choc = maxf(_repos_choc - delta, 0.0)
+	if fiche.furtivite > 0.0:
+		_camoufler(delta)
+	if ionise > 0.0:
+		ionise -= delta
+		if randf() < delta * 9.0:
+			partie.effets.arc(position + Effets._hasard() * demi_long, position + Effets._hasard() * demi_long, Color("9d78f2"), 0.8)
+	_souffrir(delta)
+	if not vivant:
+		return
+	if feu > 0.0:
+		feu -= delta
+		coque -= _feu_dps * delta
+		if randf() < delta * 26.0:
+			partie.effets.cube(position + Effets._hasard() * demi_long * 0.6, vel * 0.4 + Vector3.UP * 14.0, [Color("ffe795"), Color("f5ad38"), Color("d9731f")][randi() % 3], 0.6, 3.0)
+		if feu <= 0.0:
+			_feu_dps = 0.0
+		if coque <= 0.0:
+			_mourir()
+			return
+	if _arrivee < 1.0:
+		_arrivee = minf(_arrivee + delta * 1.4, 1.0)
+		_teindre("arrivee", _arrivee)
+	if bouclier < bouclier_max and _depuis_degat > 4.0 and not dans_nebuleuse:
+		bouclier = minf(bouclier + fiche.regen_bouclier * delta, bouclier_max)
+	if lance_charge > 0.0:
+		lance_charge -= delta
+		partie.effets.cube(position + lance_dir * demi_long + Effets._hasard() * 22.0, -Effets._hasard() * 8.0, COULEUR_MOTEUR[camp], 0.3, 2.0)
+		if lance_charge <= 0.0:
+			lance_charge = 0.0
+			_tirer_lance()
+	_reflexion -= delta
+	if _reflexion <= 0.0:
+		_reflexion = 0.5
+		dans_nebuleuse = partie.terrain.dans_nebuleuse(position)
+		_reflechir()
+	if fiche.conduite == DonneesVaisseau.Conduite.BASE:
+		cap += 0.05 * delta
+		rotation.y = cap
+	else:
+		_piloter(delta)
+	for t in tourelles:
+		t.actualiser(delta)
+	_afficher(delta)
+
+func _reflechir() -> void:
+	if ordre == Ordre.ATTAQUER and is_instance_valid(cible):
+		if not cible.invisible_pour(position):
+			_vu_la = cible.position + cible.vel
+		else: # il va fouiller là où il l'a perdu
+			aller(_vu_la + Vector3(randf_range(-120, 120), 0, randf_range(-120, 120)))
+	if ordre == Ordre.ATTAQUER and (not is_instance_valid(cible) or not cible.vivant):
+		ordre = Ordre.AUCUN
+		cible = null
+		if _riposte:
+			aller(poste)
+		else:
+			poste = position
+	if fiche.conduite == DonneesVaisseau.Conduite.BASE:
+		return
+	if camp == JOUEUR:
+		_reflechir_joueur()
+	else:
+		_reflechir_ennemi()
+
+func _reflechir_joueur() -> void:
+	if conduit:
+		return
+	if partie.solo or fiche.conduite == DonneesVaisseau.Conduite.LOURD:
+		return
+	if _riposte and ordre == Ordre.ATTAQUER and position.distance_to(poste) > 480.0:
+		aller(poste)
+	elif ordre == Ordre.AUCUN:
+		var v := partie.plus_proche(position, ENNEMI, 420.0)
+		if v:
+			attaquer(v, true)
+
+func _reflechir_ennemi() -> void:
+	if pacifique:
+		return
+	var v := partie.plus_proche(position, JOUEUR, fiche.capteurs)
+	if v:
+		if ordre != Ordre.ATTAQUER or position.distance_to(cible.position) > position.distance_to(v.position) * 1.5:
+			attaquer(v, true)
+		if fiche.capacite != DonneesVaisseau.Capacite.AUCUNE and capacite_prete() and v.position.distance_to(position) < 650.0:
+			utiliser_capacite(v.position + v.vel * fiche.charge_lance * 0.5)
+	elif role == Role.ASSAUT:
+		if ordre == Ordre.AUCUN or not partie.flotte_invisible():
+			aller(partie.dernier_contact())
+			altitude = partie.altitude_flotte()
+	elif ordre == Ordre.AUCUN and randf() < 0.12:
+		var p := poste
+		aller(p + Vector3(randf_range(-220, 220), 0, randf_range(-220, 220)))
+		altitude = clampf(p.y + randf_range(-80, 80), -plafond(), plafond())
+		poste = p
+
+## Distance horizontale à garder pour rester à portée malgré la différence d'altitude.
+func _recul_tir(r: float, dy: float) -> float:
+	return maxf(sqrt(maxf(r * r - dy * dy, 0.0)), 40.0)
+
+func _piloter(delta: float) -> void:
+	var vmax := vitesse_max() * croisiere
+	var but := position
+	var allure := 0.0
+	var regard := INF
+	match ordre:
+		Ordre.ALLER:
+			but = destination
+			var dist := Vector2(position.x - but.x, position.z - but.z).length()
+			allure = minf(minf(vmax, allure_max), sqrt(2.0 * fiche.acceleration * 0.7 * maxf(dist - 4.0, 0.0)) + 2.0)
+			if dist < 10.0 + demi_long * 0.12:
+				ordre = Ordre.AUCUN
+		Ordre.ATTAQUER:
+			if is_instance_valid(cible) and cible.vivant:
+				var c := cible.position
+				var dist := Vector2(position.x - c.x, position.z - c.z).length()
+				var dy := hauteur - c.y
+				allure = vmax
+				# les ennemis et les chasseurs vont chercher leur cible à son altitude
+				if camp == ENNEMI or fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR:
+					altitude = clampf(c.y + (45.0 * _sens if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR else 0.0), -plafond(), plafond())
+				match fiche.conduite:
+					DonneesVaisseau.Conduite.CHASSEUR:
+						if _degage > 0.0:
+							_degage -= delta
+							but = _point_degage
+						else:
+							but = c + cible.vel * 0.6 + avant().rotated(Vector3.UP, PI / 2) * _sens * cible.demi_large
+							if dist < cible.demi_large + 55.0:
+								_degage = randf_range(1.4, 2.4)
+								_sens = -_sens
+								_point_degage = position + avant().rotated(Vector3.UP, randf_range(-0.9, 0.9)) * 420.0
+					DonneesVaisseau.Conduite.ESCORTE:
+						var r := _recul_tir(portee_combat * 0.7 + cible.demi_long * 0.4, dy)
+						var a := atan2(position.x - c.x, position.z - c.z) + _sens * 0.55
+						but = c + Vector3(sin(a), 0, cos(a)) * r
+						allure = vmax if dist > r * 1.4 else vmax * 0.7
+					_:
+						var r := _recul_tir(portee_combat * 0.72 + cible.demi_long * 0.4, dy)
+						if dist > r:
+							but = c
+							allure = minf(vmax, (dist - r) * 0.8 + 5.0)
+						else:
+							regard = atan2(-(c.x - position.x), -(c.z - position.z)) + _sens * 0.6
+		_:
+			regard = cap_final
+
+	var vers := but - position
+	vers.y = 0
+	var voulu := vers.normalized() * allure if vers.length() > 1.0 else Vector3.ZERO
+	var gaz := 0.0
+	if conduit: # il vole vers le point visé, dans les trois dimensions
+		gaz = maxf(manette.y, 0.0)
+		regard = visee
+		voulu = Vector3(-sin(visee), 0, -cos(visee)) * vmax * gaz * cos(visee_haut)
+	voulu += partie.terrain.evitement(self, voulu) * vmax * (Chocs.reglages().aide_pilotage if conduit else 1.0)
+	voulu += partie.ecartement(self) * vmax
+	if lance_charge > 0.0:
+		regard = atan2(-lance_dir.x, -lance_dir.z)
+		voulu = Vector3.ZERO
+	var virage := deg_to_rad(fiche.virage) * armature.agilite() * (1.3 if boost > 0.0 else 1.0) * (2.5 if lance_charge > 0.0 else 1.0)
+	var cap_vise := cap
+	if voulu.length() > 4.0:
+		cap_vise = atan2(-voulu.x, -voulu.z)
+	elif regard != INF:
+		cap_vise = regard
+	var ecart := angle_difference(cap, cap_vise)
+	_rotation_v = move_toward(_rotation_v, clampf(ecart * 2.6, -virage, virage), virage * 3.0 * delta)
+	cap = wrapf(cap + _rotation_v * delta + deg_to_rad(Armature.reglages().embardee) * armature.desequilibre() * -clampf(_poussee, 0.0, 1.0) * delta, -PI, PI)
+	var aligne := maxf(cos(ecart), 0.0)
+	if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR:
+		aligne = maxf(aligne, 0.55)
+	var pousse := minf(voulu.length(), vmax) * aligne
+	vel = vel.move_toward(avant() * pousse, fiche.acceleration * bonus_moteur * armature.poussee() * (3.0 if boost > 0.0 else 1.0) * (1.0 + (croisiere - 1.0) * 1.5) * (3.0 if vel.length() > vmax * 1.15 else 1.0) * delta)
+	position += vel * delta
+	partie.terrain.repousser(self)
+	var montee_auto := vitesse_max() * 0.55
+	if conduit:
+		_monter_a_la_main(delta, vmax * gaz * sin(visee_haut) * maxf(aligne, 0.35))
+	else:
+		_vit_y = move_toward(_vit_y, clampf((altitude - hauteur) * 0.9, -montee_auto, montee_auto), fiche.acceleration * 1.4 * delta)
+	hauteur += _vit_y * delta
+	_poussee = lerpf(_poussee, clampf(pousse / fiche.vitesse, 0.0, 2.2), 1.0 - exp(-5.0 * delta))
+	var amplitude := 6.0 if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR else 1.2
+	position.y = hauteur + sin(_phase * 0.9) * amplitude
+	var nez := clampf(_vit_y / maxf(fiche.vitesse, 1.0), -0.5, 0.5) * 0.9
+	if conduit: # le nez se lève et s'abaisse vraiment
+		nez = lerpf(0.0, visee_haut, clampf(_poussee * 1.6, 0.0, 1.0))
+	_tangage = lerpf(_tangage, nez, 1.0 - exp(-clampf(deg_to_rad(fiche.virage) * 2.2, 0.8, 3.5) * delta))
+	_roulis = lerpf(_roulis, clampf(_rotation_v / maxf(deg_to_rad(90.0), 0.1), -1.0, 1.0) * 0.75, 1.0 - exp(-4.0 * delta))
+	if conduit:
+		partie.heurter(self)
+	rotation = Vector3(0, cap, 0)
+	_corps.rotation = Vector3(sin(_phase * 0.7) * 0.012 + _tangage, 0, _roulis)
+
+## Montée et descente au volant : le vaisseau suit le viseur, et ses propulseurs verticaux répondent même à l'arrêt.
+func _monter_a_la_main(delta: float, vers: float) -> void:
+	var p := CameraTactique.pilotage()
+	var vy := vers + montee * maxf(vitesse_max() * p.montee, p.montee_min)
+	var reste := plafond() - absf(hauteur) # on ralentit en approchant du bord du secteur
+	if reste < 120.0 and signf(vy) == signf(hauteur):
+		vy *= clampf(reste / 120.0, 0.0, 1.0)
+		_dit_plafond -= delta
+		if reste < 40.0 and _dit_plafond <= 0.0:
+			_dit_plafond = 12.0
+			partie.message.emit("Limite du secteur", Jeu.TEXTE_DOUX)
+	_vit_y = move_toward(_vit_y, vy, maxf(fiche.acceleration * 1.8, 45.0) * croisiere * (3.0 if absf(_vit_y) > absf(vy) * 1.15 else 1.0) * delta)
+	altitude = clampf(hauteur, -plafond(), plafond())
+
+func _afficher(delta: float) -> void:
+	visible = repere or camp == JOUEUR or jumeau != null and not jumeau.pnj and not furtif
+	if not visible:
+		return
+	_eclat = maxf(_eclat - delta * 5.0, 0.0)
+	_teindre("eclat", _eclat)
+	_teindre("degats", clampf(1.0 - coque / coque_max, 0.0, 1.0) * 0.55)
+	_matiere.set_shader_parameter("poussee", clampf(_poussee, 0.15, 1.3))
+	for f in _flammes:
+		f.scale = Vector3(1, 1, maxf(f.get_meta("l") * _poussee * randf_range(0.85, 1.1) * (1.0 - 0.85 * _voile) * _moteur_de(f), 0.01))
+	_fumer(delta)
+	if boost > 0.0 or not furtif and (demi_long < 20.0 and _poussee > 0.6 and randf() < 0.35):
+		for r in modele.reacteurs:
+			partie.effets.cube(position + (r.pos as Vector3).rotated(Vector3.UP, cap), vel * 0.15, COULEUR_MOTEUR[camp].darkened(0.25), 0.55, 1.5 if boost <= 0.0 else 2.4)
+	if coque < coque_max * 0.45 and randf() < delta * 14.0: # fumée et feu
+		var p := position + avant() * randf_range(-0.7, 0.6) * demi_long
+		partie.effets.cube(p, Vector3(randf() - 0.5, 0.6, randf() - 0.5) * 14.0 + vel * 0.3, [Color("433533"), Color("5c6b83"), Color("d9731f")][randi() % 3], 1.1, clampf(demi_large * 0.25, 1.6, 5.0))
+	if _bulle:
+		_flash_bouclier = maxf(_flash_bouclier - delta * 2.6, 0.0)
+		_bulle.visible = _flash_bouclier > 0.01
+		if _bulle.visible:
+			_mat_bulle.set_shader_parameter("force", _flash_bouclier)
+
+## Rendement du moteur qui alimente cette flamme : elle crachote, puis s'éteint.
+func _moteur_de(f: Node3D) -> float:
+	if not f.has_meta("organe"):
+		var mieux: Armature.Organe = null
+		for o in armature.de("5_moteur"):
+			if mieux == null or armature._ecart(o, f.position) < armature._ecart(mieux, f.position):
+				mieux = o
+		f.set_meta("organe", mieux)
+	var o: Armature.Organe = f.get_meta("organe")
+	if o == null:
+		return 1.0
+	var r := o.rendement()
+	return r if r >= 1.0 else (0.0 if randf() > r * 1.3 else r)
+
+## Fumée et flammes, à la place exacte de ce qui est touché.
+func _fumer(delta: float) -> void:
+	for o in armature.organes:
+		if o.feu > 0.0 and randf() < delta * 22.0:
+			partie.effets.cube(_corps.to_global(o.centre + Vector3(randf_range(-1, 1) * o.demi.x, o.demi.y, randf_range(-1, 1) * o.demi.z)), vel * 0.35 + Vector3.UP * 16.0 + Effets._hasard() * 8.0,
+				[Color("ffe795"), Color("f5ad38"), Color("d6731f"), Color("433533")][randi() % 4], 0.7, clampf(o.demi.x * 0.6, 1.4, 4.5))
+		elif o.etat() >= 2 and o.id in ["5_moteur", "4_coeur", "7_reservoir", "9_munitions"] and randf() < delta * 5.0:
+			partie.effets.cube(_corps.to_global(o.centre), vel * 0.3 + Vector3.UP * 9.0 + Effets._hasard() * 6.0, Color("433533") if randf() < 0.7 else Color("5c6b83"), 1.2, clampf(o.demi.x * 0.8, 1.6, 5.0))

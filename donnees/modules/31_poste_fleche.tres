@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Flèche"
+description = "Nez effilé de chasseur. Rapide à tourner."
+genre = 11
+valeur = 10.0
+masse = 4.0
+prix = 130
+porteuse = true
+solidite = 28.0
+manoeuvre = 9.0
+dessin = Array[String](["...SS...", "...AA...", "..aAAa..", "..aAAa..", "..AccA..", ".aACCAa.", ".aCccCa.", ".aCCCCa.", ".aAccAa.", "SaaAAaaS", "SaAAAAaS", "aaAAAAaa", "23333332"])
+hauteurs = Array[String](["00011000", "00022000", "00233200", "00233200", "00344300", "02455420", "02455420", "02455420", "02455420", "23444432", "23444432", "23444432", "23333332"])

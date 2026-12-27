@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesCollisions" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_collisions.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+seuil_sol = 100.0
+seuil_espace = 60.0
+mortel_sol = 520.0
+mortel_espace = 560.0
+exposant = 1.6
+plafond = 0.9
+repos = 0.5
+rebond = 0.3
+raclage = 0.25
+percuter = 3.0
+contre_ennemi = 0.5
+batiment = 0.35
+broyer = 6.0
+aide_pilotage = 0.35

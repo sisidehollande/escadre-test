@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Canon de drone"
+degats = 3.0
+cadence = 0.42
+portee = 190.0
+vitesse_projectile = 520.0
+dispersion = 2.0
+couleur = Color(0.7058824, 0.96862745, 0.9607843, 1)
+longueur = 6.0
+epaisseur = 1.1
+son = "canon_rapide"

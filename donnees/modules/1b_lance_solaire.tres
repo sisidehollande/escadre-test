@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/lance_solaire.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Lance solaire"
+description = "Un rayon qui traverse tout sur son passage. Lente à pointer, longue à recharger."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 78.0
+prix = 4200
+dessin = Array[String](["...2+222+...", "..33333333..", ".3333333333.", "233333333332", "+34444444432", "23444444443+", "234444444432", "234444444432", "+34444444432", "234444T4443+", "234444444432", "234444444432", "+34444444432", "23444444443+", "233333333332", ".3333333333.", "..33333333..", "...+222+2..."])
+hauteurs = Array[String](["000222222000", "003333333300", "033333333330", "233333333332", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "234444444432", "233333333332", "033333333330", "003333333300", "000222222000"])

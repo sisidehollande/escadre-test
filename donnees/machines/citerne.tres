@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_lrvrf"]
+
+[resource]
+script = ExtResource("1_lrvrf")
+nom = "Citerne"
+ia = "Élise"
+description = "Grandes réserves d'énergie. Capacité : en donne aux machines proches."
+modele = "res://modeles/citerne.vox"
+couleur = Color(0.40784314, 0.7607843, 0.34509805, 1)
+coque = 115.0
+vitesse = 24.0
+energie = 280.0
+conso_moteur = 0.24
+capacite = 2
+recharge_capacite = 18.0
+rayon_capacite = 190.0
+cout = 35
+masse = 8.0

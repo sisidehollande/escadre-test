@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesComptoir" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_comptoir.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "La Caravane"
+description = "Un marchand itinérant. Ses pièces ont vécu, ses prix aussi."
+place = Vector2(0.3, -0.3)
+prix = {"h_relique": 1.7, "5_ferraille": 1.3, "d_explosif": 1.5, "1_fer": 0.8, "g_noyau": 1.2}
+population = 9
+modele = "res://modeles/caravane.vox"
+echelle = 1.5
+rotation_par_s = 0.0
+mobile = true
+contact = "Bazile"
+paroles = Array[String](["Regarde, touche, soupèse. Mais ne demande pas d'où ça vient.", "Je ne fais pas de crédit. J'ai essayé une fois, il court toujours.", "Trente pour cent de remise, parce que ta tête me revient. Et parce que la peinture s'écaille."])

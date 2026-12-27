@@ -1,0 +1,267 @@
+## Écran titre.
+class_name MenuPrincipal
+extends Node3D
+
+const AIDE := [
+	["Clic gauche", "sélectionner (glisser : cadre)"],
+	["Clic droit", "déplacer ou attaquer"],
+	["Clic droit glissé", "choisir l'orientation"],
+	["R / A", "monter / descendre"],
+	["G", "descendre sur la planète"],
+	["Molette", "zoom (clic : tourner, incliner)"],
+	["ZQSD ou flèches", "déplacer la vue"],
+	["E", "capacité spéciale, vers la souris"],
+	["V", "conduire le vaisseau à la souris"],
+	["Espace", "pause tactique"],
+	["Tab / F / X", "tout / suivre / stop"],
+	["Ctrl+1 à 9", "créer un groupe (1 à 9 : rappeler)"],
+	["M / F11 / Échap", "son / plein écran / menu"],
+]
+const AIDE_SOL := [
+	["Clic droit", "rouler jusque-là, en colonne"],
+	["Clic gauche, 1 à 3", "choisir une machine"],
+	["E", "capacité de la machine choisie"],
+	["Tab / F / X", "tout le convoi / suivre / stop"],
+	["Molette", "zoom (clic : tourner, incliner)"],
+	["Espace", "pause tactique"],
+	["", ""],
+	["Barre verte", "coque"],
+	["Barre orange", "énergie : moteur et chauffage"],
+	["Blizzard", "abrite-toi dans les creux"],
+	["Orage magnétique", "reste près de la tête"],
+	["Cercle rouge", "un bloc va tomber : bouge"],
+	["Caches vertes", "énergie et oxygène"],
+]
+
+const AIDE_BASE := [
+	["Bouton à droite", "choisir quoi larguer"],
+	["Clic gauche", "larguer (Maj : plusieurs)"],
+	["Clic droit", "annuler, ou déplacer la sélection"],
+	["R / A", "vaisseau : monter / descendre"],
+	["G", "remonter en orbite"],
+	["E", "capacité des machines"],
+	["", ""],
+	["Générateur", "donne le courant autour de lui"],
+	["Foreuse", "se pose sur du minerai"],
+	["Relais", "étend le réseau, trouve du minerai"],
+	["Abri", "recharge et répare"],
+	["Plateforme", "envoie le minerai en orbite"],
+	["Sonar", "trouve le minerai caché"],
+	["Tempête", "largage impossible : monte"],
+]
+const AIDE_MECHA := [
+	["Clic droit sur minerai", "le mécha mine et livre tout seul"],
+	["V", "conduire n'importe quelle machine"],
+	["", ""],
+	["Souris", "regarder et viser"],
+	["Clic droit maintenu", "avancer (ou ZQSD)"],
+	["Clic gauche", "utiliser l'outil choisi"],
+	["Chiffres, ou molette", "armes, puis foreuse et capacité"],
+	["Clic molette, ou Espace", "mécha : sauter. Speeder : turbo"],
+	["Vaisseau", "les gaz restent. Espace, Ctrl : hauteur. E : turbo"],
+	["C maintenu", "regarder autour sans changer de cap"],
+	["", ""],
+	["Cristaux violets", "seuls les méchas y grimpent"],
+	["Dépôt", "benne du vaisseau, abri, plateforme"],
+	["Oxygène", "se refait près du vaisseau ou d'un abri"],
+]
+
+const AIDE_AVENTURE := [
+	["Souris", "viser"],
+	["Clic droit maintenu", "avancer (ou ZQSD). Loin de tout : croisière"],
+	["Clic gauche maintenu", "utiliser la machine choisie"],
+	["Chiffres, ou molette", "choisir une arme ou un outil"],
+	["E", "turbo (brûle du carburant)"],
+	["R", "recycler : glace, propergol, air comprimé"],
+	["F", "accoster à un habitat, ou au marchand"],
+	["G, ou foncer dessus", "descendre sur une planète"],
+	["P", "lâcher du lest aux bandits"],
+	["L, puis Tab", "lancer un vaisseau du pont, changer de vaisseau"],
+	["X", "mode furtif (module de camouflage)"],
+	["T", "lancer ou rappeler les drones, au sol aussi"],
+	["V", "vue d'ensemble / reprendre les commandes"],
+	["C maintenu", "regarder autour sans changer de cap"],
+	["Espace / Ctrl", "monter / descendre à la verticale"],
+	["Au sol : chiffres", "armes d'abord, puis foreuse et capacité"],
+	["Vaisseau au sol", "les gaz restent. Reculer : ralentir. E : turbo"],
+	["Au sol : F, B", "parler aux habitants, gérer ta base"],
+	["H, à l'arrêt", "éteindre le feu, réparer les pièces cassées"],
+	["Faille brillante", "vise-la : trois fois plus de minerai"],
+	["Blocs qui dérivent", "passe lentement : le bras les attrape"],
+	["Grappin", "clic : harponner. Clic maintenu : treuil"],
+	["Éruption solaire", "cache-toi derrière un astéroïde ou une planète"],
+]
+
+var _vitrine: Array[MeshInstance3D] = []
+var _temps := 0.0
+var _fenetre: Control
+var _rendu: Rendu
+
+func _ready() -> void:
+	_rendu = $Rendu
+	$Camera3D.look_at_from_position(Vector3(20, 105, 262), Vector3(-34, -6, 0))
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/voxel.gdshader")
+	for f in [["amiral", Vector3(40, 0, 0)], ["fregate", Vector3(-6, -8, 62)], ["destroyer", Vector3(102, -14, -46)], ["corvette", Vector3(98, 6, 48)], ["corvette", Vector3(8, 4, -62)]]:
+		var n := MeshInstance3D.new()
+		var mod := LecteurVox.charger("res://modeles/%s.vox" % f[0])
+		n.mesh = mod.maillage
+		n.material_override = mat
+		n.position = f[1]
+		n.rotation.y = 0.95
+		n.set_meta("y", f[1].y)
+		add_child(n)
+		_vitrine.append(n)
+		for r in mod.reacteurs:
+			var fl := MeshInstance3D.new()
+			var c := CylinderMesh.new()
+			c.top_radius = r.rayon * 0.95
+			c.bottom_radius = 0.0
+			c.height = r.rayon * 8.0
+			c.rings = 6
+			c.radial_segments = 8
+			c.cap_top = false
+			fl.mesh = c
+			var m := ShaderMaterial.new()
+			m.shader = preload("res://shaders/flamme.gdshader")
+			fl.material_override = m
+			fl.rotation.x = -PI / 2
+			fl.position = r.pos + Vector3(0, 0, c.height * 0.5)
+			n.add_child(fl)
+	_interface()
+
+func _process(delta: float) -> void:
+	_temps += delta
+	_rendu.suivre(Vector3(-_temps * 60.0 + 900.0, 0, _temps * 42.0 + 400.0), 0.0)
+	for i in _vitrine.size():
+		var n := _vitrine[i]
+		n.position.y = n.get_meta("y") + sin(_temps * 0.7 + i * 1.7) * 2.0
+		n.rotation.z = sin(_temps * 0.5 + i * 2.1) * 0.05
+
+func _interface() -> void:
+	var couche := CanvasLayer.new()
+	couche.layer = 10
+	add_child(couche)
+	var r := Control.new()
+	r.theme = Jeu.theme_interface()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	couche.add_child(r)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	r.add_child(v)
+	v.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE, Control.PRESET_MODE_MINSIZE, 24)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var titre := Label.new()
+	titre.text = "Escadre"
+	titre.add_theme_font_override("font", Jeu.police_titre)
+	titre.add_theme_font_size_override("font_size", 54)
+	titre.add_theme_color_override("font_color", Jeu.TEXTE)
+	titre.add_theme_color_override("font_shadow_color", Color("0d4a7c"))
+	titre.add_theme_constant_override("shadow_offset_x", 3)
+	titre.add_theme_constant_override("shadow_offset_y", 3)
+	v.add_child(titre)
+	if Profil.existe():
+		_bouton(v, "Reprendre l'aventure", "Reprend au dernier habitat où tu as accosté.", Jeu.lancer_aventure.bind(false))
+		_bouton(v, "Nouvelle aventure", "Repart de zéro.", _confirmer.bind(r))
+	else:
+		_bouton(v, "Aventure", "Dessine ton vaisseau, explore, mine, vends et survis.", Jeu.lancer_aventure.bind(true))
+	_bouton(v, "Partie libre", "Tout est débloqué, vaisseau colossal compris. Sauvegarde à part.", Jeu.lancer_libre)
+	_bouton(v, "Jouer à plusieurs", "Jusqu'à huit dans le même espace. L'un héberge, les autres le rejoignent.", _ouvrir_salon.bind(r))
+	var essais := Label.new()
+	essais.text = "Autres modes"
+	essais.add_theme_color_override("font_color", Jeu.TEXTE_DOUX)
+	v.add_child(essais)
+	var g := GridContainer.new()
+	g.columns = 2
+	v.add_child(g)
+	for m in [["Orbite : la flottille", "Un vaisseau amiral et son escorte.", Jeu.lancer.bind(false)],
+			["Orbite : un seul vaisseau", "Ton vaisseau amiral, renforcé, seul contre l'essaim.", Jeu.lancer.bind(true)],
+			["Au sol : choisir une planète", "Fonde une base directement sur une planète.", _choisir_planete.bind(r)],
+			["Au sol : le convoi", "Trois machines, une planète glacée, un avant-poste à ravitailler.", Jeu.lancer_sol]]:
+		var p := Button.new()
+		p.text = m[0]
+		p.tooltip_text = m[1]
+		p.custom_minimum_size = Vector2(143, 17)
+		p.pressed.connect(m[2])
+		g.add_child(p)
+	var esp := Control.new()
+	esp.custom_minimum_size.y = 1
+	v.add_child(esp)
+	var bas := HBoxContainer.new()
+	bas.add_theme_constant_override("separation", 4)
+	v.add_child(bas)
+	for c in [["Aide : aventure", AIDE_AVENTURE], ["orbite", AIDE], ["sol", AIDE_SOL], ["base", AIDE_BASE], ["conduite", AIDE_MECHA]]:
+		var a := Button.new()
+		a.text = c[0]
+		a.pressed.connect(func() -> void:
+			if is_instance_valid(_fenetre):
+				_fenetre.queue_free()
+			_fenetre = Interface.fenetre(r, "Commandes", Jeu.TEXTE, [["Fermer", func() -> void: _fenetre.queue_free()]], tableau_aide(c[1])))
+		bas.add_child(a)
+	var son := Button.new()
+	son.text = "Son"
+	son.pressed.connect(Jeu.ouvrir_son.bind(r))
+	bas.add_child(son)
+	var q := Button.new()
+	q.text = "Quitter"
+	q.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	q.custom_minimum_size = Vector2(70, 16)
+	q.pressed.connect(get_tree().quit)
+	v.add_child(q)
+
+func _ouvrir_salon(racine: Control) -> void:
+	if is_instance_valid(_fenetre):
+		_fenetre.queue_free()
+	_fenetre = Interface.fenetre(racine, "Jouer à plusieurs", Jeu.JOUEUR, [["Fermer", func() -> void: _fenetre.queue_free()]], Salon.new())
+
+func _bouton(v: Control, texte: String, detail: String, action: Callable) -> void:
+	var b := Button.new()
+	b.text = texte
+	b.tooltip_text = detail
+	b.add_theme_font_override("font", Jeu.police_titre)
+	b.add_theme_font_size_override("font_size", 18)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(250, 26)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func() -> void:
+		Sons.jouer("achat")
+		action.call())
+	v.add_child(b)
+
+static func tableau_aide(aide: Array) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 1)
+	for ligne in aide:
+		for k in 2:
+			var l := Label.new()
+			l.text = ligne[k]
+			l.add_theme_color_override("font_color", [Jeu.JOUEUR, Jeu.TEXTE_DOUX][k])
+			g.add_child(l)
+	return g
+
+func _confirmer(racine: Control) -> void:
+	var l := Label.new()
+	l.text = "Ta partie en cours sera effacée."
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fenetre = Interface.fenetre(racine, "Tout recommencer ?", Jeu.ENNEMI, [["Oui, nouvelle aventure", Jeu.lancer_aventure.bind(true)], ["Non", func() -> void: _fenetre.queue_free()]], l)
+
+## Liste des planètes, lue dans donnees/planetes/.
+func _choisir_planete(racine: Control) -> void:
+	var boutons := []
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 2)
+	for p: DonneesSurface in Jeu.planetes():
+		for t in [[p.nom, p.globe_clair], ["%d °C" % p.temperature, Jeu.TEXTE], [p.description, Jeu.TEXTE_DOUX]]:
+			var l := Label.new()
+			l.text = t[0]
+			l.add_theme_color_override("font_color", t[1])
+			g.add_child(l)
+		boutons.append([p.nom, Jeu.lancer_surface.bind(p)])
+	boutons.append(["Retour", func() -> void: _fenetre.queue_free()])
+	if is_instance_valid(_fenetre):
+		_fenetre.queue_free()
+	_fenetre = Interface.fenetre(racine, "Où descendre ?", Jeu.TEXTE, boutons, g)

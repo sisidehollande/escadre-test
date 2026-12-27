@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1_edawd"]
+
+[resource]
+script = ExtResource("1_edawd")
+nom = "Plateforme"
+description = "Expédie le minerai en orbite, même quand tu n'es plus là."
+role = 4
+modele = "res://modeles/plateforme.vox"
+cout = 110
+coque = 420.0
+energie = -5
+rayon_reseau = 90.0
+materiaux = {"1_fer": 20, "a_alliage": 8}
+stockage = 20

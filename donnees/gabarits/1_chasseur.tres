@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Chasseur"
+description = "Petit, rapide, nerveux. Se transporte à deux sur un pont."
+largeur = 26
+longueur = 34
+pixels = 300
+prix = 450
+plan = "res://donnees/plans/4_frelon.json"
+coque = 0.8
+vitesse = 1.25
+virage = 1.35
+degats = 1.1
+soute = 0.5
+encombrement = 1

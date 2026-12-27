@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Quai Mort"
+etat = 1
+histoire = "Un ancien terrain de fret. Les parias y démontent ce qui se pose."
+place = Vector2(-0.55, 0.68)
+plan = Array[String](["DHBD", "E.XO", "XG.E", "D.BD"])
+nb_parias = 7
+journaux = Array[String](["Règle numéro un : on ne tire pas sur les moteurs, ça se revend."])

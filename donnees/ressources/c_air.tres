@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DonneesRessource" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_ressource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Air comprimé"
+couleur = Color(0.7059, 0.9686, 0.9608, 1)
+prix = 45
+donne_air = 55.0

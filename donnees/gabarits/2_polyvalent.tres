@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Polyvalent"
+description = "Fait un peu de tout."
+largeur = 40
+longueur = 56
+pixels = 480
+prix = 500
+plan = "res://donnees/plans/1_luciole.json"
+encombrement = 2

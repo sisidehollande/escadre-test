@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_usgo1"]
+[ext_resource type="Resource" path="res://donnees/armes/canon.tres" id="2_x37vp"]
+[ext_resource type="Resource" path="res://donnees/armes/canon_lourd.tres" id="3_yb2g2"]
+[ext_resource type="Resource" path="res://donnees/armes/laser.tres" id="4_uc6yr"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="5_e16qh"]
+
+[resource]
+script = ExtResource("5_e16qh")
+nom = "Frégate"
+description = "Protège la flotte. Capacité : recharge les boucliers autour d'elle."
+coque = 460.0
+bouclier = 320.0
+regen_bouclier = 16.0
+vitesse = 80.0
+acceleration = 42.0
+virage = 48.0
+capteurs = 800.0
+armes = Array[ExtResource("1_usgo1")]([ExtResource("2_x37vp"), ExtResource("3_yb2g2"), ExtResource("4_uc6yr"), ExtResource("4_uc6yr")])
+capacite = 2
+recharge_capacite = 24.0
+cout = 130

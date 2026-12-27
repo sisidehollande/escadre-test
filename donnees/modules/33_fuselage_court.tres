@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Fuselage court"
+description = "Section de coque. D'autres pièces se posent dessus."
+genre = 12
+valeur = 0.0
+masse = 4.0
+prix = 35
+porteuse = true
+solidite = 45.0
+dessin = Array[String](["233aa332", "2aAAAAa2", "2aAAAAa2", "SaA55AaS", "2aAAAAa2", "2aAAAAa2", "233aa332"])
+hauteurs = Array[String](["23333332", "23444432", "23444432", "33444433", "23444432", "23444432", "23333332"])

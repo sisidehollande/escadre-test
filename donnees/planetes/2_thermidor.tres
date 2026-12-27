@@ -1,0 +1,65 @@
+[gd_resource type="Resource" script_class="DonneesSurface" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_viug8"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_surface.gd" id="2_a62hi"]
+
+[resource]
+script = ExtResource("2_a62hi")
+description = "Volcans et lacs de lave, minerai abondant"
+place = Vector2(0.52, 0.62)
+profondeur = 1500.0
+rayon = 430.0
+place_monde = Vector2(0.57, 0.8)
+altitude_monde = 250.0
+rayon_monde = 1250.0
+globe_sombre = Color(0.21176471, 0.047058824, 0.13333334, 1)
+globe_moyen = Color(0.41960785, 0.16470589, 0.101960786, 1)
+globe_clair = Color(0.9607843, 0.6784314, 0.21960784, 1)
+globe_halo = Color(0.9490196, 0.3372549, 0.29411766, 1)
+gisements = 42
+filons = 24
+stock_filon = Vector2i(260, 420)
+stock_gisement = Vector2i(300, 520)
+nom = "Thermidor"
+graine = 33
+bases_visibles = false
+longueur = 1152
+largeur = 1152
+hauteur_montagnes = 110.0
+hauteur_plateau = 60.0
+crevasses = 40
+caches = 14
+rochers = 700
+duree_calme = Vector2(60, 85)
+duree_blizzard = Vector2(24, 36)
+degats_blizzard = 3.0
+entre_seismes = Vector2(32, 55)
+degats_crevasse = 36.0
+temperature = 340
+nom_tempete = "Pluie de cendres"
+vent_max = 130
+gravite = 1.15
+volcans = 18
+lac_praticable = false
+sol_1 = Color(0.4314, 0.3765, 0.4392, 1)
+sol_2 = Color(0.5255, 0.4588, 0.5412, 1)
+sol_3 = Color(0.6902, 0.6275, 0.6824, 1)
+roche_1 = Color(0.4784, 0.4, 0.4627, 1)
+roche_2 = Color(0.3608, 0.2745, 0.3294, 1)
+roche_3 = Color(0.2902, 0.1961, 0.2431, 1)
+lac = Color(0.9098039, 0.4, 0.10980392, 1)
+lueur_lac = 1.5
+modeles_rochers = Array[String](["basalte_1", "basalte_2", "basalte_3"])
+brume = Color(0.2902, 0.1098, 0.1255, 1)
+brume_tempete = Color(0.4784, 0.3529, 0.3294, 1)
+flocons = Color(0.5411765, 0.41568628, 0.36078432, 1)
+soleil = Color(1.0, 0.7843, 0.6275, 1)
+force_soleil = 2.7
+ombre = Color(0.6275, 0.2902, 0.3451, 1)
+nuages = Array[Color]([Color(0.21176471, 0.047058824, 0.13333334, 1), Color(0.56078434, 0.25882354, 0.09803922, 1), Color(0.8392157, 0.4509804, 0.12156863, 1)])
+ressource = "6_soufre"
+toxicite = 3
+air = "Air de soufre brûlant"
+faune = {"salamandre": 6}
+postes = Array[String]([])
+camps = 5

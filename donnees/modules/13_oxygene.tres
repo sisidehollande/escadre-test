@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Serre à oxygène"
+description = "70 d'oxygène en plus."
+genre = 7
+valeur = 70.0
+masse = 3.0
+prix = 90
+dessin = Array[String](["2gg2", "g~~g", "gVVg", "g~~g", "2gg2"])
+hauteurs = Array[String](["1111", "1221", "1221", "1221", "1111"])

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_ch6r3"]
+
+[resource]
+script = ExtResource("1_ch6r3")
+nom = "Cargo-atelier"
+ia = "Flore"
+description = "Transporte le ravitaillement. Capacité : atelier, répare les machines proches quand il est à l'arrêt."
+couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
+coque = 140.0
+vitesse = 23.0
+energie = 110.0
+conso_moteur = 0.26
+capacite = 3
+recharge_capacite = 40.0
+rayon_capacite = 170.0
+cout = 45
+masse = 9.0

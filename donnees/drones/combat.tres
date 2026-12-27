@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesDrone" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_drone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Frelon"
+description = "Petit, nerveux, deux canons."
+role = 0
+modele = "res://modeles/drone_combat.vox"
+couleur = Color(0.27450982, 0.78431374, 0.93333334, 1)
+coque = 30.0
+vitesse = 210.0
+acceleration = 340.0
+autonomie = 45.0
+recharge = 16.0
+reconstruction = 40.0
+rayon_action = 620.0
+arme = "drone_impulsion"
+distance = 85.0

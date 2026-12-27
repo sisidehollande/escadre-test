@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bourdon"
+ia = "Bourdon"
+genre = 2
+description = "Barge volante : les méchas y déposent leur minerai, loin du vaisseau. Capacité : atelier."
+modele = "res://modeles/speeder_bourdon.vox"
+couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
+cout = 55
+encombrement = 1
+depot_mobile = true
+coque = 120.0
+vitesse = 135.0
+acceleration = 60.0
+virage = 85.0
+energie = 260.0
+conso_moteur = 0.22
+conso_chauffage = 0.05
+capacite = 3
+recharge_capacite = 30.0
+rayon_capacite = 150.0
+arme = "sol_impulsion"
+armes_serie = Array[String](["sol_impulsion", "sol_grenaille"])
+montage = Vector3(0, 0.95, -0.1)
+emplacements = 3
+masse = 2.0

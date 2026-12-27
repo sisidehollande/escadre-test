@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 2
+titre = "Chasse sur {cible} : {n}"
+texte = "Une meute a attaqué notre dernière équipe sur {cible}. Abats {n} bêtes."
+quantite = Vector2i(2, 5)
+prime = 90
+prime_unite = 24.0
+poids = 10

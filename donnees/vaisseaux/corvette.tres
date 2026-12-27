@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_tyb4a"]
+[ext_resource type="Resource" path="res://donnees/armes/canon_rapide.tres" id="2_r21l6"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="3_t8jki"]
+
+[resource]
+script = ExtResource("3_t8jki")
+nom = "Corvette"
+description = "Rapide, idéale pour chasser et explorer. Capacité : postcombustion."
+modele = "res://modeles/corvette.vox"
+conduite = 0
+coque = 130.0
+bouclier = 100.0
+vitesse = 135.0
+acceleration = 120.0
+virage = 130.0
+armes = Array[ExtResource("1_tyb4a")]([ExtResource("2_r21l6")])
+capacite = 3
+recharge_capacite = 12.0
+cout = 50

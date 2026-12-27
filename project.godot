@@ -1,0 +1,48 @@
+; Projet Godot 4.8 - ouvre ce dossier avec « Importer » dans le gestionnaire de projets.
+config_version=5
+
+[application]
+
+config/name="Escadre"
+config/description="Prototype : commande un vaisseau ou une flottille dans un univers spatial en voxels 8 bits."
+run/main_scene="res://scenes/menu.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.02, 0.024, 0.06, 1)
+boot_splash/show_image=false
+config/icon="res://icone.png"
+config/version="16"
+run/max_fps=240
+
+[autoload]
+
+Jeu="*res://scripts/jeu.gd"
+Sons="*res://scripts/sons.gd"
+Voile="*res://scripts/voile.gd"
+Profil="*res://scripts/profil.gd"
+Reseau="*res://scripts/reseau.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="expand"
+window/stretch/scale_mode="integer"
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=false
+theme/default_font_antialiasing=0
+theme/default_font_hinting=0
+theme/default_font_subpixel_positioning=0
+timers/tooltip_delay_sec=0.2
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+lights_and_shadows/directional_shadow/size=2048
+environment/defaults/default_clear_color=Color(0.02, 0.024, 0.06, 1)

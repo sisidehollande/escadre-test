@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Fuselage long"
+description = "Longue section, avec de la place pour les armes et les soutes."
+genre = 12
+valeur = 0.0
+masse = 8.0
+prix = 75
+porteuse = true
+solidite = 95.0
+dessin = Array[String](["2333aa3332", "2aAAAAAAa2", "2aAAAAAAa2", "SaA5555AaS", "SaA5ww5AaS", "2aAAAAAAa2", "2aAAAAAAa2", "2aAAAAAAa2", "SaA5ww5AaS", "SaA5555AaS", "2aAAAAAAa2", "2aAAAAAAa2", "2333aa3332"])
+hauteurs = Array[String](["2333333332", "2344444432", "2345555432", "3345555433", "3345555433", "2345555432", "2345555432", "2345555432", "3345555433", "3345555433", "2345555432", "2344444432", "2333333332"])

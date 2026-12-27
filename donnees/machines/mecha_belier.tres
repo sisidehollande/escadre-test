@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_i608i"]
+
+[resource]
+script = ExtResource("1_i608i")
+nom = "Bélier"
+ia = "Pilote"
+genre = 1
+description = "Mécha de forage lourd. Mine vite, grimpe partout."
+modele = "res://modeles/mecha_belier.vox"
+couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
+cout = 60
+minage = 7.0
+soute = 80.0
+propulseurs = 0.9
+coque = 170.0
+vitesse = 27.0
+energie = 210.0
+arme = "sol_grenaille"
+armes_serie = Array[String](["sol_grenaille", "sol_flammes", "sol_impulsion"])
+montage = Vector3(-1.05, 0.85, 0)
+emplacements = 4
+masse = 9.0

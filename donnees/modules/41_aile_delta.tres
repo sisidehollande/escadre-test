@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Aile delta"
+description = "Grande aile en flèche, avec un point d'emport."
+genre = 13
+valeur = 14.0
+masse = 5.0
+prix = 110
+porteuse = true
+solidite = 30.0
+dessin = Array[String](["..........a", "........aaA", "......aaAAA", ".....aAAAAA", "....aAAA5AA", "...aAAA5w5A", "..aAAAAA5AA", ".aAAAAAAAAA", "SSaaaAAAAAA", "SS..SSaaaAA", "S.....SSSaa"])
+hauteurs = Array[String](["00000000001", "00000000112", "00000011222", "00000112222", "00001122233", "00011222333", "00112222233", "01122222222", "11112222222", "11001111222", "10000011112"])

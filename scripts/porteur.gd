@@ -1,0 +1,487 @@
+## Le vaisseau descendu de l'orbite : il survole le relief et largue machines et bâtiments.
+class_name Porteur
+extends Machine
+
+const VITESSE := 95.0
+const ALTITUDES := Vector2(80.0, 300.0)
+
+var altitude := 130.0       ## hauteur demandée au-dessus du sol
+var hauteur_sol := 130.0    ## hauteur réelle au-dessus du sol
+var but := Vector3.ZERO
+var pilote := true          ## faux pendant l'arrivée et le départ
+var vel := Vector3.ZERO
+var _roulis := 0.0
+var _repos_choc := 0.0
+var _tangage := 0.0
+var _flammes: Array[Node3D] = []
+var armature: Armature      ## ses organes, les mêmes que dans l'espace
+var repare := false         ## l'équipage répare (touche H)
+var _tourelles: Array[MeshInstance3D] = []
+var _mat_tourelles: ShaderMaterial
+
+# vol à la main : on montre une direction, le nez suit et l'aile se penche (réglages : donnees/pilotage.tres)
+var gaz := 0.0              ## régime, de 0 à 1 : il reste où on le laisse
+var turbo := 1.0            ## réserve, de 0 à 1
+var turbo_actif := false
+var veut_turbo := false
+var montee := 0.0           ## Espace et Ctrl, de -1 à 1
+var allure_air := 0.0       ## vitesse le long du nez
+var pique := 0.0            ## angle du nez avec l'horizon
+var _taux := 0.0
+var _taux_pique := 0.0
+var _dit_bord := 0.0
+var _coup_de_gaz := 0.0     ## la molette pousse un peu vers le haut ou le bas
+var vitesse_air := 200.0
+var virage_air := 50.0
+
+func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: Vector3) -> void:
+	volant = true
+	convoi = c
+	# une fiche de machine à partir de celle du vaisseau, pour l'interface
+	fiche = DonneesMachine.new()
+	fiche.nom = f.nom
+	fiche.ia = "Vaisseau"
+	fiche.description = "Largue machines et bâtiments autour de lui. R et A : monter et descendre."
+	fiche.coque = f.coque
+	fiche.energie = 100.0
+	fiche.couleur = Color("d8e4e6")
+	coque = f.coque * coque_part
+	var reg := CameraTactique.pilotage()
+	vitesse_air = minf(reg.vitesse_base + reg.vitesse_part * f.vitesse, reg.vitesse_max)
+	virage_air = deg_to_rad(minf(reg.virage_base + reg.virage_part * f.virage, reg.virage_max))
+	energie = 100.0
+	modele = LecteurVox.charger(f.modele)
+	demi_long = modele.taille.z * 0.5
+	demi_large = modele.taille.x * 0.5
+	_matiere = ShaderMaterial.new()
+	_matiere.shader = preload("res://shaders/voxel.gdshader")
+	_corps = Node3D.new()
+	add_child(_corps)
+	_coque = MeshInstance3D.new()
+	_coque.mesh = modele.maillage
+	_coque.material_override = _matiere
+	_corps.add_child(_coque)
+	armature = Armature.monter(f, modele, f.coque)
+	armature.change.connect(_sur_organe)
+	_mat_tourelles = _matiere.duplicate()
+	for i in mini(f.armes.size(), modele.tourelles.size()):
+		var t := MeshInstance3D.new()
+		t.mesh = LecteurVox.charger(f.armes[i].modele, true).maillage
+		t.material_override = _mat_tourelles
+		t.position = modele.tourelles[i]
+		_corps.add_child(t)
+		_tourelles.append(t)
+	armes_vaisseau = f.armes
+	if Jeu.aventure: # ses canons servent aussi au-dessus du sol, un poste par type d'arme
+		var compte := {}
+		for a in f.armes:
+			compte[a.nom] = int(compte.get(a.nom, 0)) + 1
+		for a in f.armes:
+			if compte.has(a.nom):
+				var groupe: DonneesArme = a.duplicate()
+				groupe.degats *= compte[a.nom]
+				groupe.portee = maxf(groupe.portee, 420.0) # il tire de haut
+				compte.erase(a.nom)
+				armer(groupe, _corps, Vector3(0, -modele.taille.y * 0.2, -demi_long * 0.4), Vector3.ZERO)
+				arsenal[-1]._mesh.visible = false
+		if not f.drones.is_empty():
+			escadrille = EscadrilleSol.new()
+			c.add_child(escadrille)
+			escadrille.installer(self, f.drones)
+			if arsenal.is_empty():
+				outil = Outil.DRONES
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://shaders/flamme.gdshader")
+	for r in modele.reacteurs:
+		var cone := CylinderMesh.new()
+		cone.top_radius = r.rayon * 0.95
+		cone.bottom_radius = 0.0
+		cone.height = 1.0
+		cone.radial_segments = 8
+		cone.cap_top = false
+		var fl := MeshInstance3D.new()
+		fl.mesh = cone
+		fl.material_override = mat
+		fl.rotation.x = -PI / 2
+		fl.position.z = 0.5
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var s := Node3D.new()
+		s.position = r.pos
+		s.set_meta("l", r.rayon * 7.0)
+		s.add_child(fl)
+		_corps.add_child(s)
+		_flammes.append(s)
+	var l := SpotLight3D.new() # projecteur vers le sol
+	l.rotation_degrees.x = -72.0
+	l.spot_range = 420.0
+	l.spot_angle = 26.0
+	l.light_color = Color("cfeaff")
+	l.light_energy = 26.0
+	_corps.add_child(l)
+	position = pos
+	but = pos
+
+func outils() -> Array[int]:
+	var l := super()
+	if escadrille:
+		l.append(Outil.DRONES)
+	return l
+
+func vitesse_reelle() -> Vector3:
+	return vel
+
+func changer_altitude(de: float) -> void:
+	if conduit:
+		_coup_de_gaz = clampf(_coup_de_gaz + signf(de) * 0.35, -1.0, 1.0)
+		return
+	altitude = clampf(altitude + de, ALTITUDES.x, ALTITUDES.y)
+
+func vue() -> Vector3:
+	return Vector3(demi_long * 2.4 + 60.0, demi_long * 0.55 + 22.0, 0.0)
+
+## La caméra recule et le champ s'ouvre avec la vitesse.
+func cadrage() -> Dictionary:
+	var e := clampf(allure_air / (vitesse_air * CameraTactique.pilotage().turbo), 0.0, 1.0)
+	return {
+		"recul": demi_long * 2.2 + 54.0 - 10.0 * e,
+		"hauteur": demi_long * 0.45 + 20.0,
+		"garde": 9.0,
+		"champ": 58.0 + 22.0 * e,
+		"roulis": _roulis * 0.22,
+		"tremble": (0.08 + 0.3 * float(turbo_actif)) * e * e,
+	}
+
+func en_stationnaire() -> bool:
+	return allure_air < CameraTactique.pilotage().stationnaire
+
+func destination() -> Vector3:
+	return but
+
+func arreter() -> void:
+	but = position
+
+func sante() -> float:
+	var p := coque / fiche.coque
+	for o in armature.organes:
+		p = minf(p, 0.4 + 0.6 * o.part())
+	return p
+
+# ------------------------------------------------------------------ organes
+## Remet les dégâts reçus dans l'espace, ou ceux du dernier passage.
+func reprendre_organes(d: Dictionary) -> void:
+	armature.lire(d)
+	armature.marquer(_matiere)
+
+## Plus assez de poussée pour tenir en l'air.
+func en_panne() -> bool:
+	return armature.rendement("5_moteur") * armature.rendement("4_coeur") < 0.12
+
+func _sur_organe(o: Armature.Organe, avant: int, _choc: bool) -> void:
+	armature.marquer(_matiere)
+	if o.tourelle >= 0 and o.tourelle < _tourelles.size():
+		_tourelles[o.tourelle].rotation.x = -0.45 if o.pv <= 0.0 else 0.0
+	if o.etat() < 3 or avant == 3:
+		return
+	var ou := _corps.to_global(o.centre)
+	convoi.effets.etincelles(ou, Color("ffe795"), 12, 80.0, 0.6, 2.2)
+	for i in 10:
+		convoi.effets.cube(ou, vel * 0.3 + Effets._hasard() * randf_range(25, 70) + Vector3.UP * 20.0, modele.couleurs[randi() % modele.couleurs.size()] if modele.couleurs.size() > 0 else Color("5c6b83"), randf_range(0.7, 1.5), randf_range(1.4, 4.0))
+	convoi.message.emit("%s : hors service" % o.nom, Jeu.ENNEMI)
+	if o.id in ["5_moteur", "4_coeur"] and en_panne():
+		convoi.message.emit("Plus de poussée : il se pose. Touche H pour réparer", Jeu.ENNEMI)
+	Sons.jouer("alerte", 0.35)
+
+## Touche H.
+func basculer_reparation() -> void:
+	if repare:
+		repare = false
+		armature.arreter_reparation()
+	elif armature.a_reparer(_moyens()) == null:
+		convoi.message.emit("Rien à réparer ici. Le port fera le reste" if not armature.soucis().is_empty() else "Tout marche à bord", Jeu.TEXTE_DOUX)
+		Sons.jouer("refus", 0.5)
+	else:
+		repare = true
+		Sons.jouer("ordre", 0.6)
+
+func _moyens() -> float:
+	var r := Armature.reglages()
+	return r.avec_ferraille if Jeu.aventure and int(Profil.cale.get("5_ferraille", 0)) > 0 else r.sans_ferraille
+
+func peut_reparer() -> bool:
+	return vel.length() < Armature.reglages().vitesse_max or armature.en_feu()
+
+func _soigner(delta: float) -> void:
+	if armature.en_feu():
+		coque = maxf(coque - armature.bruler(delta) * fiche.coque, minf(coque, fiche.coque * 0.08))
+	for o in armature.organes:
+		if o.feu > 0.0 and randf() < delta * 22.0 or o.etat() >= 2 and o.id in ["5_moteur", "4_coeur", "7_reservoir"] and randf() < delta * 5.0:
+			convoi.effets.cube(_corps.to_global(o.centre + Vector3(0, o.demi.y, 0)), vel * 0.3 + Vector3.UP * 16.0 + Effets._hasard() * 7.0 + convoi.vent * 0.2,
+				[Color("ffe795"), Color("f5ad38"), Color("d6731f")][randi() % 3] if o.feu > 0.0 else Color("433533"), 1.0, clampf(o.demi.x, 1.8, 6.0))
+	if not repare or not peut_reparer():
+		return
+	var jusque := _moyens()
+	if armature.a_reparer(jusque) == null:
+		repare = false
+		armature.arreter_reparation()
+		convoi.message.emit("Réparations finies", Jeu.VERT)
+		return
+	var feu := armature.reparation != null and armature.reparation.feu > 0.0
+	var o := armature.travailler(delta, jusque)
+	if armature.reparation and randf() < delta * 10.0:
+		convoi.effets.etincelles(_corps.to_global(armature.reparation.centre + Vector3(0, armature.reparation.demi.y, 0)), Color("ffe795"), 2, 28.0, 0.3, 1.3)
+	if o:
+		if not feu and jusque > Armature.reglages().sans_ferraille + 0.01:
+			Profil.retirer("5_ferraille", 1)
+		convoi.message.emit("Feu éteint" if feu else "%s réparé" % o.nom, Jeu.VERT)
+		Sons.jouer("achat", 0.5)
+
+func capacite_prete() -> bool:
+	return false
+
+func utiliser_capacite() -> bool:
+	return false
+
+## Une montagne abordée trop vite : la coque encaisse, le vaisseau rebondit. Il n'est jamais détruit au sol.
+func _toucher_le_sol(delta: float) -> void:
+	_repos_choc = maxf(_repos_choc - delta, 0.0)
+	var bas := modele.taille.y * 0.5 + 3.0
+	if hauteur_sol >= bas:
+		return
+	position.y += bas - hauteur_sol
+	hauteur_sol = bas
+	if not conduit or _repos_choc > 0.0:
+		return
+	# seule la vitesse dirigée vers le sol fait mal : se poser en douceur ou frôler la plaine ne casse rien
+	var n := _normale_du_sol()
+	var force := maxf(-vel.dot(n), 0.0) + vel.length() * Chocs.reglages().raclage * 0.5
+	if force < 12.0:
+		vel -= n * minf(vel.dot(n), 0.0)
+		return
+	_repos_choc = Chocs.reglages().repos * 2.0
+	vel -= n * minf(vel.dot(n), 0.0) * (1.0 + Chocs.reglages().rebond)
+	allure_air = minf(allure_air, vel.length())
+	pique = maxf(pique, 0.12)
+	var d := Chocs.part(force)
+	convoi.camera.secouer(clampf(force * 0.05, 2.0, 9.0), position)
+	Sons.jouer_ici("collision", position, 0.8)
+	Chocs.gerbe(convoi.effets, position + avant() * demi_long * 0.8, 0.2 + d, vel, modele.couleurs)
+	if d >= 0.01:
+		var reg := Armature.reglages()
+		var avant_choc := coque
+		var l := (_corps.global_basis.orthonormalized().inverse() * -n) * modele.taille * 0.5 # le côté qui a tapé
+		if vel.length() > 60.0 or force > 60.0:
+			l += Vector3(0, 0, -demi_long * 0.35)
+		armature.choquer(l, d)
+		_eclat = 0.6
+		coque = maxf(coque - fiche.coque * d * reg.choc_coque, minf(coque, fiche.coque * reg.choc_laisse))
+		convoi.interface.annoncer_choc(maxf((avant_choc - coque) / fiche.coque, 0.01), position)
+
+func _normale_du_sol() -> Vector3:
+	var r := convoi.relief
+	var e := 24.0
+	var p := position
+	return Vector3(r.hauteur(p.x - e, p.z) - r.hauteur(p.x + e, p.z), 2.0 * e, r.hauteur(p.x, p.z - e) - r.hauteur(p.x, p.z + e)).normalized()
+
+## Vol à la main. Le viseur montre où aller, le vaisseau s'incline et tourne à son rythme, et garde sa vitesse.
+## Sans vitesse, il tient en l'air tout seul : Espace et Ctrl le montent et le descendent.
+func _voler(delta: float) -> void:
+	var reg := CameraTactique.pilotage()
+	var rel := convoi.relief
+	but = position
+	gaz = move_toward(gaz, 1.0 if manette.y > 0.0 else 0.0, delta / reg.duree_gaz * absf(manette.y))
+	if en_panne():
+		_tomber(delta)
+		return
+	var force := armature.poussee()
+	var veut := veut_turbo and gaz > 0.2 and turbo > (0.0 if turbo_actif else 0.15)
+	if veut and not turbo_actif:
+		Sons.jouer_ici("saut", position, 0.5)
+		convoi.camera.secouer(2.0, position)
+	turbo_actif = veut
+	turbo = clampf(turbo + (-delta / reg.duree_turbo if turbo_actif else delta / reg.recharge_turbo), 0.0, 1.0)
+	var part := clampf(allure_air / vitesse_air, 0.0, 1.6)
+	# cap : le nez court après le viseur
+	var taux := virage_air * lerpf(1.25, 0.85, minf(part, 1.0)) * armature.agilite()
+	var ecart := angle_difference(cap, visee)
+	_taux = move_toward(_taux, clampf(ecart * 2.8, -taux, taux), taux * 3.0 * delta)
+	cap = wrapf(cap + _taux * delta - deg_to_rad(Armature.reglages().embardee) * armature.desequilibre() * gaz * delta, -PI, PI)
+	# tangage : à l'arrêt, il reste à plat
+	var elan := smoothstep(reg.stationnaire * 0.5, reg.stationnaire * 2.0, allure_air)
+	var veut_pique := visee_haut * elan
+	var ici := rel.hauteur(position.x, position.z)
+	hauteur_sol = position.y - ici
+	if hauteur_sol > reg.plafond - 80.0:
+		veut_pique = minf(veut_pique, clampf((reg.plafond - hauteur_sol) / 120.0, -0.5, 1.2))
+	if reg.aide_sol:
+		var bas := modele.taille.y * 0.5 + 16.0
+		for t in [0.3, 0.6, 0.95, 1.35, 1.8]:
+			var q: Vector3 = position + vel * t
+			var manque: float = rel.hauteur(q.x, q.z) + bas - q.y
+			if manque > 0.0:
+				veut_pique = maxf(veut_pique, clampf(manque / 38.0, 0.0, 1.1) * elan)
+	_taux_pique = move_toward(_taux_pique, clampf((veut_pique - pique) * 3.2, -taux * 0.9, taux * 0.9), taux * 4.0 * delta)
+	pique = clampf(pique + _taux_pique * delta, -1.45, 1.45)
+	var nez := CameraTactique._dir(cap, pique)
+	# vitesse : elle monte en piqué, elle baisse en chandelle
+	var vise := vitesse_air * force * gaz * (reg.turbo if turbo_actif else 1.0)
+	allure_air = move_toward(allure_air, vise, reg.acceleration * maxf(force, 0.5) * (1.8 if turbo_actif else 1.0) * delta)
+	allure_air = clampf(allure_air - sin(pique) * reg.pesanteur * convoi.trajet.gravite * delta, 0.0, vitesse_air * reg.turbo * 1.15)
+	var porte := nez * allure_air
+	_coup_de_gaz = move_toward(_coup_de_gaz, 0.0, delta * 1.4)
+	var lent := 1.0 - elan
+	var droite := Vector3(cos(cap), 0, -sin(cap))
+	porte += Vector3.UP * clampf(montee + _coup_de_gaz, -1.0, 1.0) * reg.montee_stationnaire * lerpf(0.5, 1.0, lent) + droite * manette.x * 45.0
+	vel = vel.lerp(porte, 1.0 - exp(-reg.adherence * delta))
+	position += vel * delta
+	if absf(position.x) > rel.demi.x - 60.0 or absf(position.z) > rel.demi.y - 60.0:
+		_dit_bord -= delta
+		if _dit_bord <= 0.0:
+			_dit_bord = 8.0
+			convoi.message.emit("Bord de la zone : fais demi-tour", Jeu.TEXTE_DOUX)
+	position.x = clampf(position.x, -rel.demi.x + 60.0, rel.demi.x - 60.0)
+	position.z = clampf(position.z, -rel.demi.y + 60.0, rel.demi.y - 60.0)
+	hauteur_sol = position.y - rel.hauteur(position.x, position.z)
+	if hauteur_sol > reg.plafond:
+		position.y -= (hauteur_sol - reg.plafond) * minf(delta * 3.0, 1.0)
+	altitude = clampf(hauteur_sol, ALTITUDES.x, ALTITUDES.y) # il y restera quand on rendra les commandes
+	_toucher_le_sol(delta)
+	var penche := deg_to_rad(reg.roulis_max)
+	var veut_roulis := clampf(_taux / maxf(virage_air, 0.1) * lerpf(0.25, 1.0, minf(part, 1.0)) - manette.x * 0.25, -1.0, 1.0) * penche
+	_roulis = lerpf(_roulis, veut_roulis, 1.0 - exp(-4.5 * delta))
+	_tangage = lerpf(_tangage, pique + (0.0 if elan > 0.5 else -0.06 * gaz), 1.0 - exp(-12.0 * delta))
+	rotation = Vector3(0, cap, 0)
+	_corps.basis = Basis(Vector3.RIGHT, _tangage) * Basis(Vector3.BACK, _roulis)
+	if part > 0.7 and randf() < delta * 60.0: # filets d'air au bout des ailes
+		for c in [-1.0, 1.0]:
+			convoi.effets.cube(_corps.to_global(Vector3(c * demi_large * 0.95, 0, demi_long * 0.3)), vel * 0.1, Color(0.85, 0.95, 1.0), 0.35, 0.9)
+	if turbo_actif:
+		for f in _flammes:
+			convoi.effets.cube(f.global_position, -nez * 40.0 + Effets._hasard() * 8.0, [Color("ffe795"), Color("f5ad38"), Color("46c8ee")][randi() % 3], 0.3, 2.6)
+
+## Sans moteur, les propulseurs de secours freinent la chute. Il se pose là où il est, et l'équipage répare.
+func _tomber(delta: float) -> void:
+	turbo_actif = false
+	gaz = 0.0
+	but = position
+	allure_air = move_toward(allure_air, 0.0, 30.0 * delta)
+	var sol := convoi.relief.hauteur(position.x, position.z) + modele.taille.y * 0.5 + 3.0
+	var pose := position.y < sol + 1.5
+	var glisse := Vector3(vel.x, 0, vel.z) * exp(-(4.0 if pose else 0.5) * delta)
+	vel = Vector3(glisse.x, 0.0 if pose else move_toward(vel.y, -Armature.reglages().descente_en_panne, 40.0 * delta), glisse.z)
+	position += vel * delta
+	hauteur_sol = position.y - convoi.relief.hauteur(position.x, position.z)
+	_toucher_le_sol(delta)
+	altitude = ALTITUDES.x
+	pique = move_toward(pique, 0.0, delta)
+	_roulis = lerpf(_roulis, 0.12 if pose else sin(convoi.temps * 1.3) * 0.2, 1.0 - exp(-2.0 * delta))
+	_tangage = lerpf(_tangage, -0.05, 1.0 - exp(-2.0 * delta))
+	rotation = Vector3(0, cap, 0)
+	_corps.basis = Basis(Vector3.RIGHT, _tangage) * Basis(Vector3.BACK, _roulis)
+
+## Vol automatique : il va où on l'envoie en restant à la même hauteur au-dessus du relief.
+func _suivre_le_but(delta: float) -> void:
+	if en_panne():
+		_tomber(delta)
+		return
+	var d := Vector3(but.x - position.x, 0, but.z - position.z)
+	var veut := Vector3.ZERO
+	if d.length() > 12.0:
+		var vise := atan2(-d.x, -d.z)
+		var ecart := angle_difference(cap, vise)
+		var tourne := clampf(ecart * 2.0, -0.9, 0.9)
+		cap = wrapf(cap + tourne * delta, -PI, PI)
+		_roulis = lerpf(_roulis, tourne * 0.5, 1.0 - exp(-3.0 * delta))
+		veut = avant() * minf(VITESSE * armature.poussee(), d.length() * 0.7) * maxf(cos(ecart), 0.15)
+	else:
+		_roulis = lerpf(_roulis, 0.0, 1.0 - exp(-3.0 * delta))
+	vel = Vector3(vel.x, 0, vel.z).move_toward(veut, 60.0 * delta)
+	allure_air = vel.length()
+	gaz = 0.0
+	pique = 0.0
+	turbo_actif = false
+	position.x += vel.x * delta
+	position.z += vel.z * delta
+	# il regarde devant lui pour passer au-dessus des montagnes
+	var sol := convoi.relief.hauteur(position.x, position.z)
+	for k in [60.0, 130.0]:
+		var q: Vector3 = position + avant() * k
+		sol = maxf(sol, convoi.relief.hauteur(q.x, q.z))
+	var y := sol + altitude + sin(convoi.temps * 0.9) * 2.5
+	var dy := clampf((y - position.y) * 1.1, -45.0, 60.0)
+	position.y += dy * delta
+	hauteur_sol = position.y - convoi.relief.hauteur(position.x, position.z)
+	_toucher_le_sol(delta)
+	_tangage = lerpf(_tangage, clampf(dy / 160.0, -0.3, 0.3), 1.0 - exp(-3.0 * delta))
+	rotation = Vector3(0, cap, 0)
+	_corps.basis = Basis(Vector3.RIGHT, _tangage) * Basis(Vector3.BACK, _roulis)
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.05)
+	_eclat = maxf(_eclat - delta * 3.0, 0.0)
+	for m in [_matiere, _mat_tourelles]:
+		m.set_shader_parameter("eclat", _eclat)
+		m.set_shader_parameter("degats", clampf(1.0 - coque / fiche.coque, 0.0, 1.0) * 0.55)
+	exposition = clampf((300.0 - altitude) / 160.0, 0.0, 1.0) # plus haut, il sort de la tempête
+	var pousse := clampf(vel.length() / VITESSE, 0.25, 1.5) if not conduit else 0.3 + gaz + 0.9 * float(turbo_actif)
+	for f in _flammes:
+		f.scale = Vector3(1, 1, maxf(f.get_meta("l") * pousse * randf_range(0.85, 1.1) * _moteur_de(f), 0.01))
+	if not pilote:
+		return
+	_soigner(delta)
+	_faire_feu(delta)
+	if conduit:
+		_voler(delta)
+	else:
+		_suivre_le_but(delta)
+	if convoi.blizzard > 0.5 and exposition > 0.7:
+		coque = maxf(coque - fiche.coque * 0.006 * delta, fiche.coque * 0.1) # secoué, jamais détruit
+		if randf() < delta * 2.0:
+			_eclat = 0.3
+		convoi.parler(self, "porteur_vent", {}, 25.0)
+	if randf() < delta * 12.0: # neige soulevée par les réacteurs
+		var p := position + Vector3(randf_range(-40, 40), 0, randf_range(-40, 40))
+		p.y = convoi.relief.hauteur(p.x, p.z) + 3.0
+		if hauteur_sol < 200.0:
+			convoi.effets.cube(p, Vector3(randf() - 0.5, 0.35, randf() - 0.5) * 34.0, convoi.trajet.sol_2, 0.9, 2.2)
+
+func _moteur_de(f: Node3D) -> float:
+	if not f.has_meta("organe"):
+		var mieux: Armature.Organe = null
+		for o in armature.de("5_moteur"):
+			if mieux == null or armature._ecart(o, f.position) < armature._ecart(mieux, f.position):
+				mieux = o
+		f.set_meta("organe", mieux)
+	var o: Armature.Organe = f.get_meta("organe")
+	if o == null:
+		return 1.0
+	var r := o.rendement()
+	return r if r >= 1.0 else (0.0 if randf() > r * 1.3 else r)
+
+## Part des canons de ce type qui marchent encore.
+func canons_valides(nom: String) -> float:
+	var t := 0
+	var n := 0.0
+	for o in armature.de("a_canon"):
+		if o.tourelle >= 0 and o.tourelle < armes_vaisseau.size() and armes_vaisseau[o.tourelle].nom == nom:
+			t += 1
+			n += o.rendement()
+	return n / t if t > 0 else 1.0
+
+## Un poste dont tous les canons sont morts ne tire plus. Les autres rechargent plus lentement.
+func _faire_feu(delta: float) -> void:
+	var a := arme_sol
+	var part := canons_valides(a.arme.nom) if a and is_instance_valid(a) else 1.0
+	if part <= 0.0:
+		if gachette_tenue():
+			_dit_canon -= delta
+			if _dit_canon <= 0.0:
+				_dit_canon = 3.0
+				convoi.message.emit("%s hors service : répare (H)" % a.arme.nom, Jeu.ENNEMI)
+		return
+	super(delta * part * armature.courant())
+
+var armes_vaisseau: Array[DonneesArme] = []
+var _dit_canon := 0.0
+
+func gachette_tenue() -> bool:
+	return conduit and veut_agir

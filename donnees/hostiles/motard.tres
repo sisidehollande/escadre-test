@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_sol.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+arme = ExtResource("2")
+nom = "Motard"
+comportement = 0
+modele = "res://modeles/hostile_motard.vox"
+coque = 42.0
+vitesse = 250.0
+capteurs = 620.0
+distance = 105.0
+butin = 30
+masse = 1.0

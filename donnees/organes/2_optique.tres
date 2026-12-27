@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Optique"
+court = "Vision"
+panne = "Image brouillée. Plus d'aide à la visée, et les tirs se dispersent."
+couleur = Color(0.7059, 0.9686, 0.9608, 1)
+genres = Array[String]([])
+essentiel = true
+place = Vector3(0.0, 0.05, -0.84)
+taille = Vector3(0.14, 0.24, 0.06)
+solidite = 0.14
+arret = 0.25
+feu = 0.0
+explosion = 0.0
+urgence = 5
+duree = 4.0
+prix = 25

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Tour Sèche"
+histoire = "Un forage si profond qu'il a fini par ne plus rien rapporter."
+place = Vector2(-0.7, -0.45)
+plan = Array[String](["XFO.", "E.GX", ".FXM", "R..O"])
+tanniere = "scorpion"
+journaux = Array[String](["Quatre mille mètres. Toujours du sable."])

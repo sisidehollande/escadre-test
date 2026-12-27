@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Blindage"
+description = "Plaque à boulonner sur la coque."
+genre = 18
+valeur = 0.0
+masse = 5.0
+prix = 70
+solidite = 60.0
+dessin = Array[String](["5AAA5", "A5a5A", "AaSaA", "A5a5A", "5AAA5"])
+hauteurs = Array[String](["11111", "12221", "12221", "12221", "11111"])

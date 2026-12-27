@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Arc électrique"
+description = "Saute d'un ennemi à l'autre et les ralentit."
+prix = 390
+modele = "res://modeles/arme_arc.vox"
+type = 3
+degats = 15.0
+cadence = 0.7
+portee = 210.0
+perce = 3
+ionisation = 1.5
+epaisseur = 1.6
+couleur = Color(0.6157, 0.4706, 0.949, 1)
+son = "arc"

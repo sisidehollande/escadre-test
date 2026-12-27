@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_1rjhr"]
+
+[resource]
+script = ExtResource("1_1rjhr")
+nom = "Tracteur de tête"
+ia = "Diane"
+description = "Le superviseur est à bord. Sonde le sol devant elle quand elle roule. Capacité : sonar, révèle les crevasses autour."
+modele = "res://modeles/tracteur.vox"
+habitee = true
+coque = 120.0
+vitesse = 25.0
+conso_moteur = 0.22
+conso_chauffage = 0.12
+capacite = 1
+recharge_capacite = 14.0
+rayon_capacite = 430.0
+cout = 40
+masse = 9.0

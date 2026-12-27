@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Turbopompe"
+description = "Collée à une chambre : +25 % de poussée, plus de chaleur."
+genre = 16
+valeur = 0.25
+masse = 1.5
+prix = 90
+chaleur = 2.0
+conso = 1.2
+dessin = Array[String](["2S22S2", "SA**AS", "2S22S2"])
+hauteurs = Array[String](["122221", "233332", "122221"])

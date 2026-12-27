@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_38lsq"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_plasma.tres" id="2_rubyc"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_essaim.tres" id="3_l2mp3"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_dard.tres" id="4_su0px"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="5_plr4e"]
+
+[resource]
+script = ExtResource("5_plr4e")
+nom = "Léviathan"
+modele = "res://modeles/vorash_leviathan.vox"
+conduite = 2
+coque = 16000.0
+bouclier = 2000.0
+regen_bouclier = 10.0
+vitesse = 42.0
+acceleration = 16.0
+virage = 16.0
+capteurs = 1500.0
+armes = Array[ExtResource("1_38lsq")]([ExtResource("2_rubyc"), ExtResource("2_rubyc"), ExtResource("2_rubyc"), ExtResource("3_l2mp3"), ExtResource("3_l2mp3"), ExtResource("4_su0px"), ExtResource("4_su0px"), ExtResource("4_su0px"), ExtResource("4_su0px")])
+capacite = 1
+recharge_capacite = 13.0
+degats_lance = 420.0
+charge_lance = 2.0
+butin = 300

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Lance-flammes"
+description = "Courte portée. La cible continue de brûler."
+prix = 240
+modele = "res://modeles/arme_flammes.vox"
+degats = 1.3
+cadence = 0.07
+plombs = 2
+portee = 130.0
+vitesse_projectile = 230.0
+dispersion = 5.0
+brulure = 6.0
+longueur = 4.5
+epaisseur = 4.0
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+son = "flamme"

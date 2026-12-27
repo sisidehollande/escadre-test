@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Aile"
+court = "Aile"
+panne = "Elle est arrachée : le vaisseau manœuvre moins bien."
+couleur = Color(0.5137, 0.5765, 0.6588, 1)
+genres = Array[String](["AILE"])
+essentiel = false
+place = Vector3(0.0, 0.0, 0.0)
+taille = Vector3(0.3, 0.1, 0.2)
+solidite = 0.26
+arret = 0.3
+feu = 0.0
+explosion = 0.0
+urgence = 7
+duree = 5.0
+prix = 25

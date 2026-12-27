@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Chambre XL"
+description = "Cœur de moteur géant, pour les gros tonnages."
+genre = 14
+valeur = 1050.0
+masse = 36.0
+prix = 820
+chaleur = 14.0
+dessin = Array[String](["222aAAAAa222", "22aAASSAAa22", "2aAS****SAa2", "aAS******SAa", "aS**++++**Sa", "aS**++++**Sa", "aS**++++**Sa", "aAS******SAa", "2aAS****SAa2", "22aAASSAAa22", "222aAAAAa222"])
+hauteurs = Array[String](["233333333332", "344444444443", "455555555554", "456666666654", "456666666654", "456666666654", "456666666654", "456666666654", "455555555554", "344444444443", "233333333332"])

@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/hangar.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/rendu.gd" id="2"]
+
+[node name="Hangar" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Rendu" type="Node3D" parent="."]
+script = ExtResource("2")
+angle_soleil = Vector3(-58, -28, 0)
+force_soleil = 1.7
+force_ombre = 1.25
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+fov = 38.0
+near = 2.0
+far = 4000.0

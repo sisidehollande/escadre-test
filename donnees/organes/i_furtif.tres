@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Camouflage"
+court = "Furtif"
+panne = "Plus de mode furtif."
+couleur = Color(0.4196, 0.3098, 0.7529, 1)
+genres = Array[String](["FURTIF"])
+essentiel = false
+place = Vector3(0.0, 0.2, 0.2)
+taille = Vector3(0.1, 0.2, 0.08)
+solidite = 0.16
+arret = 0.3
+feu = 0.0
+explosion = 0.0
+urgence = 8
+duree = 4.0
+prix = 40

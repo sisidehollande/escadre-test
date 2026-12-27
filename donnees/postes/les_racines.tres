@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Les Racines"
+etat = 1
+histoire = "Des parias tiennent ce dépôt. Ils n'ont pas signé pour l'orbite."
+place = Vector2(0.72, 0.12)
+plan = Array[String](["DBXD", "E.H.", ".XG.", "DO.X"])
+nb_parias = 5
+journaux = Array[String](["On nous a dit de monter. On a demandé : avec qui ? Personne n'a répondu.", "Règle du dépôt : on partage l'air avant l'eau, et l'eau avant les balles."])

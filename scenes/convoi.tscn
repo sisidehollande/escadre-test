@@ -1,0 +1,37 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/convoi.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/rendu.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/relief.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/effets.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/camera_tactique.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/commandes_convoi.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/interface_convoi.gd" id="7"]
+
+[node name="Convoi" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Rendu" type="Node3D" parent="."]
+script = ExtResource("2")
+au_sol = true
+angle_soleil = Vector3(-30, -62, 0)
+couleur_soleil = Color(1, 0.74, 0.5, 1)
+force_soleil = 1.9
+couleur_ombre = Color(0.24, 0.36, 0.72, 1)
+force_ombre = 0.75
+
+[node name="Relief" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Effets" type="Node3D" parent="."]
+script = ExtResource("4")
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+script = ExtResource("5")
+
+[node name="Commandes" type="Node" parent="."]
+script = ExtResource("6")
+
+[node name="Interface" type="CanvasLayer" parent="."]
+script = ExtResource("7")

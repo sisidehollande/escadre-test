@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_n181o"]
+
+[resource]
+script = ExtResource("1_n181o")
+nom = "Cabri"
+ia = "Pilote"
+genre = 1
+description = "Mécha éclaireur, rapide et bon sauteur. Capacité : sonar."
+modele = "res://modeles/mecha_cabri.vox"
+cout = 45
+minage = 3.5
+soute = 40.0
+propulseurs = 1.6
+coque = 95.0
+vitesse = 40.0
+energie = 260.0
+capacite = 1
+recharge_capacite = 16.0
+rayon_capacite = 480.0
+arme = "sol_impulsion"
+armes_serie = Array[String](["sol_impulsion", "sol_grenaille"])
+montage = Vector3(-1.05, 0.85, 0)
+emplacements = 3
+masse = 5.0

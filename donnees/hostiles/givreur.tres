@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Givreur"
+comportement = 3
+modele = "res://modeles/bete_givreur.vox"
+modele_patte = "res://modeles/bete_givreur_patte.vox"
+butin = 0
+depouille = "i_biomasse"
+coque = 48.0
+vitesse = 175.0
+capteurs = 340.0
+distance = 12.0
+morsure = 3.0
+cadence_morsure = 1.2
+meute = 3
+peureux = true
+nb_depouille = 2
+masse = 1.2

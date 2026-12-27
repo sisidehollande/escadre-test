@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Fosse Blanche"
+etat = 1
+histoire = "Des parias y découpent la glace, et les visiteurs trop curieux."
+place = Vector2(-0.5, 0.72)
+plan = Array[String](["DXDB", "F.UE", ".GX.", "ODBD"])
+nb_parias = 7
+journaux = Array[String](["Le fossé tient lieu de prison. Il tient aussi lieu de frigo."])

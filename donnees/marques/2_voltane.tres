@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesMarque" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_marque.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Voltane"
+logo = "V"
+devise = "La vitesse d'abord"
+description = "Écurie de course. Puissant, cher, et ça chauffe."
+genres = Array[int]([0, 13, 14, 15, 16, 17, 1, 11])
+claire = 18
+sombre = 16
+accent = 31
+prix = 1.6
+valeur = 1.28
+solidite = 0.8
+chaleur = 1.5
+conso = 1.15
+cadence = 1.2

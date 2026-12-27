@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_petoire.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="3"]
+
+[resource]
+script = ExtResource("3")
+nom = "Rapace"
+modele = "res://donnees/plans/bandit_1_rapace.json"
+conduite = 0
+coque = 110.0
+bouclier = 0.0
+vitesse = 112.0
+acceleration = 90.0
+virage = 105.0
+capteurs = 1100.0
+butin = 25
+armes = Array[ExtResource("1")]([ExtResource("2")])

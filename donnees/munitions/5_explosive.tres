@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesMunition" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_munition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Explosive"
+description = "Explose à l'impact. Cadence -25 %."
+prix = 450
+couleur = Color(0.949, 0.3373, 0.2941, 1)
+cadence = 0.75
+zone = 22.0

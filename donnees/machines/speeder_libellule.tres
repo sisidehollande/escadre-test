@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Libellule"
+ia = "Libellule"
+genre = 2
+description = "Moto volante, la plus rapide. Dérape, saute sur les bosses et passe sur les lacs. Capacité : sonar."
+modele = "res://modeles/speeder_libellule.vox"
+couleur = Color(0.9490196, 0.3372549, 0.29411766, 1)
+cout = 30
+encombrement = 1
+coque = 60.0
+vitesse = 235.0
+acceleration = 115.0
+virage = 125.0
+energie = 200.0
+conso_moteur = 0.3
+conso_chauffage = 0.05
+capacite = 1
+recharge_capacite = 12.0
+rayon_capacite = 520.0
+arme = "sol_impulsion"
+armes_serie = Array[String](["sol_impulsion", "sol_grenaille"])
+montage = Vector3(0, 0.1, -0.72)
+emplacements = 3
+masse = 0.8

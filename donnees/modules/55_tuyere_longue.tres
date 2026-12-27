@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Tuyère longue"
+description = "Détente complète : plus de poussée, moins de carburant."
+genre = 15
+valeur = 1.18
+masse = 2.5
+prix = 90
+conso = 0.8
+dessin = Array[String]([".2aa2.", ".SAAS.", ".3aa3.", ".SAAS.", "2aaaa2", "2SAAS2", "######"])
+hauteurs = Array[String](["022220", "023320", "023320", "023320", "233332", "233332", "333333"])

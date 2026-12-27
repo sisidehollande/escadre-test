@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Réservoir long"
+description = "Collé à une chambre, il l'alimente en direct : 15 % de carburant économisé."
+genre = 6
+valeur = 110.0
+masse = 6.0
+prix = 140
+dessin = Array[String]([".2aa2.", "2aAAa2", "SSSSSS", "aA55Aa", "aA55Aa", "aA55Aa", "aA55Aa", "SSSSSS", "2aAAa2", ".2aa2."])
+hauteurs = Array[String](["022220", "233332", "344443", "344443", "344443", "344443", "344443", "344443", "233332", "022220"])

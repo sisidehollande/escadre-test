@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Plan canard"
+description = "Petite aile à mettre à l'avant."
+genre = 13
+valeur = 8.0
+masse = 1.5
+prix = 55
+porteuse = true
+solidite = 8.0
+dessin = Array[String](["....aaA", "..aaAAA", "SaAAAAA", "SS.aaaa"])
+hauteurs = Array[String](["0000112", "0011222", "1122222", "1101111"])

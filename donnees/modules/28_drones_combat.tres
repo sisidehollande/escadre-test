@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Drones de combat"
+description = "Baie de deux drones armés. Ils défendent le vaisseau ou attaquent ta cible."
+genre = 20
+valeur = 2.0
+masse = 8.0
+prix = 720
+drone = "combat"
+dessin = Array[String](["2aAAAAa2", "a1bbbb1a", "a*b11b*a", "a1bbbb1a", "a111111a", "2aaaaaa2"])
+hauteurs = Array[String](["12222221", "20111102", "20122102", "20111102", "20000002", "12222221"])

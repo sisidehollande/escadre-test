@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="DonneesSurface" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_abqhe"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_surface.gd" id="2_1xj17"]
+
+[resource]
+script = ExtResource("2_1xj17")
+description = "Désert de mesas, faible pesanteur"
+place = Vector2(0.74, -0.22)
+profondeur = 1400.0
+rayon = 360.0
+place_monde = Vector2(0.84, -0.16)
+altitude_monde = 350.0
+rayon_monde = 850.0
+globe_sombre = Color(0.30588236, 0.14117648, 0.08235294, 1)
+globe_moyen = Color(0.65882355, 0.3764706, 0.17254902, 1)
+globe_clair = Color(1, 0.8784314, 0.65882355, 1)
+globe_halo = Color(0.9607843, 0.6784314, 0.21960784, 1)
+gisements = 28
+filons = 26
+stock_filon = Vector2i(220, 380)
+nom = "Ventôse"
+graine = 58
+bases_visibles = false
+longueur = 1024
+largeur = 1024
+hauteur_montagnes = 170.0
+hauteur_plateau = 88.0
+crevasses = 40
+caches = 12
+rochers = 600
+duree_calme = Vector2(60, 85)
+duree_blizzard = Vector2(24, 36)
+degats_blizzard = 3.4
+entre_seismes = Vector2(50, 80)
+degats_crevasse = 36.0
+temperature = -40
+nom_tempete = "Tempête de sable"
+vent_max = 290
+nom_orage = "Orage sec"
+gravite = 0.55
+terrasses = 44.0
+dunes = 9.0
+sol_1 = Color(0.65882355, 0.40784314, 0.22745098, 1)
+sol_2 = Color(0.7882353, 0.5294118, 0.2784314, 1)
+sol_3 = Color(0.9019608, 0.68235296, 0.41568628, 1)
+roche_1 = Color(0.72156864, 0.4509804, 0.23529412, 1)
+roche_2 = Color(0.56078434, 0.25882354, 0.09803922, 1)
+roche_3 = Color(0.36862746, 0.16470589, 0.10980392, 1)
+lac = Color(0.9098039, 0.8509804, 0.6901961, 1)
+modeles_rochers = Array[String](["sable_1", "sable_2", "sable_3"])
+brume = Color(0.3529412, 0.20392157, 0.2509804, 1)
+brume_tempete = Color(0.6901961, 0.47843137, 0.29803923, 1)
+flocons = Color(0.9019608, 0.72156864, 0.47058824, 1)
+soleil = Color(1, 0.8784314, 0.6901961, 1)
+force_soleil = 2.2
+ombre = Color(0.41568628, 0.2901961, 0.5411765, 1)
+nuages = Array[Color]([Color(0.56078434, 0.25882354, 0.09803922, 1), Color(0.7882353, 0.5294118, 0.2784314, 1), Color(1, 0.90588236, 0.58431375, 1)])
+ressource = "8_silice"
+toxicite = 2
+air = "Air sans oxygène, poussière de silice"
+faune = {"scorpion": 5}
+postes = Array[String](["ocrebourg", "puits_31", "tour_seche", "halte_simoun"])
+camps = 4

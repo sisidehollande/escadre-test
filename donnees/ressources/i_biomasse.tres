@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="DonneesRessource" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_ressource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Biomasse"
+couleur = Color(0.5608, 0.3529, 0.4667, 1)
+prix = 16

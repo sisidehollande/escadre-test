@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Carrefour"
+description = "Nœud large : on y accroche des pièces sur les quatre côtés."
+genre = 12
+valeur = 0.0
+masse = 6.0
+prix = 60
+porteuse = true
+solidite = 70.0
+dessin = Array[String]([".233aa332.", "2aAAAAAAa2", "3AA5SS5AA3", "3A55**55A3", "aAS*ww*SAa", "3A55**55A3", "3AA5SS5AA3", "2aAAAAAAa2", ".233aa332."])
+hauteurs = Array[String](["0233333320", "2344444432", "3445555443", "3455665543", "3456666543", "3455665543", "3445555443", "2344444432", "0233333320"])

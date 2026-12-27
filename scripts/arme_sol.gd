@@ -1,0 +1,112 @@
+## Arme montée sur un mécha ou un speeder. Elle suit le viseur quand on conduit, et se défend seule sinon.
+class_name ArmeSol
+extends Node3D
+
+var arme: DonneesArme
+var machine: Machine
+var cible: Hostile
+
+var _recharge := 0.0
+var _coups := 0
+var _entre := 0.0
+var _recherche := 0.0
+var _recul := 0.0
+var _mesh: MeshInstance3D
+
+## Une arme de mécha est trop grosse pour une moto.
+const TAILLE_SPEEDER := 0.66
+var taille := 1.0
+
+func installer(a: DonneesArme, m: Machine, matiere: Material) -> void:
+	arme = a
+	machine = m
+	_mesh = MeshInstance3D.new()
+	_mesh.mesh = LecteurVox.charger(a.modele, true).maillage
+	_mesh.material_override = matiere
+	taille = TAILLE_SPEEDER if m is Speeder else (clampf(m.modele.taille.x / 20.0, 1.35, 1.9) if m is Mecha else 1.0)
+	_mesh.scale = Vector3.ONE * taille
+	add_child(_mesh)
+	if m is Mecha: # le support qui la tient au mécha
+		var s := MeshInstance3D.new()
+		s.mesh = BoxMesh.new()
+		s.mesh.size = Vector3(3.0, 3.0, 4.0) * taille
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("5c6b83")
+		s.material_override = mat
+		s.position = Vector3(0, -3.0 * taille, 1.0)
+		add_child(s)
+
+## De 0 (vient de tirer) à 1 (prête).
+func charge() -> float:
+	return 1.0 - clampf(_recharge / arme.cadence, 0.0, 1.0)
+
+## Rangée : elle se recharge quand même.
+func refroidir(delta: float) -> void:
+	_recharge = maxf(_recharge - delta, 0.0)
+	_coups = 0
+
+## Pas choisie, mais montée : elle regarde quand même là où l'on vise.
+func suivre_viseur(delta: float) -> void:
+	var d := machine.avant()
+	if machine.conduit:
+		d = Vector3(-sin(machine.visee) * cos(machine.visee_haut), sin(machine.visee_haut), -cos(machine.visee) * cos(machine.visee_haut))
+	global_basis = global_basis.orthonormalized().slerp(Basis.looking_at(d), 1.0 - exp(-7.0 * delta)).orthonormalized()
+
+func actualiser(delta: float) -> void:
+	var s := machine.convoi as Surface
+	if s == null or s.en_transit:
+		return
+	_recharge = maxf(_recharge - delta, 0.0)
+	_recul = lerpf(_recul, 0.0, 1.0 - exp(-12.0 * delta))
+	_mesh.position.z = _recul
+	var ici := global_position
+	var point: Vector3
+	var gachette := false
+	if machine.conduit:
+		point = s.point_vise(ici, machine, arme)
+		gachette = machine.veut_agir and machine.outil == Machine.Outil.ARME
+	elif machine.volant: # le vaisseau se défend déjà tout seul (voir surface.gd)
+		return
+	else:
+		_recherche -= delta
+		if _recherche <= 0.0:
+			_recherche = 0.3
+			cible = s.hostile_proche(ici, arme.portee * 0.95)
+		if cible == null or not is_instance_valid(cible) or not cible.vivant:
+			cible = null
+			_coups = 0
+			global_basis = global_basis.slerp(Basis.looking_at(machine.avant()), 1.0 - exp(-4.0 * delta)).orthonormalized()
+			return
+		point = Surface.anticiper(ici, TirsSol.centre_de(cible), cible.vit, arme)
+		gachette = true
+	var d := (point - ici).normalized()
+	global_basis = global_basis.slerp(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-(22.0 if machine.conduit else 9.0) * delta)).orthonormalized()
+	if _coups > 0:
+		_entre -= delta
+		if _entre <= 0.0:
+			_tirer(s, point)
+	elif gachette and _recharge <= 0.0 and -global_basis.z.dot(d) > 0.94:
+		_recharge = arme.cadence
+		_coups = arme.rafale
+		_tirer(s, point)
+
+func _tirer(s: Surface, point: Vector3) -> void:
+	_coups -= 1
+	_entre = 0.12
+	_recul = clampf(arme.degats * arme.plombs * 0.12, 0.6, 4.0)
+	var dir := (point - global_position).normalized()
+	var bouche := global_position + dir * (maxf(9.0, 8.0 * taille) if not machine.volant else machine.demi_long * 0.6)
+	var fx := s.effets
+	match arme.type:
+		DonneesArme.Type.RAYON:
+			s.tirer_rayon(bouche, dir, arme)
+		DonneesArme.Type.ARC:
+			s.tirer_arc(bouche, dir, arme)
+		_:
+			s.tirs.tirer(arme, bouche, dir, 0, 1.0, cible, machine.vitesse_reelle())
+	fx.etincelles(bouche, arme.couleur, 2, 26.0, 0.12, 1.8)
+	if arme.degats * arme.plombs >= 25.0:
+		fx.eclair(bouche, arme.couleur, 2.5, 90.0, 0.1)
+		if machine.conduit:
+			machine.convoi.camera.secouer(1.6, machine.position)
+	Sons.jouer_ici(arme.son, bouche, 0.55)

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesRecolte" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_recolte.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ejection = 48.0
+freinage = 0.05
+duree_blocs = 240.0
+bras_portee = 75.0
+bras_duree = 0.42
+bras_vitesse_max = 85.0
+harpon_vitesse = 480.0
+treuil_vitesse = 80.0
+masse_unite = 40.0
+masse_epave = 5000.0
+decoupe_epave = 2.4
+gravite = 95.0
+bloc_sol = 5.0
+mecha_portee = 48.0
+mecha_duree = 0.5
+benne_contenu = 90.0
+benne_vitesse = 85.0

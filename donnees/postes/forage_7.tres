@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Forage 7"
+histoire = "Le puits a gelé en pleine relève. Les gants sont restés sur les poignées."
+place = Vector2(0.62, 0.02)
+plan = Array[String](["FX.O", ".EU.", "XG.M", "..XR"])
+tanniere = "molosse"
+nb_tanniere = 2
+journaux = Array[String](["Relève de nuit : quatre noms. Relève de jour : un seul.", "La foreuse a crié toute la nuit. On a fini par lui répondre.", "J'éteins le générateur. S'il se rallume, ce n'est pas moi."])

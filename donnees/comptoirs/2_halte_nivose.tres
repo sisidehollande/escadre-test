@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesComptoir" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_comptoir.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Halte Nivôse"
+description = "Un cylindre assoiffé, bâti pour mille personnes et peuplé de six mille."
+place = Vector2(0.62, 0.3)
+prix = {"2_glace": 3.0, "7_spores": 1.6, "1_fer": 0.7, "c_air": 1.6, "b_propergol": 1.5, "i_biomasse": 1.5}
+population = 6200
+modele = "res://modeles/habitat_cylindre.vox"
+echelle = 1.7
+axe = Vector3(0, 0, 1)
+rotation_par_s = 0.012
+besoins = Array[String](["2_glace", "c_air", "b_propergol", "i_biomasse"])
+contact = "Docteur Amsel"
+paroles = Array[String](["On recycle l'eau onze fois. À la douzième, on évite d'y penser.", "Ramène de la glace et tu dormiras ici gratuitement.", "Les enfants dessinent des arbres. Ils n'en ont jamais vu, alors ils les font bleus."])

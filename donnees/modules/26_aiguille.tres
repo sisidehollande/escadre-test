@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/aiguille.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Canon à rail"
+description = "Transperce plusieurs vaisseaux, de très loin."
+masse = 13.0
+prix = 880
+dessin = Array[String](["..6..", "..6..", "2B6B2", "2BTB2", "2BBB2", "2*2*2"])
+hauteurs = Array[String](["00200", "00200", "11211", "12221", "12221", "11111"])

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Navette d'assaut"
+description = "Dépose quatre méchas et un speeder en pleine zone de tir. Blindée, lente."
+largeur = 60
+longueur = 54
+pixels = 1900
+prix = 3400
+plan = "res://donnees/plans/i_crabe.json"
+coque = 1.5
+vitesse = 0.9
+virage = 0.8
+encombrement = 0

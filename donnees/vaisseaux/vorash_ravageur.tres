@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_ey2bj"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_dard.tres" id="2_vvixl"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_plasma.tres" id="3_mkxre"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="4_8fwx1"]
+
+[resource]
+script = ExtResource("4_8fwx1")
+nom = "Ravageur vorash"
+modele = "res://modeles/vorash_ravageur.vox"
+conduite = 2
+coque = 1500.0
+bouclier = 0.0
+vitesse = 50.0
+acceleration = 24.0
+virage = 28.0
+capteurs = 760.0
+armes = Array[ExtResource("1_ey2bj")]([ExtResource("2_vvixl"), ExtResource("2_vvixl"), ExtResource("3_mkxre"), ExtResource("3_mkxre"), ExtResource("2_vvixl"), ExtResource("2_vvixl")])
+butin = 45

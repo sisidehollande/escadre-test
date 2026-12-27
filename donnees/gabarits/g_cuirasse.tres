@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Cuirassé"
+description = "Trois proues, trois tourelles géantes. Fait pour affronter un autre géant. Ne quitte jamais l'orbite."
+largeur = 92
+longueur = 132
+echelle = 2.0
+pixels = 8000
+prix = 19000
+plan = "res://donnees/plans/n_bastion.json"
+coque = 2.0
+vitesse = 0.25
+virage = 0.35
+degats = 1.5
+soute = 0.6
+se_pose = false
+orbite_seulement = true
+encombrement = 0

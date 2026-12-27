@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Lance-grenades"
+description = "Tir en cloche, grosse explosion."
+prix = 430
+modele = "res://modeles/arme_grenades.vox"
+degats = 34.0
+cadence = 1.5
+portee = 360.0
+zone = 42.0
+vitesse_projectile = 300.0
+chute = 190.0
+longueur = 4.0
+epaisseur = 4.0
+couleur = Color(0.4078, 0.7608, 0.3451, 1)
+son = "canon_lourd"

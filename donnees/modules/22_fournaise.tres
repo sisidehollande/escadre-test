@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/fournaise.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Fournaise"
+description = "Lance-flammes : la cible brûle encore après ton passage."
+masse = 6.0
+prix = 340
+dessin = Array[String]([".22.", "2+T2", "2oo2", "2oo2", ".22."])
+hauteurs = Array[String](["0110", "1222", "1221", "1221", "0110"])

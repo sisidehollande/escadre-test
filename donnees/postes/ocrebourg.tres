@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Ocrebourg"
+histoire = "Un comptoir minier bâti pour cent ans. Le vent a mis vingt ans à le démentir."
+place = Vector2(0.5, -0.35)
+plan = Array[String](["OXH.", "E.UX", ".GF.", "XM.B"])
+butin = {"credits": 5, "5_ferraille": 5, "a_alliage": 4, "4_or": 3, "f_composants": 2, "h_relique": 2, "piece": 2}
+journaux = Array[String](["Le vent s'est arrêté ce matin. Tout le monde est sorti écouter. Il a repris à midi.", "Ma fille est née en orbite. Elle me demande ce que c'était, un horizon.", "Les primes seront versées dès le retour de la navette."])

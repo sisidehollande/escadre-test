@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesComptoir" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_comptoir.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Relais Messidor"
+description = "Joailliers, contrebandiers et vieilles familles. On n'y demande pas d'où vient l'or."
+place = Vector2(-0.1, -0.72)
+prix = {"4_or": 1.5, "9_cristal": 1.6, "3_cobalt": 1.35, "5_ferraille": 0.6, "f_composants": 1.35, "g_noyau": 1.4, "e_verre": 1.3, "h_relique": 1.5}
+population = 3900
+modele = "res://modeles/habitat_anneau.vox"
+echelle = 1.25
+axe = Vector3(0, 1, 0)
+rotation_par_s = 0.01
+besoins = Array[String](["4_or", "9_cristal", "3_cobalt", "h_relique"])
+contact = "Maître Corvin"
+paroles = Array[String](["Une relique d'Ocrebourg ? Pose-la doucement. Non, plus doucement.", "Tout le monde a une histoire. Les miennes ont un certificat.", "Les parias ne vendent rien. C'est ce qui les rend intéressants."])

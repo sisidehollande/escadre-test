@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Garage"
+description = "Deux méchas ou speeders restent à la base et travaillent quand tu pars."
+role = 7
+modele = "res://modeles/garage.vox"
+materiaux = {"1_fer": 16, "a_alliage": 4}
+coque = 300.0
+energie = -3
+rayon_reseau = 90.0
+places = 2

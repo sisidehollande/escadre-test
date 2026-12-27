@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Molosse"
+comportement = 3
+modele = "res://modeles/bete_molosse.vox"
+modele_patte = "res://modeles/bete_molosse_patte.vox"
+butin = 0
+depouille = "i_biomasse"
+coque = 26.0
+vitesse = 165.0
+capteurs = 240.0
+distance = 10.0
+morsure = 1.6
+cadence_morsure = 1.4
+meute = 3
+peureux = true
+masse = 0.5

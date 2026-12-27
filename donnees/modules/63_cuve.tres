@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Cuve sphérique"
+description = "Beaucoup de carburant dans une grosse boule."
+genre = 6
+valeur = 230.0
+masse = 13.0
+prix = 290
+dessin = Array[String](["..2aaaa2..", ".2aAAAAa2.", "2aAAAAAAa2", "aAA5555AAa", "SSSSSSSSSS", "aAA5555AAa", "2aAAAAAAa2", ".2aAAAAa2.", "..2aaaa2.."])
+hauteurs = Array[String](["0023333200", "0245555420", "2456666542", "3567777653", "3567777653", "3567777653", "2456666542", "0245555420", "0023333200"])

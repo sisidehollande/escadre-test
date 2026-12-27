@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bulle"
+description = "Petit poste vitré. Vue dégagée, manœuvre vive."
+genre = 11
+valeur = 20.0
+masse = 3.0
+prix = 70
+porteuse = true
+solidite = 22.0
+manoeuvre = 5.0
+dessin = Array[String](["...33...", "..3aa3..", "..AccA..", ".aACCAa.", ".aCccCa.", ".aAAAAa.", "SaaAAaaS", "SaAAAAaS", "23333332"])
+hauteurs = Array[String](["00022000", "00233200", "00344300", "02455420", "02455420", "02444420", "23444432", "23444432", "23333332"])

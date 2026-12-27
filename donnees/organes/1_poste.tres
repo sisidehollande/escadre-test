@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Poste de pilotage"
+court = "Poste"
+panne = "Commandes de secours : le vaisseau tourne deux fois moins vite et vise mal."
+couleur = Color(0.2745, 0.7843, 0.9333, 1)
+genres = Array[String](["POSTE"])
+essentiel = true
+place = Vector3(0.0, 0.3, -0.5)
+taille = Vector3(0.2, 0.3, 0.1)
+solidite = 0.3
+arret = 0.45
+feu = 0.0
+explosion = 0.0
+urgence = 3
+duree = 6.0
+prix = 60

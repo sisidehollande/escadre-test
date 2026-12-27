@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DonneesRessource" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_ressource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Glace"
+couleur = Color(0.7059, 0.9686, 0.9608, 1)
+prix = 3
+frequence = 24.0
+recyclage = 14.0

@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="DonneesSurface" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1_dvb31"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_surface.gd" id="2_piph0"]
+
+[resource]
+script = ExtResource("2_piph0")
+description = "Forêts de spores géantes, lacs d'acide"
+place = Vector2(-0.12, -0.5)
+profondeur = 1600.0
+rayon = 520.0
+place_monde = Vector2(0.35, -0.75)
+altitude_monde = -500.0
+rayon_monde = 1550.0
+globe_sombre = Color(0.043137256, 0.18431373, 0.25882354, 1)
+globe_moyen = Color(0.16862746, 0.47843137, 0.29803923, 1)
+globe_clair = Color(0.78431374, 0.9490196, 0.54901963, 1)
+globe_halo = Color(0.40784314, 0.7607843, 0.34509805, 1)
+gisements = 36
+filons = 28
+nom = "Floréal"
+graine = 47
+bases_visibles = false
+longueur = 1280
+largeur = 1280
+hauteur_montagnes = 95.0
+hauteur_plateau = 70.0
+crevasses = 30
+caches = 16
+rochers = 1300
+duree_calme = Vector2(60, 85)
+duree_blizzard = Vector2(24, 36)
+degats_blizzard = 1.6
+entre_seismes = Vector2(80, 120)
+degats_crevasse = 36.0
+temperature = 38
+nom_tempete = "Nuée de spores"
+vent_max = 90
+nom_orage = "Floraison électrique"
+gravite = 0.85
+dunes = 16.0
+lac_praticable = false
+sol_1 = Color(0.2745, 0.6275, 0.4392, 1)
+sol_2 = Color(0.4235, 0.7608, 0.5176, 1)
+sol_3 = Color(0.6431, 0.8941, 0.549, 1)
+roche_1 = Color(0.3725, 0.6588, 0.4706, 1)
+roche_2 = Color(0.4863, 0.2902, 0.5255, 1)
+roche_3 = Color(0.3333, 0.2039, 0.3725, 1)
+lac = Color(0.5255, 0.7216, 0.2353, 1)
+lueur_lac = 0.35
+modeles_rochers = Array[String](["spore_1", "spore_2", "spore_3"])
+brume = Color(0.1098, 0.2902, 0.3216, 1)
+brume_tempete = Color(0.5412, 0.4706, 0.6588, 1)
+flocons = Color(0.78431374, 0.9490196, 0.54901963, 1)
+soleil = Color(1, 0.9411765, 0.7529412, 1)
+force_soleil = 2.6
+ombre = Color(0.3529, 0.5569, 0.7686, 1)
+nuages = Array[Color]([Color(0.07058824, 0.33333334, 0.3764706, 1), Color(0.13725491, 0.5411765, 0.5254902, 1), Color(0.78431374, 0.9490196, 0.54901963, 1)])
+ressource = "7_spores"
+toxicite = 2
+air = "Air saturé de spores"
+faune = {"traqueur": 7}
+postes = Array[String](["serre_valverte", "les_racines", "dispensaire_12", "pepiniere_4", "quai_mort"])
+camps = 5

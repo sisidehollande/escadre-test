@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Baie à mécha"
+description = "Emporte un mécha, ou deux speeders."
+genre = 8
+valeur = 2.0
+masse = 12.0
+prix = 320
+dessin = Array[String](["jkjkjkjkj", "k2222222k", "j2111112j", "k2133312k", "j213+312j", "k2133312k", "j2111112j", "k2222222k", "jkjkjkjkj"])
+hauteurs = Array[String](["111111111", "122222221", "120000021", "120000021", "120000021", "120000021", "120000021", "122222221", "111111111"])

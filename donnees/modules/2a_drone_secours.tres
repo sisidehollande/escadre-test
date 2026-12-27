@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Drone de secours"
+description = "Un drone qui ressoude la coque en vol. Il lui faut de la ferraille en soute."
+genre = 20
+valeur = 1.0
+masse = 4.0
+prix = 420
+drone = "secours"
+dessin = Array[String](["2aAAa2", "a1ww1a", "a~ww~a", "a1ww1a", "2aaaa2"])
+hauteurs = Array[String](["122221", "201102", "202202", "201102", "122221"])

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Rampe à speeder"
+description = "Emporte un speeder, à débarquer sur une planète."
+genre = 8
+valeur = 1.0
+masse = 4.0
+prix = 140
+dessin = Array[String](["jkjkj", "k222k", "j2+2j", "k232k", "j232j", "kjkjk"])
+hauteurs = Array[String](["11111", "10001", "10001", "10001", "10001", "11111"])

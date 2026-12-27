@@ -1,0 +1,822 @@
+## Le sol de la planète : hauteurs, falaises, canyon, lac gelé, crevasses et recherche de chemin.
+class_name Relief
+extends Node3D
+
+const CASE := 8.0    ## taille d'une case
+const PAS := 4.0     ## hauteur d'une marche à l'écran
+const BLOC := 32     ## cases par morceau de terrain affiché
+const PENTE_MAX := 6.5 ## différence de hauteur infranchissable entre deux cases
+
+var trajet: DonneesTrajet
+var nx := 0
+var nz := 0
+var demi := Vector2.ZERO      ## moitié de la carte, en unités
+var depart := Vector3.ZERO
+var arrivee := Vector3.ZERO
+var caches: Array[Dictionary] = []     ## {pos, noeud, pleine}
+var crevasses: Array[Dictionary] = []  ## {pos, rayon, angle, vue, noeud}
+
+var _h := PackedFloat32Array()
+var _expo := PackedFloat32Array()
+var _glace := PackedByteArray()
+## Côté d'une case de la grille des chemins, en cases de terrain : 2 sur les grandes cartes, pour rester léger.
+var _maille := 1
+var _grille := AStarGrid2D.new()
+var _grille_mecha := AStarGrid2D.new() ## les méchas grimpent là où les roues s'arrêtent
+const PENTE_MECHA := 17.0
+var _tableaux: Array = []
+var matiere := ShaderMaterial.new()
+var _voxel := ShaderMaterial.new()
+var _mat_crevasse := ShaderMaterial.new()
+
+## Emplacements de minerai (missions de colonisation) : {pos, stock, vu, noeud, foreuse}
+var gisements: Array[Dictionary] = []
+var _rochers: Array[Dictionary] = []
+var pret := false
+
+func generer(t: DonneesTrajet) -> void:
+	preparer(t)
+	monter()
+
+## Partie calcul : sans aucun affichage, elle peut tourner dans un autre fil pendant la descente.
+func preparer(t: DonneesTrajet) -> void:
+	for etape in _etapes(t):
+		if annule:
+			return
+		etape.call()
+	pret = not annule
+
+## Mis à vrai pour abandonner un calcul en cours : le joueur s'en va, ou ferme le jeu.
+var annule := false
+## Vrai quand le jeu continue pendant le calcul : on lui laisse des cœurs du processeur.
+var discret := false
+
+func _fils() -> int:
+	return maxi(OS.get_processor_count() - 2, 1) if discret else -1
+
+func _etapes(t: DonneesTrajet) -> Array[Callable]:
+	trajet = t
+	nx = t.longueur
+	nz = t.largeur
+	demi = Vector2(nx, nz) * CASE * 0.5
+	_maille = 2 if nx > 700 else 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = t.graine if t.graine != 0 else randi()
+	var l: Array[Callable] = [_sculpter.bind(rng), _calculer_exposition, _preparer_chemins, _placer_caches.bind(rng), _placer_crevasses.bind(rng)]
+	if t is DonneesSurface:
+		l.append(_placer_gisements.bind(rng))
+	l.append_array([_placer_rochers.bind(rng), _ranger_rochers, _calculer_maillage] as Array[Callable])
+	return l
+
+## Partie affichage : crée les objets visibles.
+func monter() -> void:
+	matiere.shader = preload("res://shaders/relief.gdshader")
+	matiere.set_shader_parameter("lueur_lac", trajet.lueur_lac)
+	matiere.set_shader_parameter("couleur_givre", trajet.flocons)
+	_voxel.shader = preload("res://shaders/voxel.gdshader")
+	_afficher_maillage()
+	for c in caches:
+		c.noeud = _poser("cache", c.pos, c.angle, 1.0)
+	_monter_crevasses()
+	for r in _rochers:
+		r.noeud = _poser(r.modele, r.pos, r.angle, r.echelle)
+		r.vie = 2.5 + r.echelle * 2.0
+		r.noeud.visibility_range_end = 3000.0 # au loin, un rocher ne se voit plus
+	for g in gisements:
+		g.noeud = _poser("filon" if g.filon else "gisement", g.pos, g.angle, 1.2)
+		g.max = g.stock
+		g.noeud.visible = g.vu
+	if trajet.bases_visibles:
+		_poser("centrale", depart + Vector3(-95, 0, -120), 0.0, 1.0)
+		_poser("avant_poste", arrivee + Vector3(90, 0, -80), -0.5, 1.0)
+
+func _placer_gisements(rng: RandomNumberGenerator) -> void:
+	var s: DonneesSurface = trajet
+	for essai in 4000:
+		if gisements.size() >= s.gisements:
+			break
+		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.88, 0, rng.randf_range(-demi.y, demi.y) * 0.88)
+		if gisements.size() < s.gisements_visibles: # les premiers sont près du point d'arrivée
+			p = depart + Vector3(rng.randf_range(-620, 620), 0, rng.randf_range(-620, 620))
+		if dans_un_poste(p, 60.0) or not praticable(p, 5) or sur_glace(p) or absf(p.x) > demi.x - 120.0 or absf(p.z) > demi.y - 120.0:
+			continue
+		var libre := true
+		for g in gisements:
+			libre = libre and p.distance_to(g.pos) > 260.0
+		for c in crevasses:
+			libre = libre and p.distance_to(c.pos) > 110.0
+		for c in caches:
+			libre = libre and p.distance_to(c.pos) > 90.0
+		if libre:
+			p.y = hauteur(p.x, p.z)
+			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_gisement.x, s.stock_gisement.y)), "vu": gisements.size() < s.gisements_visibles, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": false})
+	# les filons : praticables à pied, mais trop raides ou trop hauts pour les roues
+	var nb := 0
+	for essai in 6000:
+		if nb >= s.filons:
+			break
+		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.9, 0, rng.randf_range(-demi.y, demi.y) * 0.9)
+		if nb == 0:
+			p = depart + Vector3(rng.randf_range(-700, 700), 0, rng.randf_range(-700, 700))
+		if praticable(p, 1) or _grille_mecha.is_point_solid(_noeud(p)) or sur_glace(p):
+			continue
+		var libre := true
+		for g in gisements:
+			libre = libre and p.distance_to(g.pos) > 200.0
+		if libre and not chemin_mecha(depart, p).is_empty():
+			p.y = hauteur(p.x, p.z)
+			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_filon.x, s.stock_filon.y)), "vu": nb == 0, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": true})
+			nb += 1
+
+# ------------------------------------------------------------------ génération
+## Les bases laissées par les colons : [fiche, position].
+var _postes := []
+
+func postes() -> Array:
+	if _postes.is_empty() and trajet is DonneesSurface:
+		for id: String in trajet.postes:
+			var f: DonneesPoste = load("res://donnees/postes/%s.tres" % id)
+			_postes.append([f, Vector3(f.place.x * demi.x, 0, f.place.y * demi.y)])
+	return _postes
+
+func dans_un_poste(p: Vector3, marge := 0.0) -> bool:
+	for q in postes():
+		if Vector2(p.x - q[1].x, p.z - q[1].z).length() < q[0].rayon + marge:
+			return true
+	return false
+
+## Un bâtiment : le sol monte d'un coup pour les machines, les tirs et la caméra, sans changer l'image.
+func murer(p: Vector3, large: float, long: float, haut: float) -> void:
+	var a := _cellule(p - Vector3(large, 0, long) * 0.5)
+	var b := _cellule(p + Vector3(large, 0, long) * 0.5)
+	var sol := hauteur(p.x, p.z)
+	for x in range(a.x, b.x + 1):
+		for z in range(a.y, b.y + 1):
+			_h[x * nz + z] = sol + haut
+			_grille.set_point_solid(Vector2i(x, z) / _maille)
+			_grille_mecha.set_point_solid(Vector2i(x, z) / _maille)
+
+func _bruit(graine: int, frequence: float, octaves := 3) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = graine
+	n.frequency = frequence
+	n.fractal_octaves = octaves
+	return n
+
+func _sculpter(rng: RandomNumberGenerator) -> void:
+	var g := rng.randi() % 100000
+	var grand := maxf(nx / 448.0, 1.0) if trajet is DonneesSurface else 1.0
+	_sc = {"ondul": _bruit(g, 0.011), "mont": _bruit(g + 1, 0.010, 4), "sinueux": _bruit(g + 2, 0.007 / grand, 2), "large": _bruit(g + 3, 0.0021, 2), "grand": grand}
+	_h.clear()
+	_glace.clear()
+	depart = Vector3(-demi.x + 260.0, 0, demi.y * 0.12)
+	arrivee = Vector3(demi.x - 260.0, 0, -demi.y * 0.1)
+	if trajet is DonneesSurface: # une colonie commence au milieu de sa région
+		depart = Vector3(-demi.x * 0.25, 0, demi.y * 0.1)
+	var plats := [[depart, 190.0], [arrivee, 170.0]]
+	for q in postes():
+		plats.append([q[1], q[0].rayon + 15.0])
+	var cones: Array = []
+	for i in trajet.volcans:
+		cones.append([Vector2(rng.randf_range(0.12, 0.88) * nx, rng.randf_range(0.10, 0.62 if grand < 1.5 else 0.9) * nz), rng.randf_range(34.0, 52.0) * lerpf(1.0, 1.5, clampf(grand - 1.0, 0.0, 1.0) * rng.randf()), rng.randf_range(110.0, 170.0)])
+	_sc["plats"] = plats
+	_sc["cones"] = cones
+	# lacs : centre et demi-taille, en part de la carte
+	var retrait := lerpf(1.0, 0.55, clampf((grand - 1.0) / 1.5, 0.0, 1.0))
+	var lacs := [[0.56, 0.80, 0.21 * retrait, 0.17 * retrait]]
+	if grand > 1.5:
+		for i in 3:
+			lacs.append([[0.17, 0.80, 0.42][i] + rng.randf_range(-0.05, 0.05), [0.30, 0.34, 0.12][i] + rng.randf_range(-0.04, 0.04), rng.randf_range(0.05, 0.085), rng.randf_range(0.045, 0.075)])
+	_sc["lacs"] = lacs
+	_colonnes.resize(nx)
+	var tache := WorkerThreadPool.add_group_task(_sculpter_colonne, nx, _fils(), not discret)
+	WorkerThreadPool.wait_for_group_task_completion(tache)
+	if annule:
+		return
+	for c in _colonnes:
+		_h.append_array(c[0])
+		_glace.append_array(c[1])
+	_colonnes.clear()
+	depart.y = hauteur(depart.x, depart.z)
+	arrivee.y = hauteur(arrivee.x, arrivee.z)
+
+var _sc := {}        ## bruits et formes utilisés par la sculpture
+var _colonnes := []  ## [hauteurs, glace] de chaque colonne, calculées en parallèle
+
+func _sculpter_colonne(x: int) -> void:
+	if annule:
+		return
+	var ondul: FastNoiseLite = _sc.ondul
+	var mont: FastNoiseLite = _sc.mont
+	var sinueux: FastNoiseLite = _sc.sinueux
+	var large: FastNoiseLite = _sc.large
+	var vaste: bool = _sc.grand > 1.5
+	var haut := PackedFloat32Array()
+	haut.resize(nz)
+	var gel := PackedByteArray()
+	gel.resize(nz)
+	var u := float(x) / nx
+	# le fond du canyon serpente d'un bout à l'autre : il est abrité, mais long
+	var bord := smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u)
+	var zc := lerpf(depart.z, arrivee.z, u) / CASE + nz * 0.5 + bord * (sinueux.get_noise_1d(x) * nz * 0.42 + sin(u * 21.0) * nz * 0.12)
+	var monts := smoothstep(0.03, 0.16, u) * smoothstep(0.97, 0.84, u)
+	# on ne garde que ce qui touche cette colonne : le reste ne changerait rien au résultat
+	var lacs: Array = _sc.lacs.filter(func(l: Array) -> bool: return absf((u - l[0]) / l[2]) < 2.0)
+	var cones: Array = _sc.cones.filter(func(c: Array) -> bool: return absf(x - c[0].x) < c[1] + 1.0)
+	var px := x * CASE - demi.x
+	var plats: Array = _sc.plats.filter(func(p: Array) -> bool: return absf(px - p[0].x) < p[1] * 1.9 + 1.0)
+	var haut_plateau := trajet.hauteur_plateau
+	var haut_monts := trajet.hauteur_montagnes
+	var haut_dunes := trajet.dunes
+	var terrasses := trajet.terrasses
+	var part_bord := 0.35 if vaste else 1.0
+	for z in nz:
+		var v := float(z) / nz
+		var region := large.get_noise_2d(x, z) if vaste else 0.0 # grandes régions : plaines, collines, massifs
+		var onduleux := ondul.get_noise_2d(x, z)
+		var h := 52.0 + onduleux * 34.0 + region * 46.0
+		# plateau au nord, exposé au vent
+		var bruit_bord := ondul.get_noise_2d(x * 2 + 500, z * 2) * 0.09
+		h += haut_plateau * smoothstep(0.46, 0.26, v + bruit_bord * part_bord + region * 0.55)
+		# chaîne de montagnes : infranchissable, sauf par ses cols
+		if monts > 0.0:
+			var crete := 1.0 - absf(mont.get_noise_2d(x, z)) * 2.4
+			if crete > 0.28:
+				h += haut_monts * pow(maxf(crete - 0.28, 0.0), 1.7) * monts * (clampf(1.0 + region * 2.6, 0.12, 1.7) if vaste else 1.0)
+		# lacs gelés : plats, directs, pleins de crevasses
+		var lac := 9.0
+		for l in lacs:
+			lac = minf(lac, Vector2((u - l[0]) / l[2], (v - l[1]) / l[3]).length() + bruit_bord * 2.0)
+		if lac < 1.25:
+			h = lerpf(20.0, h, smoothstep(0.92, 1.25, lac))
+			if lac < 0.95:
+				gel[z] = 1
+		elif haut_dunes > 0.0:
+			var onde := sin((x * 0.8 + z * 0.35) * 0.19 + onduleux * 5.0)
+			h += haut_dunes * (0.5 + 0.5 * onde) * smoothstep(1.25, 1.6, lac)
+		if terrasses > 0.0 and lac > 1.25:
+			var t := h / terrasses
+			h = (floorf(t) + smoothstep(0.30, 0.62, t - floorf(t))) * terrasses
+		for c in cones:
+			var q: float = Vector2(x - c[0].x, z - c[0].y).length() / c[1]
+			if q < 1.0:
+				h += c[2] * (pow(1.0 - q, 1.6) if q > 0.2 else pow(0.8, 1.6) - (0.2 - q) * 2.2)
+				if q < 0.12:
+					gel[z] = 1
+		var d := absf(z - zc)
+		if d < 25.0: # plus loin, le bruit ne peut pas ramener la case dans le canyon
+			d += ondul.get_noise_2d(x * 3, z * 3) * 3.0
+		if d < 21.0:
+			h = lerpf(26.0 + sinueux.get_noise_2d(x * 2, 90) * 16.0, h, smoothstep(7.5, 20.0, d))
+		for p in plats:
+			var q := Vector2(x * CASE - demi.x - p[0].x, z * CASE - demi.y - p[0].z).length()
+			if q < p[1] * 1.9:
+				h = lerpf(32.0, h, smoothstep(p[1], p[1] * 1.9, q))
+				if q < p[1] * 1.4:
+					gel[z] = 0
+		haut[z] = maxf(h, 4.0)
+	_colonnes[x] = [haut, gel]
+
+## Compare chaque case à la hauteur moyenne autour d'elle : un creux est abrité, une crête est exposée.
+func _calculer_exposition() -> void:
+	var somme := PackedFloat32Array()
+	somme.resize((nx + 1) * (nz + 1))
+	var l := nz + 1
+	for x in nx:
+		if annule:
+			return
+		var ligne := 0.0
+		for z in nz:
+			ligne += _h[x * nz + z]
+			somme[(x + 1) * l + z + 1] = somme[x * l + z + 1] + ligne
+	_expo.resize(nx * nz)
+	var r := 14
+	for x in nx:
+		if annule:
+			return
+		var a := maxi(x - r, 0)
+		var b := mini(x + r + 1, nx)
+		for z in nz:
+			var c := maxi(z - r, 0)
+			var d := mini(z + r + 1, nz)
+			var moy := (somme[b * l + d] - somme[a * l + d] - somme[b * l + c] + somme[a * l + c]) / ((b - a) * (d - c))
+			var alti := clampf((_h[x * nz + z] - 60.0) / 160.0, -0.2, 0.5)
+			_expo[x * nz + z] = clampf(0.5 + (_h[x * nz + z] - moy) / 34.0 + alti, 0.0, 1.0)
+
+func _preparer_chemins() -> void:
+	var gx := nx / _maille
+	var gz := nz / _maille
+	for g in [_grille, _grille_mecha]:
+		g.region = Rect2i(0, 0, gx, gz)
+		g.cell_size = Vector2.ONE
+		g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		g.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+		g.update()
+	var raide := PackedByteArray()
+	raide.resize(gx * gz)
+	var bord := ceili(4.0 / _maille)
+	for x in range(bord, gx - bord):
+		if annule:
+			return
+		for z in range(bord, gz - bord):
+			var p := 0.0 # la plus forte pente des cases de terrain qu'elle couvre
+			var mortel := false
+			for a in _maille:
+				for b in _maille:
+					var i := (x * _maille + a) * nz + z * _maille + b
+					p = maxf(p, maxf(absf(_h[i + nz] - _h[i - nz]), absf(_h[i + 1] - _h[i - 1])) * 0.5)
+					mortel = mortel or _glace[i] == 1 and not trajet.lac_praticable
+			if p > PENTE_MECHA or mortel:
+				_grille_mecha.set_point_solid(Vector2i(x, z))
+			else:
+				_grille_mecha.set_point_weight_scale(Vector2i(x, z), 1.0 + p * 0.22)
+			if p > PENTE_MAX or mortel:
+				raide[x * gz + z] = 1
+			else:
+				_grille.set_point_weight_scale(Vector2i(x, z), 1.0 + p * 0.55)
+	# marge : un camion est plus large qu'une case
+	var marge := [0, 1, -1, gz, -gz, 2, -2, 2 * gz, -2 * gz, gz + 1, gz - 1, 1 - gz, -gz - 1] if _maille == 1 else [0, 1, -1, gz, -gz]
+	for x in gx:
+		for z in gz:
+			var pris := x < bord or z < bord or x > gx - bord - 1 or z > gz - bord - 1
+			if pris:
+				_grille_mecha.set_point_solid(Vector2i(x, z))
+			if not pris:
+				for d in marge:
+					if raide[x * gz + z + d]:
+						pris = true
+						break
+			if pris:
+				_grille.set_point_solid(Vector2i(x, z))
+
+func _placer_caches(rng: RandomNumberGenerator) -> void:
+	for i in trajet.caches:
+		var cx := lerpf(-demi.x + 700.0, demi.x - 600.0, (i + 0.5) / trajet.caches)
+		for essai in 60:
+			# une sur deux en hauteur, une sur deux en bas
+			var z := rng.randf_range(-demi.y * 0.85, -demi.y * 0.2) if i % 2 == 0 else rng.randf_range(-demi.y * 0.1, demi.y * 0.8)
+			var p := Vector3(cx + rng.randf_range(-190, 190), 0, z)
+			if not praticable(p, 3) or dans_un_poste(p, 40.0) or not trajet is DonneesSurface and chemin(depart, p).is_empty():
+				continue
+			p.y = hauteur(p.x, p.z)
+			caches.append({"pos": p, "noeud": null, "angle": rng.randf() * TAU, "pleine": true})
+			_boucher(p, 2)
+			break
+
+func _placer_crevasses(rng: RandomNumberGenerator) -> void:
+	var essais := 0
+	while crevasses.size() < trajet.crevasses and essais < 6000:
+		essais += 1
+		var p := Vector3(rng.randf_range(-demi.x + 560.0, demi.x - 520.0), 0, rng.randf_range(-demi.y * 0.9, demi.y * 0.93))
+		var sur_glace := _glace[_case(p)] == 1
+		if not sur_glace and rng.randf() < 0.86: # surtout sur le lac
+			continue
+		if not praticable(p, 1):
+			continue
+		var libre := true
+		for c in crevasses:
+			libre = libre and p.distance_to(c.pos) > 105.0
+		for c in caches:
+			libre = libre and p.distance_to(c.pos) > 90.0
+		if not libre:
+			continue
+		p.y = hauteur(p.x, p.z)
+		var angle := rng.randf() * PI
+		var rayon := rng.randf_range(26.0, 44.0)
+		crevasses.append({"pos": p, "rayon": rayon, "angle": angle, "vue": false, "noeud": null})
+
+func _monter_crevasses() -> void:
+	_mat_crevasse.shader = Shader.new()
+	_mat_crevasse.shader.code = """shader_type spatial;
+render_mode unshaded, shadows_disabled;
+void fragment() {
+	float bord = abs(UV.x - 0.5) * 2.0;
+	ALBEDO = mix(vec3(0.0, 0.002, 0.012), vec3(0.03, 0.25, 0.4), step(0.72, bord + 0.12 * sin(UV.y * 40.0)));
+}"""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for c in crevasses:
+		var n := MeshInstance3D.new()
+		n.mesh = _maillage_crevasse(rng, c.rayon, c.angle, c.pos)
+		n.material_override = _mat_crevasse
+		n.position = c.pos
+		n.visible = c.vue
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		c.noeud = n
+
+## Ruban en zigzag posé sur le sol.
+func _maillage_crevasse(rng: RandomNumberGenerator, rayon: float, angle: float, p: Vector3) -> ArrayMesh:
+	var som := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var ind := PackedInt32Array()
+	var axe := Vector3(sin(angle), 0, cos(angle))
+	var cote := axe.rotated(Vector3.UP, PI / 2)
+	var n := 9
+	for i in n + 1:
+		var t := float(i) / n
+		var c := axe * (t * 2.0 - 1.0) * rayon + cote * rng.randf_range(-5, 5)
+		var l := 7.5 * sin(t * PI) + 0.6
+		for s in [-1.0, 1.0]:
+			var q: Vector3 = c + cote * l * s
+			q.y = snappedf(hauteur(p.x + q.x, p.z + q.z), PAS) + 2.3 - p.y
+			som.append(q)
+			uvs.append(Vector2(0.5 + 0.5 * s, t))
+		if i > 0:
+			var k := i * 2
+			ind.append_array([k - 2, k - 1, k, k - 1, k + 1, k])
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = som
+	tab[Mesh.ARRAY_TEX_UV] = uvs
+	tab[Mesh.ARRAY_INDEX] = ind
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	_mat_crevasse.render_priority = 0
+	return m
+
+func _placer_rochers(rng: RandomNumberGenerator) -> void:
+	var poses := 0
+	for essai in trajet.rochers * 6:
+		if poses >= trajet.rochers:
+			break
+		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.98, 0, rng.randf_range(-demi.y, demi.y) * 0.96)
+		if dans_un_poste(p, 30.0) or p.distance_to(depart) < 330.0 or p.distance_to(arrivee) < 300.0:
+			continue
+		if not praticable(p, 2):
+			continue
+		var pris := false
+		for g in gisements:
+			pris = pris or p.distance_to(g.pos) < 95.0
+		if pris:
+			continue
+		p.y = hauteur(p.x, p.z) - 2.0
+		var liste := trajet.modeles_rochers
+		var modele: String = liste[-1] if _glace[_case(p)] == 1 or rng.randf() < 0.3 else liste[rng.randi() % maxi(liste.size() - 1, 1)]
+		var e := rng.randf_range(0.7, 1.35)
+		# on ne bouche jamais un passage étroit
+		_boucher(p, 2, true)
+		if not trajet is DonneesSurface and chemin(depart, arrivee).is_empty(): # un convoi doit toujours pouvoir passer
+			_boucher(p, 2, false)
+			continue
+		_rochers.append({"modele": modele, "pos": p, "angle": rng.randf() * TAU, "echelle": e})
+		poses += 1
+
+## Rochers rangés par carré de terrain, pour ne chercher que ceux d'à côté.
+const CARRE := 160.0
+var _carres := {}
+
+func _ranger_rochers() -> void:
+	_carres.clear()
+	for i in _rochers.size():
+		var c := Vector2i(floori(_rochers[i].pos.x / CARRE), floori(_rochers[i].pos.z / CARRE))
+		if not _carres.has(c):
+			_carres[c] = PackedInt32Array()
+		_carres[c].append(i)
+
+## Numéros des rochers autour d'un point, à moins de 160 unités.
+func rochers_pres(p: Vector3) -> PackedInt32Array:
+	var l := PackedInt32Array()
+	var c := Vector2i(floori(p.x / CARRE), floori(p.z / CARRE))
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			if _carres.has(c + Vector2i(x, z)):
+				l.append_array(_carres[c + Vector2i(x, z)])
+	return l
+
+func _boucher(p: Vector3, r: int, oui := true) -> void:
+	var c := _noeud(p)
+	r = maxi(roundi((r + 0.5) / _maille - 0.5), 0)
+	for x in range(-r, r + 1):
+		for z in range(-r, r + 1):
+			var q := c + Vector2i(x, z)
+			if _grille.is_in_boundsv(q):
+				_grille.set_point_solid(q, oui)
+				_grille_mecha.set_point_solid(q, oui)
+
+func _poser(nom: String, p: Vector3, angle: float, echelle: float) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	var mod := LecteurVox.charger("res://modeles/%s.vox" % nom)
+	n.mesh = mod.maillage
+	n.material_override = _voxel
+	n.position = Vector3(p.x, snappedf(hauteur(p.x, p.z), PAS) + mod.taille.y * 0.42 * echelle, p.z)
+	n.rotation.y = angle
+	n.scale = Vector3.ONE * echelle
+	add_child(n)
+	return n
+
+# ------------------------------------------------------------------ maillage en marches
+## Une grande carte s'affiche en trois finesses selon la distance : cases de 8, de 16, puis de 32 unités.
+## Le détail se calcule dans d'autres fils, au fur et à mesure que l'on avance.
+const FINESSES := [1, 2, 4]
+@export var distance_detail := 1150.0
+@export var distance_moyenne := 2700.0
+
+var _progressif := false       ## faux sur les petites cartes : tout est affiché en détail
+var _blocs: Array[Dictionary] = [] ## {centre, noeuds: [détail, moyen, loin], veut, montre}
+var _bz := 0
+var _verrou := Mutex.new()
+var _prets: Array = []         ## maillages calculés, à afficher : [bloc, finesse, tableaux]
+var _en_cours := 0
+var _taches: Array[int] = []
+var _tour := 0.0
+
+func _calculer_maillage() -> void:
+	var bx := ceili(float(nx) / BLOC)
+	_bz = ceili(float(nz) / BLOC)
+	_progressif = nx > 700
+	_tableaux.resize(bx * _bz)
+	var tache := WorkerThreadPool.add_group_task(_calculer_bloc, bx * _bz, _fils(), not discret)
+	WorkerThreadPool.wait_for_group_task_completion(tache)
+
+func _calculer_bloc(num: int) -> void:
+	if annule:
+		return
+	var pres := _centre_bloc(num).distance_to(Vector3(depart.x, 0, depart.z)) < 700.0
+	_tableaux[num] = [_tailler(num, 0) if not _progressif or pres else null, _tailler(num, 2) if _progressif else null]
+
+func _centre_bloc(num: int) -> Vector3:
+	return Vector3(((num / _bz) + 0.5) * BLOC * CASE - demi.x, 0, ((num % _bz) + 0.5) * BLOC * CASE - demi.y)
+
+func _afficher_maillage() -> void:
+	for num in _tableaux.size():
+		_blocs.append({"centre": _centre_bloc(num), "noeuds": [null, null, null], "veut": 0, "montre": -1})
+		if _tableaux[num][1]:
+			_monter_bloc(num, 2, _tableaux[num][1])
+		if _tableaux[num][0]:
+			_monter_bloc(num, 0, _tableaux[num][0])
+	_tableaux.clear()
+
+func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = matiere
+	if finesse == 2:
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(n)
+	_blocs[num].noeuds[finesse] = n
+	_montrer(num, finesse)
+
+## Un seul niveau visible à la fois.
+func _montrer(num: int, finesse: int) -> void:
+	var b := _blocs[num]
+	for k in 3:
+		if b.noeuds[k]:
+			b.noeuds[k].visible = k == finesse
+	b.montre = finesse
+
+func _process(delta: float) -> void:
+	if not _progressif or _blocs.is_empty():
+		return
+	for k in 3: # quelques blocs par image, pour ne jamais faire saccader
+		_verrou.lock()
+		var pret_a: Variant = _prets.pop_front() if not _prets.is_empty() else null
+		_verrou.unlock()
+		if pret_a == null:
+			break
+		_en_cours -= 1
+		var b := _blocs[pret_a[0]]
+		if b.noeuds[pret_a[1]] == null:
+			_monter_bloc(pret_a[0], pret_a[1], pret_a[2])
+	_taches = _taches.filter(func(t: int) -> bool:
+		if WorkerThreadPool.is_task_completed(t):
+			WorkerThreadPool.wait_for_task_completion(t)
+			return false
+		return true)
+	_tour -= delta
+	if _tour > 0.0:
+		return
+	_tour = 0.15
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		_choisir_finesses(cam.global_position)
+
+func _choisir_finesses(oeil: Vector3) -> void:
+	var attente := []
+	var haut := maxf(oeil.y - 300.0, 0.0)
+	for num in _blocs.size():
+		var b := _blocs[num]
+		var d := Vector3(oeil.x - b.centre.x, haut, oeil.z - b.centre.z).length()
+		var f := 0 if d < distance_detail else (1 if d < distance_moyenne else 2)
+		if b.montre == f - 1 and d < (distance_detail if f == 1 else distance_moyenne) + 200.0:
+			f = b.montre # on ne change pas d'avis pour quelques mètres
+		b.veut = f
+		if b.montre != f:
+			if b.noeuds[f]:
+				_montrer(num, f)
+			else:
+				attente.append([d, num, f])
+		if d > distance_detail + 1500.0 and b.noeuds[0] and b.montre != 0: # le détail d'un coin quitté depuis longtemps
+			b.noeuds[0].queue_free()
+			b.noeuds[0] = null
+	attente.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0])
+	for a in attente:
+		if _en_cours >= 14:
+			break
+		if _blocs[a[1]].get("calcul", -1) == a[2]:
+			continue
+		_blocs[a[1]]["calcul"] = a[2]
+		_en_cours += 1
+		_taches.append(WorkerThreadPool.add_task(_tailler_en_fond.bind(a[1], a[2])))
+
+func _tailler_en_fond(num: int, finesse: int) -> void:
+	var tab := _tailler(num, finesse)
+	_verrou.lock()
+	_prets.append([num, finesse, tab])
+	_blocs[num]["calcul"] = -1
+	_verrou.unlock()
+
+func _exit_tree() -> void:
+	for t in _taches:
+		WorkerThreadPool.wait_for_task_completion(t)
+	_taches.clear()
+
+## Les triangles d'un bloc. Chaque case est une colonne : un dessus, et des parois vers ses voisines plus basses.
+func _tailler(num: int, finesse: int) -> Array:
+	var pas: int = FINESSES[finesse]
+	var cote := CASE * pas
+	var x0 := (num / _bz) * BLOC
+	var z0 := (num % _bz) * BLOC
+	var x1 := mini(x0 + BLOC, nx)
+	var z1 := mini(z0 + BLOC, nz)
+	var som := PackedVector3Array()
+	var nor := PackedVector3Array()
+	var cou := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var ind := PackedInt32Array()
+	var neige := [trajet.sol_1, trajet.sol_2, trajet.sol_3]
+	var c0 := pas / 2 # la case du milieu donne la hauteur de la grosse case
+	for x in range(x0, x1, pas):
+		for z in range(z0, z1, pas):
+			var i := mini(x + c0, nx - 1) * nz + mini(z + c0, nz - 1)
+			var y := snappedf(_h[i], PAS)
+			var px := x * CASE - demi.x
+			var pz := z * CASE - demi.y
+			var voisins := [
+				snappedf(_h[i + nz * pas], PAS) if x + c0 + pas < nx else 0.0, snappedf(_h[i - nz * pas], PAS) if x + c0 - pas >= 0 else 0.0,
+				snappedf(_h[i + pas], PAS) if z + c0 + pas < nz else 0.0, snappedf(_h[i - pas], PAS) if z + c0 - pas >= 0 else 0.0]
+			var glace := _glace[i] == 1
+			var teinte: Color = trajet.lac if glace else neige[clampi(int(_expo[i] * 3.0), 0, 2)]
+			for v in voisins: # le pied des parois est dans l'ombre
+				if v > y:
+					teinte = teinte.darkened(minf((v - y) * 0.012 / pas, 0.16))
+			var k := som.size()
+			som.append_array([Vector3(px, y, pz), Vector3(px + cote, y, pz), Vector3(px + cote, y, pz + cote), Vector3(px, y, pz + cote)])
+			for j in 4:
+				nor.append(Vector3.UP)
+				cou.append(teinte)
+				uvs.append(Vector2(1.0 if glace else 0.0, 0.0))
+			ind.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+			for c in 4:
+				var bas: float = voisins[c]
+				if _progressif and (c == 0 and x + pas >= x1 or c == 1 and x == x0 or c == 2 and z + pas >= z1 or c == 3 and z == z0):
+					bas = minf(bas, y) - 8.0 * pas - 12.0 # jupe : elle cache les jours entre deux finesses
+				if bas >= y:
+					continue
+				var a: Vector3
+				var b: Vector3
+				match c:
+					0: a = Vector3(px + cote, y, pz + cote); b = Vector3(px + cote, y, pz)
+					1: a = Vector3(px, y, pz); b = Vector3(px, y, pz + cote)
+					2: a = Vector3(px, y, pz + cote); b = Vector3(px + cote, y, pz + cote)
+					3: a = Vector3(px + cote, y, pz); b = Vector3(px, y, pz)
+				var saut: float = (y - voisins[c]) / pas
+				var roche := trajet.roche_1 if saut <= PAS else (trajet.roche_2 if saut <= PAS * 2.0 else trajet.roche_3)
+				k = som.size()
+				som.append_array([a, b, Vector3(b.x, bas, b.z), Vector3(a.x, bas, a.z)])
+				for j in 4:
+					nor.append([Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD][c])
+					cou.append(roche)
+					uvs.append(Vector2.ZERO)
+				ind.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = som
+	tab[Mesh.ARRAY_NORMAL] = nor
+	tab[Mesh.ARRAY_COLOR] = cou
+	tab[Mesh.ARRAY_TEX_UV] = uvs
+	tab[Mesh.ARRAY_INDEX] = ind
+	return tab
+
+# ------------------------------------------------------------------ questions posées par le reste du jeu
+## Case de la grille des chemins sous un point.
+func _noeud(p: Vector3) -> Vector2i:
+	return _cellule(p) / _maille
+
+func _cellule(p: Vector3) -> Vector2i:
+	return Vector2i(clampi(int((p.x + demi.x) / CASE), 0, nx - 1), clampi(int((p.z + demi.y) / CASE), 0, nz - 1))
+
+func _case(p: Vector3) -> int:
+	var c := _cellule(p)
+	return c.x * nz + c.y
+
+func hauteur(x: float, z: float) -> float:
+	var fx := clampf((x + demi.x) / CASE - 0.5, 0.0, nx - 1.001)
+	var fz := clampf((z + demi.y) / CASE - 0.5, 0.0, nz - 1.001)
+	var i := int(fx) * nz + int(fz)
+	var a := fx - int(fx)
+	var b := fz - int(fz)
+	return lerpf(lerpf(_h[i], _h[i + 1], b), lerpf(_h[i + nz], _h[i + nz + 1], b), a)
+
+## 0 = à l'abri au fond d'un creux, 1 = en plein vent sur une crête.
+func exposition(p: Vector3) -> float:
+	return _expo[_case(p)]
+
+func sur_glace(p: Vector3) -> bool:
+	return _glace[_case(p)] == 1
+
+## Peut-on rouler de a vers b ? (sert à la conduite directe)
+func accessible(a: Vector3, b: Vector3) -> bool:
+	if absf(b.x) > demi.x - 40.0 or absf(b.z) > demi.y - 40.0:
+		return false
+	if not trajet.lac_praticable and sur_glace(b):
+		return false
+	var d := maxf(Vector2(b.x - a.x, b.z - a.z).length(), 1.0)
+	return (hauteur(b.x, b.z) - hauteur(a.x, a.z)) / d < 0.85
+
+func praticable(p: Vector3, marge := 0) -> bool:
+	var c := _noeud(p)
+	marge = ceili(float(marge) / _maille)
+	for x in range(-marge, marge + 1):
+		for z in range(-marge, marge + 1):
+			var q := c + Vector2i(x, z)
+			if not _grille.is_in_boundsv(q) or _grille.is_point_solid(q):
+				return false
+	return true
+
+## Case praticable la plus proche d'un point (un clic sur une falaise reste utile).
+func plus_proche_praticable(p: Vector3, grille := _grille) -> Vector2i:
+	var c := _noeud(p)
+	for r in 26:
+		var mieux := Vector2i(-1, -1)
+		var dmin := INF
+		for x in range(-r, r + 1):
+			for z in range(-r, r + 1):
+				if maxi(absi(x), absi(z)) != r:
+					continue
+				var q := c + Vector2i(x, z)
+				if grille.is_in_boundsv(q) and not grille.is_point_solid(q) and Vector2(x, z).length() < dmin:
+					dmin = Vector2(x, z).length()
+					mieux = q
+		if mieux.x >= 0:
+			return mieux
+	return c
+
+## Itinéraire qui évite falaises, rochers et crevasses repérées. Vide si aucun passage.
+func chemin_mecha(a: Vector3, b: Vector3) -> PackedVector3Array:
+	return chemin(a, b, _grille_mecha)
+
+func chemin(a: Vector3, b: Vector3, grille := _grille) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	var brut := grille.get_id_path(plus_proche_praticable(a, grille), plus_proche_praticable(b, grille))
+	for i in brut.size():
+		if i % 3 == 0 or i == brut.size() - 1: # un point sur trois suffit
+			var x := (brut[i].x + 0.5) * CASE * _maille - demi.x
+			var z := (brut[i].y + 0.5) * CASE * _maille - demi.y
+			pts.append(Vector3(x, hauteur(x, z), z))
+	return pts
+
+func reveler(c: Dictionary) -> void:
+	if c.vue:
+		return
+	c.vue = true
+	c.noeud.visible = true
+	var axe := Vector3(sin(c.angle), 0, cos(c.angle))
+	for k in range(-3, 4):
+		_penaliser(c.pos + axe * c.rayon * k / 3.0)
+
+func _penaliser(p: Vector3) -> void:
+	var o := _noeud(p)
+	for x in range(-3, 4):
+		for z in range(-3, 4):
+			var q := o + Vector2i(x, z)
+			if _grille.is_in_boundsv(q) and not _grille.is_point_solid(q):
+				_grille.set_point_weight_scale(q, 40.0) # on contourne, sauf s'il n'y a pas d'autre passage
+
+## Un point est-il sur la crevasse ?
+func dans_crevasse(p: Vector3, c: Dictionary) -> bool:
+	var d: Vector3 = p - c.pos
+	d.y = 0
+	if d.length() > c.rayon:
+		return false
+	var axe := Vector3(sin(c.angle), 0, cos(c.angle))
+	return (d - axe * d.dot(axe)).length() < 10.0
+
+## Où un rayon de la caméra touche-t-il le sol ?
+func impact(o: Vector3, v: Vector3) -> Vector3:
+	if v.y > -0.02:
+		v.y = -0.02
+	var t := maxf((o.y - 300.0) / -v.y, 0.0)
+	var pas := 10.0
+	for i in 400:
+		var p := o + v * t
+		if p.y <= hauteur(p.x, p.z):
+			for k in 5: # on affine
+				pas *= 0.5
+				t += -pas if (o + v * t).y <= hauteur((o + v * t).x, (o + v * t).z) else pas
+			return o + v * t
+		t += pas
+	return o + v * (o.y / -v.y)

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_petoire.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="3"]
+
+[resource]
+script = ExtResource("3")
+nom = "Pilleur"
+modele = "res://donnees/plans/bandit_2_pilleur.json"
+conduite = 1
+coque = 300.0
+bouclier = 80.0
+vitesse = 72.0
+acceleration = 45.0
+virage = 60.0
+capteurs = 1100.0
+butin = 80
+armes = Array[ExtResource("1")]([ExtResource("2"), ExtResource("2"), ExtResource("2")])

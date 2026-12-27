@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Réserve d'air"
+court = "Air"
+panne = "L'oxygène s'échappe."
+couleur = Color(0.8471, 0.8941, 0.902, 1)
+genres = Array[String](["OXYGENE"])
+essentiel = true
+place = Vector3(0.24, -0.1, 0.12)
+taille = Vector3(0.12, 0.28, 0.09)
+solidite = 0.18
+arret = 0.35
+feu = 0.0
+explosion = 0.0
+urgence = 4
+duree = 4.0
+prix = 30

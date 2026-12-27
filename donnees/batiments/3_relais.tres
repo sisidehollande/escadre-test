@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1_tew08"]
+
+[resource]
+script = ExtResource("1_tew08")
+nom = "Relais"
+description = "Prolonge le réseau électrique et sonde le sol : gisements et crevasses."
+role = 2
+modele = "res://modeles/relais.vox"
+cout = 25
+coque = 120.0
+energie = -1
+rayon_reseau = 340.0
+rayon_effet = 560.0
+materiaux = {"1_fer": 5}

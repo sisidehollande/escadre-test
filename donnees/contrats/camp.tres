@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 1
+titre = "Camp sur {cible}"
+texte = "Des bandits se sont installés sur {cible} et rançonnent nos récupérateurs. Rase leur camp."
+prime = 260
+prime_unite = 0.0
+reputation = 2
+escales_min = 2
+poids = 8

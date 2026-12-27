@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_px7qh"]
+
+[resource]
+script = ExtResource("1_px7qh")
+nom = "Canon à impulsion"
+degats = 9.0
+cadence = 0.75
+portee = 330.0
+vitesse_projectile = 520.0
+longueur = 11.0
+epaisseur = 1.8

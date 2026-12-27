@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 3
+titre = "Fouiller les bases de {cible} : {n}"
+texte = "Nos familles ont travaillé sur {cible}. Ouvre {n} cachettes dans les bases abandonnées ou tenues par les parias et dis-nous ce qu'il en reste."
+quantite = Vector2i(2, 4)
+prime = 90
+prime_unite = 40.0
+reputation = 2
+escales_min = 1
+poids = 10

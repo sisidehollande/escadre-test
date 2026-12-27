@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesReseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_reseau.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+port = 24567
+joueurs_max = 8
+cadence = 20.0
+retard = 0.12
+prolonger = 0.35
+pvp = true
+rayon_protege = 900.0
+duree_hostilite = 20.0
+equipes = Array[String](["Chacun pour soi", "Équipe bleue", "Équipe orange", "Équipe verte"])
+degats_joueurs = 1.0
+part_pillage = 0.8
+blocs_pillage = 14
+periode_meteo = 230.0

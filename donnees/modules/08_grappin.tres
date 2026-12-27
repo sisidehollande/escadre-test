@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Grappin"
+description = "Harpon à câble : accroche blocs et épaves de loin, puis les treuille."
+genre = 3
+valeur = 520.0
+masse = 3.0
+prix = 110
+dessin = Array[String]([".J.", "2j2", "232"])
+hauteurs = Array[String](["030", "232", "121"])

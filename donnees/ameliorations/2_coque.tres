@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DonneesAmelioration" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_amelioration.gd" id="1_00ls5"]
+
+[resource]
+script = ExtResource("1_00ls5")
+nom = "Coque"
+description = "+20 % de coque"
+effet = 1
+valeur = 0.2

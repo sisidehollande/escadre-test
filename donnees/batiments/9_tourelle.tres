@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/base_tourelle.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Tourelle"
+description = "Défend la base, même en ton absence."
+role = 8
+modele = "res://modeles/tourelle_base.vox"
+materiaux = {"1_fer": 10, "3_cobalt": 3}
+coque = 260.0
+energie = -2
+rayon_reseau = 90.0
+rayon_effet = 340.0
+arme = ExtResource("2")

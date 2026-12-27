@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1_b81yu"]
+
+[resource]
+script = ExtResource("1_b81yu")
+nom = "Foreuse"
+description = "Extrait le minerai d'un gisement et le change en ferraille."
+role = 1
+modele = "res://modeles/foreuse.vox"
+cout = 35
+energie = -4
+rayon_reseau = 60.0
+production = 48.0
+materiaux = {"1_fer": 10}

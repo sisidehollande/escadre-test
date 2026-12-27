@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DonneesMarque" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_marque.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Rafistole"
+logo = "R"
+devise = "Presque comme neuf"
+description = "Pièces de casse. À moitié prix, et ça se sent un peu."
+genres = Array[int]([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
+claire = 45
+sombre = 43
+accent = 24
+prix = 0.5
+masse = 1.1
+valeur = 0.85
+solidite = 0.85
+chaleur = 1.15
+conso = 1.15
+degats = 0.85
+cadence = 0.95

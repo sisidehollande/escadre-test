@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Canon à rail"
+description = "Traverse tout, de très loin. Un tir toutes les deux secondes."
+prix = 520
+modele = "res://modeles/arme_rail.vox"
+type = 1
+degats = 60.0
+cadence = 1.9
+portee = 640.0
+perce = 6
+vitesse_rotation = 90.0
+epaisseur = 3.0
+couleur = Color(0.7059, 0.9686, 0.9608, 1)
+son = "rail"

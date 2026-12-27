@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Puits 31"
+etat = 1
+histoire = "L'eau y est rare, et ceux qui la gardent tirent les premiers."
+place = Vector2(0.7, 0.1)
+plan = Array[String](["DXBD", "F.E.", ".GX.", "OD.T"])
+nb_parias = 6
+journaux = Array[String](["Trois litres par jour et par personne. Deux si tu poses des questions."])

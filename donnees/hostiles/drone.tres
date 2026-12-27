@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesHostile" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_hostile.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_sol.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+arme = ExtResource("2")
+nom = "Drone"
+comportement = 2
+modele = "res://modeles/hostile_drone.vox"
+coque = 30.0
+vitesse = 120.0
+capteurs = 520.0
+distance = 90.0
+butin = 20
+masse = 0.4

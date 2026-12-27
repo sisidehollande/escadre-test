@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DonneesDrone" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_drone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Fourmi"
+description = "Fore, remplit son panier et le vide en soute."
+role = 1
+modele = "res://modeles/drone_mineur.vox"
+couleur = Color(0.9607843, 0.6784314, 0.21960784, 1)
+coque = 36.0
+vitesse = 170.0
+acceleration = 280.0
+autonomie = 70.0
+recharge = 18.0
+reconstruction = 40.0
+rayon_action = 620.0
+valeur = 0.8
+panier = 4

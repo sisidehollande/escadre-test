@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Tuyère large"
+description = "Pour les chambres M et XL."
+genre = 15
+valeur = 1.12
+masse = 5.0
+prix = 150
+dessin = Array[String](["..22aAAa22..", "..2SaAAaS2..", ".22aaAAaa22.", ".2SaaAAaaS2.", "22aaAAAAaa22", "############"])
+hauteurs = Array[String](["002233332200", "002333333200", "022333333220", "023333333320", "233333333332", "333333333333"])

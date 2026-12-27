@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/canon_titan.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Tourelle Titan"
+description = "Trois canons géants. Une salve efface une frégate. Réservée aux très grands vaisseaux."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 52.0
+prix = 2600
+dessin = Array[String](["...2r222r22...", "..3333333333..", ".333333333333.", "2334444444433r", "r3344444444332", "23344444444332", "23344444444332", "2334444T44433r", "r3344444444332", "23344444444332", "23344444444332", ".333333333333.", "..3333333333..", "...r222r222..."])
+hauteurs = Array[String](["00022222222000", "00333333333300", "03333333333330", "23344444444332", "23344444444332", "23344444444332", "23344444444332", "23344444444332", "23344444444332", "23344444444332", "23344444444332", "03333333333330", "00333333333300", "00022222222000"])

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesContrat" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_contrat.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = 0
+titre = "Urgence : {n} {cible}"
+texte = "Une section entière en dépend. On paie sans discuter."
+quantite = Vector2i(24, 40)
+prime = 130
+prime_unite = 2.0
+reputation = 2
+escales_min = 4
+poids = 6

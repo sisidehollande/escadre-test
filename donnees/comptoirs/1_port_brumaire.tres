@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesComptoir" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_comptoir.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Port Brumaire"
+description = "L'ancien chantier des colons, devenu le plus grand refuge en orbite."
+place = Vector2(-0.72, 0.72)
+hangar = true
+prix = {"5_ferraille": 1.2, "a_alliage": 1.3, "d_explosif": 1.35, "e_verre": 1.2, "h_relique": 1.2}
+population = 18400
+modele = "res://modeles/habitat_anneau.vox"
+echelle = 1.7
+besoins = Array[String](["1_fer", "5_ferraille", "a_alliage", "2_glace"])
+contact = "Ysaline, cheffe de quai"
+paroles = Array[String](["On était quarante mille à bord du dernier convoi. On a fait de la place.", "Personne ne redescend y vivre. On redescend chercher ce qu'on y a laissé.", "Si ton voyant d'air clignote, ne discute pas avec lui.", "L'étoile se lève seize fois par jour, ici. On finit par ne plus compter."])

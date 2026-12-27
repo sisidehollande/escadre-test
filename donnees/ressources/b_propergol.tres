@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DonneesRessource" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_ressource.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Propergol"
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+prix = 24
+donne_carburant = 45.0

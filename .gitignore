@@ -1,0 +1,11 @@
+# Cache de Godot, refait tout seul à l’ouverture
+.godot/
+*.tmp
+__pycache__/
+
+# Le jeu compilé va dans les Releases
+*.exe
+*.zip
+*.pck
+*.x86_64
+export/

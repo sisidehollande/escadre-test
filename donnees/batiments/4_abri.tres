@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1_a3s8n"]
+
+[resource]
+script = ExtResource("1_a3s8n")
+nom = "Abri"
+description = "Recharge et répare les machines et les bâtiments proches."
+role = 3
+modele = "res://modeles/abri.vox"
+cout = 50
+coque = 320.0
+energie = -3
+rayon_reseau = 90.0
+rayon_effet = 200.0
+materiaux = {"1_fer": 12}

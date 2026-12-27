@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bouclier"
+description = "120 points de bouclier, qui se rechargent."
+genre = 5
+valeur = 120.0
+masse = 6.0
+prix = 260
+dessin = Array[String]([".bBb.", "bBcBb", "Bc*cB", "bBcBb", ".bBb."])
+hauteurs = Array[String](["01210", "12321", "23432", "12321", "01210"])

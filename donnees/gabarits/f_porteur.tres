@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesGabarit" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_gabarit.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Porte-vaisseaux"
+description = "Deux coques, six ponts d'envol. Il ne se bat pas : il envoie les autres."
+largeur = 92
+longueur = 116
+echelle = 1.7
+pixels = 6200
+prix = 15000
+plan = "res://donnees/plans/m_albatros.json"
+coque = 1.3
+vitesse = 0.4
+virage = 0.4
+soute = 1.6
+bouclier = 1.2
+se_pose = false
+encombrement = 0

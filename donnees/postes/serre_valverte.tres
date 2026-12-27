@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesPoste" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_poste.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Serre Valverte"
+histoire = "Elle nourrissait trois habitats. Les plantes ont fini par se nourrir seules."
+place = Vector2(0.5, -0.5)
+plan = Array[String](["MX.R", ".A.X", "XEG.", "O.MB"])
+tanniere = "traqueur"
+nb_tanniere = 2
+butin = {"credits": 4, "c_air": 4, "7_spores": 4, "e_verre": 3, "f_composants": 2, "h_relique": 2, "piece": 2}
+journaux = Array[String](["Jour 3. Les filtres tiennent. La navette de l'Arche revient demain.", "Avis : ne nourrissez pas les traqueurs. Ils retiennent les horaires de repas.", "Dernier relevé : 100 % d'humidité, 0 % d'espoir. J'ai laissé la porte ouverte."])

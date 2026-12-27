@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Aérospike"
+description = "Tuyère sans paroi. La plus puissante, et la plus chaude."
+genre = 15
+valeur = 1.38
+masse = 3.5
+prix = 210
+chaleur = 2.0
+conso = 1.05
+dessin = Array[String](["22aAAa22", "2SaAAaS2", "S#aSSa#S", "##S**S##", "########"])
+hauteurs = Array[String](["22333322", "23344332", "33444433", "33344333", "33333333"])

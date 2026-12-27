@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="DonneesAmelioration" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_amelioration.gd" id="1_ktxrv"]
+
+[resource]
+script = ExtResource("1_ktxrv")
+nom = "Armes"
+description = "+15 % de dégâts"
+cout = 70

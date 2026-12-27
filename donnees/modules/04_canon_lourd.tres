@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/canon.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Canon"
+description = "Portée et dégâts moyens."
+genre = 1
+valeur = 0.0
+masse = 7.0
+prix = 300
+arme = ExtResource("2")
+dessin = Array[String](["22222", "24442", "24T42", "24442", "2r2r2"])
+hauteurs = Array[String](["11111", "12221", "12221", "12221", "11111"])

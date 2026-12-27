@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesDrone" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_drone.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Suture"
+description = "Ressoude la coque en vol, avec de la ferraille."
+role = 2
+modele = "res://modeles/drone_secours.vox"
+couleur = Color(0.40784314, 0.7607843, 0.34509805, 1)
+coque = 30.0
+vitesse = 180.0
+acceleration = 300.0
+autonomie = 60.0
+recharge = 18.0
+reconstruction = 40.0
+rayon_action = 520.0
+valeur = 3.0

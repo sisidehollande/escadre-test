@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Réservoir"
+court = "Réserv."
+panne = "Le carburant fuit. Il peut brûler, puis exploser."
+couleur = Color(0.8392, 0.451, 0.1216, 1)
+genres = Array[String](["RESERVOIR"])
+essentiel = true
+place = Vector3(-0.24, -0.12, 0.52)
+taille = Vector3(0.13, 0.32, 0.12)
+solidite = 0.22
+arret = 0.4
+feu = 0.55
+explosion = 0.16
+urgence = 4
+duree = 5.0
+prix = 35

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesVaisseau" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1_i46d7"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_plasma.tres" id="2_tdur1"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_essaim.tres" id="3_3836r"]
+[ext_resource type="Resource" path="res://donnees/armes/vorash_dard.tres" id="4_o5ykx"]
+[ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="5_mni1q"]
+
+[resource]
+script = ExtResource("5_mni1q")
+nom = "Nid vorash"
+modele = "res://modeles/vorash_nid.vox"
+conduite = 3
+coque = 9000.0
+bouclier = 0.0
+vitesse = 0.0
+capteurs = 800.0
+armes = Array[ExtResource("1_i46d7")]([ExtResource("2_tdur1"), ExtResource("3_3836r"), ExtResource("2_tdur1"), ExtResource("4_o5ykx"), ExtResource("2_tdur1"), ExtResource("4_o5ykx")])
+butin = 120

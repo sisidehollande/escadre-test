@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/arc.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+genre = 1
+valeur = 0.0
+arme = ExtResource("2")
+nom = "Arc ionique"
+description = "Vide les boucliers, saute de cible en cible et les ralentit."
+masse = 7.0
+prix = 520
+dessin = Array[String](["2pp2", "pPPp", "pPTp", "2pp2", "2*2*"])
+hauteurs = Array[String](["1111", "1221", "1221", "1111", "1111"])
