@@ -346,6 +346,60 @@ Chaque vaisseau, ennemis compris, porte des pièces vitales à leur vraie place 
 
 Réglages : `donnees/missiles.tres` (chances des leurres, recharge, portée) et le groupe « Missile » de chaque fiche de `donnees/armes/`.
 
+### Les deux factions
+
+Les habitats et les mondes portent les noms du calendrier. Les mois froids forment un camp, les mois chauds l'autre.
+
+| | Habitats | Mondes | Arme |
+|---|---|---|---|
+| **Le Givre** | Port Brumaire, Halte Nivôse | Frimaire, Ventôse | charges ioniques |
+| **La Moisson** | Relais Messidor, Arche Vendémiaire | Floréal, Thermidor | grenades magnétiques |
+
+La Caravane n'est à personne.
+
+- **Relations** : de ennemi à héros. Un contrat rempli plaît à la faction de l'habitat, et un peu moins à l'autre. Une faction qui t'apprécie paie mieux ; fâchée, elle ne te confie plus de contrats et ses patrouilles t'attaquent.
+- **S'engager** : bouton de la faction, à quai. Ses patrouilles t'aident, ses habitats paient 10 % de plus, et l'autre faction t'attaque à vue. On peut la quitter.
+- **Escarmouches** : les deux factions se croisent et se battent. Sans engagement, tire sur un camp pour aider l'autre, ou appuie sur P pour changer de camp. Le vainqueur que tu as aidé te paie.
+- **À plusieurs** : les deux équipes sont le Givre et la Moisson. Il n'y a pas de patrouilles.
+
+### Couper les armes ennemies
+
+| Arme | Effet | Durée |
+|---|---|---|
+| Roquettes à impulsion (ioniques) | coupent lasers, arcs et plasma, vident les boucliers | 4 s |
+| Grenades magnétiques | bloquent canons et lance-missiles, affolent les missiles en vol | 5 s |
+
+Un bouclier levé réduit la durée de moitié. Sur un grand vaisseau, seules les armes proches de l'impact se taisent. Une arme qui revient ne peut pas être coupée de nouveau pendant 3 secondes. Les méchas et les speeders ont leurs versions : l'ionique grille tourelles et drones, le magnétique bloque les armes à feu. Les bêtes s'en moquent.
+
+### Gros lasers
+
+Garde le clic enfoncé : l'arme se charge et l'anneau du viseur se remplit. Une fois pleine, elle tient un gros rayon qui suit ton viseur, puis refroidit. Lâcher le clic annule la charge ou coupe le rayon.
+
+| Arme | Charge | Rayon | Un tir complet | Va sur |
+|---|---|---|---|---|
+| Laser d'assaut | 1 s | 1,2 s | 204 : un chasseur sans bouclier | tous les vaisseaux |
+| Laser lourd | 2 s | 2,2 s | 924 : un vaisseau moyen | les vaisseaux moyens et grands |
+| Lance solaire | 3,2 s | 3,5 s | 5250 : presque tout | Colosse, Bastion, Albatros, Sagaie |
+| Laser de siège | 0,9 s | 1,6 s | 152 | méchas et speeders |
+
+Un bouclier levé arrête le rayon net, et n'en prend qu'une petite part : plein, il tient en général un tir entier de sa catégorie. Un astéroïde l'arrête aussi. Le Casseur des bandits porte un laser : « Laser en charge » te prévient quand il te vise. Le laser de défense, lui aussi, fait deux fois moins mal aux boucliers.
+
+### Radar, sonar et verrouillage
+
+Le radar de chaque vaisseau balaie un secteur et montre ce qu'il trouve sur l'écran rond, à côté de la carte. Sa force dépend du vaisseau : 159 pour la Guêpe, qui ne voit que devant elle, 518 et tout autour pour le Colosse. Un gros vaisseau s'accroche de plus loin qu'un petit, et de flanc mieux que de face. Un astéroïde cache ce qui est derrière lui.
+
+| Touche | Effet |
+|---|---|
+| Y | verrouille la cible visée ; un second appui la lâche |
+| O | éteint le radar et écoute : on ne se fait plus entendre, mais on ne perçoit que les moteurs et les radars allumés |
+| U | impulsion : montre d'un coup tout ce qui est autour, plus loin que le radar, mais trahit ta position |
+
+Une fois la cible verrouillée, un cadre donne son nom, sa distance, sa vitesse et son état. Tire dans le rond vert : c'est là que l'obus la croisera. Gris et « Trop loin » : le canon ne porte pas jusque-là. Les missiles à radar s'accrochent plus vite sur une cible verrouillée. Elle se perd si elle sort du secteur, passe derrière un astéroïde ou lâche des paillettes.
+
+Le détecteur prévient quand un ennemi te verrouille. En équipe, les alliés partagent ce que voit leur radar. Au sol, les vaisseaux gardent leur radar, plus faible, et les méchas et speeders ont un sonar.
+
+Deux pièces à monter : la grande antenne (portée) et l'antenne d'écoute (écoute). Radar détruit, plus d'écran ni de verrouillage.
+
 ### Mode furtif et drones
 
 Ce sont des pièces de l'atelier : seuls les vaisseaux qui les portent en profitent. L'atelier propose deux exemples, **Spectre** (chasseur furtif) et **Ruche** (porte-drones).
@@ -626,6 +680,8 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | `donnees/organes/` | pièces vitales : solidité, feu, explosion, durée et prix de réparation |
 | `donnees/essai.tres` | aides pour tester : `credits_illimites` (mets `false` pour jouer normalement) |
 | `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, vent (`vent_derive`, `vent_rafales`), km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
+| `donnees/factions/` | nom, couleur, emblème, habitats, mondes, vaisseaux et arme de chaque faction |
+| `donnees/radar.tres` | portées, échos, impulsion, écoute, temps de verrouillage ; la force de chaque vaisseau est dans sa fiche de gabarit, groupe Radar |
 | `donnees/physique.tres` | les lois du jeu : pesanteur, propulseurs, rétrofusées, masse de la cargaison, recul, g supportés, moteur des missiles |
 | `donnees/reseau.tres` | à plusieurs : port, nombre de joueurs, combat entre joueurs, zones protégées, équipes, part de la soute perdue |
 | `donnees/recolte.tres` | récolte : bras, harpon, treuil, masse des épaves, benne |
@@ -714,6 +770,8 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `touches.gd`, `options.gd` | les touches (liste ACTIONS) et la fenêtre Options |
 | `tourelle.gd`, `projectiles.gd` | visée et tirs |
 | `physique.gd` | les calculs communs à tout ce qui bouge |
+| `factions.gd`, `patrouilles.gd` | relations, engagement, prix ; territoires, patrouilles et escarmouches |
+| `radar.gd`, `radar_sol.gd`, `hud_radar.gd` | radar et verrouillage dans l'espace ; radar et sonar au sol ; écran et cadre de la cible |
 | `hud_vol.gd`, `fiche_vaisseau.gd` | touche à presser, élan et voile des g ; état complet du vaisseau |
 | `rencontre.gd`, `panneau_rencontre.gd` | modes en équipe et coop : salon, manches, vagues, score |
 | `pings.gd` | repères envoyés aux alliés |

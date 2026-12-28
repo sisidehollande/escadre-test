@@ -2,11 +2,14 @@
 class_name DonneesArme
 extends Resource
 
-## ARC : éclair qui saute d'une cible à l'autre.
-enum Type { PROJECTILE, RAYON, MISSILE, ARC }
+## ARC : éclair qui saute d'une cible à l'autre. FAISCEAU : gros laser qui se charge, puis tient un rayon continu.
+enum Type { PROJECTILE, RAYON, MISSILE, ARC, FAISCEAU }
 ## Ce que suit un missile. CHALEUR : les moteurs. INFRAROUGE : l'image de la coque. RADAR : son propre radar.
 ## LOURD : le radar du tireur, qui doit garder la cible en vue. FIL : le viseur du tireur, au bout d'un fil.
 enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
+
+## Ce qu'une arme fait taire chez l'ennemi. IONIQUE : les armes à énergie. MAGNETIQUE : les canons et les lance-missiles.
+enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 
 @export var nom := "Arme"
 @export var type := Type.PROJECTILE
@@ -19,8 +22,9 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 @export var ecart_canons := 0.0
 
 @export_group("Puissance")
+## Pour un faisceau : dégâts par seconde de rayon.
 @export var degats := 10.0
-## Temps entre deux tirs, en secondes.
+## Temps entre deux tirs, en secondes. Pour un faisceau : refroidissement après le rayon.
 @export var cadence := 1.0
 ## Nombre de coups tirés d'affilée à chaque tir.
 @export var rafale := 1
@@ -40,6 +44,17 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 @export var brulure := 0.0
 ## Secondes pendant lesquelles la cible est ralentie, moteurs et tourelles.
 @export var ionisation := 0.0
+## Armes coupées à l'impact, et pendant combien de secondes. Moitié moins si un bouclier est levé.
+@export var coupe := Coupe.RIEN
+@export var coupure := 0.0
+## Distance à laquelle le projectile éclate tout seul près d'un ennemi. 0 = seulement au contact.
+@export var proximite := 0.0
+## Arme à énergie même si elle consomme des munitions (plasma).
+@export var energie := false
+
+## Faisceau : secondes de charge avant le rayon, puis secondes pendant lesquelles il tient.
+@export var charge := 0.0
+@export var duree := 0.0
 
 ## Munitions emportées par chaque canon de ce type. 0 = arme à énergie, elle ne s'épuise jamais.
 @export var chargeur := 0
@@ -76,3 +91,10 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 @export var epaisseur := 1.4
 ## Nom du son (fichier du dossier sons/, sans .wav).
 @export var son := "canon"
+
+## Laser, arc, plasma : ce que coupe une charge ionique. Le reste est en métal, et craint le magnétisme.
+func a_energie() -> bool:
+	return energie or chargeur <= 0 and type in [Type.RAYON, Type.ARC, Type.FAISCEAU]
+
+func craint(c: Coupe) -> bool:
+	return c == Coupe.IONIQUE and a_energie() or c == Coupe.MAGNETIQUE and not a_energie()

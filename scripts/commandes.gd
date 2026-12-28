@@ -77,6 +77,12 @@ func visee_de_tir() -> Array:
 	var devant := maxf((v.position - oeil).dot(dir), 0.0) # la caméra est derrière : ce qui est entre elle et le vaisseau ne compte pas
 	var cible: Vaisseau = null
 	var mieux := INF
+	var tenue := v.cible_radar() # verrouillée : la viser, ou viser son point d'avance, suffit
+	if tenue:
+		var aide := deg_to_rad(Radar.reglages().aide_canon)
+		var p := point_d_avance(v, tenue)
+		if dir.angle_to(tenue.position - oeil) < aide or p != Vector3.INF and dir.angle_to(p - oeil) < aide:
+			return [tenue.position, tenue]
 	for e: Vaisseau in partie.flottes[1]:
 		var d := e.position - oeil
 		var t := d.dot(dir)
@@ -91,6 +97,23 @@ func visee_de_tir() -> Array:
 		return [cible.position, cible]
 	var r := partie.terrain.viser_rocher(oeil + dir * devant, dir, 1500.0)
 	return [r.point if not r.is_empty() else oeil + dir * (devant + 1200.0), null]
+
+## Là où l'arme en main doit tirer pour toucher « e » dans sa course. INF : cette arme n'a pas besoin d'avance.
+static func point_d_avance(v: Vaisseau, e: Vaisseau) -> Vector3:
+	var t := canon_d_avance(v)
+	return Physique.avance(t.arme, v.position, e.position, e.vitesse(), v.vitesse()) if t else Vector3.INF
+
+## Le canon que guide le rond d'avance, ou null : les rayons, eux, n'attendent pas.
+static func canon_d_avance(v: Vaisseau) -> Tourelle:
+	for t in v.tourelles:
+		if (v.armes_en_main == "" or v.armes_en_main == t.arme.nom) and t.arme.type == DonneesArme.Type.PROJECTILE and not (t.organe and t.organe.pv <= 0.0):
+			return t
+	return null
+
+## Jusqu'où porte vraiment ce canon vers « p » : l'élan du tireur allonge ou raccourcit le tir.
+static func portee_reelle(v: Vaisseau, t: Tourelle, p: Vector3) -> float:
+	var elan := Physique.vitesse_utile(t.arme, (p - v.position).normalized(), v.vitesse()) / maxf(t.arme.vitesse_projectile, 1.0) if t.arme.type == DonneesArme.Type.PROJECTILE else 1.0
+	return t.portee_manuelle() * 1.2 * elan
 
 func point_vise() -> Vector3:
 	return visee_de_tir()[0]
@@ -281,7 +304,7 @@ func _clic_gauche(e: InputEventMouseButton) -> void:
 		if e.double_click:
 			var v := vaisseau_sous(e.position)
 			if v and v.camp == Vaisseau.JOUEUR: # double-clic : tous les vaisseaux du même type
-				selectionner(partie.flottes[0].filter(func(a: Vaisseau) -> bool: return a.fiche == v.fiche))
+				selectionner(partie.les_notres().filter(func(a: Vaisseau) -> bool: return a.fiche == v.fiche))
 				_gauche = false
 		return
 	if not _gauche:
@@ -291,7 +314,7 @@ func _clic_gauche(e: InputEventMouseButton) -> void:
 		cadre = false
 		var r := Rect2(cadre_debut, Vector2.ZERO).expand(e.position)
 		var dedans := []
-		for v: Vaisseau in partie.flottes[0]:
+		for v: Vaisseau in partie.les_notres():
 			if r.grow(4).has_point(partie.camera.unproject_position(v.position)):
 				dedans.append(v)
 		if not dedans.is_empty() or not e.shift_pressed:
@@ -345,7 +368,7 @@ func _touche(e: InputEvent) -> void:
 			var c := partie.camera
 			c.suivi = null if c.suivi or selection.is_empty() else selection[0]
 		"tout":
-			selectionner(partie.flottes[0])
+			selectionner(partie.les_notres())
 		_:
 			if Touches.chiffre(e) > 0:
 				_groupe(Touches.chiffre(e), e.ctrl_pressed)
@@ -355,14 +378,14 @@ var _heure_groupe := 0
 
 func _groupe(n: int, creer: bool) -> void:
 	if creer:
-		for v: Vaisseau in partie.flottes[0]:
+		for v: Vaisseau in partie.les_notres():
 			if v in selection:
 				v.groupe = n
 			elif v.groupe == n:
 				v.groupe = 0
 		Sons.jouer("clic")
 		return
-	var liste: Array = partie.flottes[0].filter(func(v: Vaisseau) -> bool: return v.groupe == n)
+	var liste: Array = partie.les_notres().filter(func(v: Vaisseau) -> bool: return v.groupe == n)
 	if liste.is_empty():
 		return
 	selectionner(liste)

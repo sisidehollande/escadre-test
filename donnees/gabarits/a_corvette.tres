@@ -17,3 +17,7 @@ virage = 0.95
 soute = 1.2
 bouclier = 1.2
 encombrement = 0
+radar = 1.05
+radar_secteur = 360.0
+radar_tour = 2.6
+radar_ecoute = 1.0

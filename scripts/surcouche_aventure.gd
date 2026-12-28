@@ -70,7 +70,7 @@ func _bandeau(a: Aventure) -> void:
 		else:
 			_centrer(str(ceili(r.reste)), size.y * 0.34, Jeu.ACCENT, 36)
 			if r.par_equipes():
-				_centrer("Tu es avec les %s" % Rencontre.EQUIPES[r.equipes.get(r.moi(), 1)], size.y * 0.34 + 14, Rencontre.COULEURS[r.equipes.get(r.moi(), 1)], 8)
+				_centrer("Tu es avec %s" % Rencontre.EQUIPES[r.equipes.get(r.moi(), 1)], size.y * 0.34 + 14, Rencontre.COULEURS[r.equipes.get(r.moi(), 1)], 8)
 	elif r.etape == Rencontre.Etape.ENTRACTE:
 		_centrer(r.annonce, size.y * 0.32, Jeu.VERT if r.en_vagues() else Color.WHITE)
 		_centrer("Suite dans %d s" % ceili(r.reste), size.y * 0.32 + 14, Jeu.TEXTE_DOUX, 8)
@@ -158,6 +158,8 @@ func _alerter(v: Vaisseau) -> void:
 	var a := aventure()
 	if a.raid_menace > 0.0 and Profil.charge() >= 6 and a.projectiles.menaces(v).is_empty() and v.choc_dans == INF and not v.armature.en_feu():
 		HudVol.consigne(self, 42, "payer", "payer les bandits (%d s)" % ceili(a.raid_menace), a.temps)
+	elif a.patrouilles.consigne() != "":
+		HudVol.consigne(self, 100, "payer", a.patrouilles.consigne(), a.temps, Color.WHITE)
 
 ## Schéma des organes, au-dessus de la soute.
 func _etat(a: Aventure) -> void:
@@ -235,6 +237,13 @@ func _machines(a: Aventure) -> void:
 			var foreuse: bool = l[i].outil == Aventure.Outil.FOREUSE
 			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 24 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
 				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT, restes[i])
+			var muette := a.vaisseau.coupure_de(l[i].nom if l[i].groupe != "" or l[i].nom != "Tout" else "") if l[i].outil == Aventure.Outil.CANONS and l[i].nom != "Tout" else 0.0
+			if muette > 0.0: # une charge ionique ou magnétique l'a fait taire
+				var r := Rect2(q[0], size.y - 24 - (rangs.size() - 1 - k) * 20, q[1], 18)
+				draw_rect(r, Color(Jeu.FOND, 0.72))
+				draw_line(r.position + Vector2(3, r.size.y - 4), r.end - Vector2(3, r.size.y - 4), Color(Jeu.ENNEMI, 0.6), 1.0)
+				var quand := "%d s" % ceili(muette)
+				_ecrire(quand, (r.get_center() + Vector2(-_largeur(quand) * 0.5, 4)).round(), Jeu.ENNEMI)
 			i += 1
 	if a.vaisseau.escadrille:
 		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 20 - rangs.size() * 20))
@@ -269,7 +278,8 @@ func _cockpit(_v: Vaisseau) -> void:
 			draw_arc(c, 34, 0, TAU, 32, Color("9d78f2", 0.35), 1.0)
 			_harpon(a, c)
 	_missiles(a.vaisseau, c)
-	if a.bilan.scanner > 0.0:
+	_radar(a)
+	if a.bilan.scanner > 0.0 or a.vaisseau.radar and a.vaisseau.radar.t_sonde > 0.0:
 		_scanner(a)
 	_furtif(a.vaisseau, c)
 
@@ -324,10 +334,41 @@ func _roche(a: Aventure) -> void:
 		texte += "  trop loin"
 	_ecrire(texte, c2 + Vector2(-_largeur(texte) * 0.5, 26).round(), f.couleur if f.couleur.get_luminance() > 0.15 else f.couleur.lightened(0.4))
 
+## Écran du radar, à côté de la carte, et contacts dans la vue.
+func _radar(a: Aventure) -> void:
+	var r := a.vaisseau.radar
+	if r == null:
+		return
+	var points := []
+	for c in a.comptoirs:
+		points.append([c.pos, Jeu.VERT, 1])
+	for v in a.amis:
+		points.append([v.position, Jeu.JOUEUR, 1])
+	for v: Vaisseau in a.en_vol.values():
+		if v != a.vaisseau:
+			points.append([v.position, Jeu.JOUEUR, 1])
+	for q in a.terrain.rochers: # les roches font de l'ombre au radar : autant les voir
+		if q.rayon > 22.0 and absf(q.pos.x - a.vaisseau.position.x) < 900.0 and absf(q.pos.z - a.vaisseau.position.z) < 900.0:
+			points.append([q.pos, Color("67534b"), 1])
+	HudRadar.ecran(self, r, Vector2(size.x - 142, 42), 34.0, a.vaisseau.visee + a.camera.regard.x, points, a.temps)
+	var cible := a.vaisseau.cible_radar()
+	var canon := Commandes.canon_d_avance(a.vaisseau)
+	var ou := Commandes.point_d_avance(a.vaisseau, cible) if cible else Vector3.INF
+	var portee := Commandes.portee_reelle(a.vaisseau, canon, ou) if canon and cible else 0.0
+	if canon == null: # rayons, missiles : pas de point d'avance, mais une portée
+		for t in a.vaisseau.tourelles:
+			if a.vaisseau.armes_en_main in ["", t.arme.nom]:
+				portee = maxf(portee, t.portee_manuelle())
+	var arme := a.outil == Aventure.Outil.CANONS
+	HudRadar.marques(self, a.camera, r, ou if arme else Vector3.INF, portee if arme else 0.0, a.temps)
+
 ## Le scanner nomme le minerai des astéroïdes proches.
 func _scanner(a: Aventure) -> void:
+	var portee := float(a.bilan.scanner)
+	if a.vaisseau.radar and a.vaisseau.radar.t_sonde > 0.0: # l'impulsion sonde aussi la roche
+		portee = maxf(portee, a.vaisseau.radar.sonde)
 	for r in a.terrain.rochers:
-		if r.rayon > 0.0 and r.has("matiere") and r.pos.distance_to(a.vaisseau.position) < a.bilan.scanner and not a.camera.is_position_behind(r.pos):
+		if r.rayon > 0.0 and r.has("matiere") and r.pos.distance_to(a.vaisseau.position) < portee and not a.camera.is_position_behind(r.pos):
 			var e := _ecran(r.pos)
 			if Rect2(Vector2(6, 40), size - Vector2(12, 120)).has_point(e):
 				var f := Profil.ressource(r.matiere)
@@ -344,7 +385,8 @@ func _indicateurs() -> void:
 	if a.evenement == Aventure.Evenement.IONIQUE: # le radar ne voit plus rien
 		return
 	for c in a.comptoirs:
-		var teinte := Jeu.ACCENT if c.fiche.mobile else Jeu.VERT
+		var camp := Factions.du_comptoir(c.id)
+		var teinte := Factions.fiche(camp).couleur if camp != "" else Jeu.VERT
 		_indicateur(c.pos, teinte, c.fiche.nom)
 		var e := _ecran(c.pos + Vector3.UP * 60.0)
 		if not a.camera.is_position_behind(c.pos) and Rect2(Vector2(20, 40), size - Vector2(40, 130)).has_point(e):
@@ -366,18 +408,18 @@ func _indicateurs() -> void:
 	for v in a.amis:
 		_indicateur(v.position, Jeu.JOUEUR, Reseau.pseudo_de(v.jumeau.peer))
 	for v: Vaisseau in a.flottes[1]:
-		if v.jumeau and not v.jumeau.pnj and v.repere:
+		if v.jumeau and not v.jumeau.pnj and v.repere and a.connu(v):
 			_indicateur(v.position, Jeu.ENNEMI, Reseau.pseudo_de(v.jumeau.peer))
 	if a.arene and Reseau.rencontre.en_vagues(): # les quatre plus proches suffisent, et toujours le chef
 		var ici := a.vaisseau.position if a._pilote_en_vie() else a.camera.centre
-		var l: Array = a.flottes[1].filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.vivant)
+		var l: Array = a.flottes[1].filter(func(v: Variant) -> bool: return is_instance_valid(v) and v.vivant and (a.connu(v) or v.fiche == Reseau.rencontre.mode.boss))
 		l.sort_custom(func(x: Vaisseau, y: Vaisseau) -> bool: return x.position.distance_squared_to(ici) < y.position.distance_squared_to(ici))
 		for i in l.size():
 			var chef: bool = l[i].fiche == Reseau.rencontre.mode.boss
 			if i < 4 or chef:
 				_indicateur(l[i].position, Jeu.ENNEMI, l[i].fiche.nom.to_upper() if chef else "ENNEMI")
 	for n in a.nids:
-		if n.repere:
+		if n.repere and a.connu(n):
 			_indicateur(n.position, Jeu.ENNEMI, "NID")
 	for d in a.drones_en_vol():
 		var e := _ecran(d.position)
@@ -385,8 +427,8 @@ func _indicateurs() -> void:
 			draw_rect(Rect2(e + Vector2(-1, -9), Vector2(3, 1)), d.fiche.couleur)
 			draw_rect(Rect2(e + Vector2(0, -8), Vector2(1, 1)), d.fiche.couleur)
 	for b in a._bandits if not a.arene else []:
-		if is_instance_valid(b):
-			_indicateur(b.position, Jeu.ENNEMI, "BANDIT")
+		if is_instance_valid(b) and a.connu(b):
+			_indicateur(b.position, Jeu.ENNEMI, "BANDIT" if b.faction == "" else Factions.fiche(b.faction).nom.get_slice(" ", 1).to_upper())
 
 ## Au volant, les lieux hors de vue s'affichent sur les côtés : du côté où il faut tourner.
 func _indicateur(p: Vector3, c: Color, nom: String) -> void:
@@ -406,7 +448,7 @@ func _indicateur(p: Vector3, c: Color, nom: String) -> void:
 		var haut := d.normalized().y > a.camera.direction_visee().y
 		var o := Vector2(clampf(size.x * 0.5 - tour * size.x * 0.6, 150.0, size.x - 150.0), 30.0 if haut else size.y - 92.0).round()
 		if haut:
-			o.x = clampf(o.x, 210.0, size.x - 190.0) # entre les bases et la carte
+			o.x = clampf(o.x, 210.0, size.x - 250.0) # entre les bases et la carte
 		elif absf(o.x - size.x * 0.5) < 130.0: # le vaisseau est là
 			o.x = size.x * 0.5 + (130.0 if tour <= 0.0 else -130.0)
 		while _etiquettes.any(func(r: Rect2) -> bool: return r.has_point(o)):

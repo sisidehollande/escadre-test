@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/roquettes_impulsion.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Roquettes à impulsion"
+description = "Quatre roquettes ioniques. Elles vident les boucliers et coupent lasers, arcs et plasma."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 6.0
+prix = 560
+dessin = Array[String](["2B22", "3T34", "3443", "2B22"])
+hauteurs = Array[String](["1211", "2222", "2222", "1211"])

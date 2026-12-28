@@ -349,6 +349,10 @@ func _accueil() -> void:
 	v.add_child(d)
 	if f.population > 0 and not f.mobile:
 		v.add_child(_label("%s survivants   %s" % [_milliers(f.population), Contrats.nom_rang(Profil.comptoir)], Jeu.JOUEUR))
+	var camp := Factions.du_comptoir(Profil.comptoir)
+	if camp != "":
+		var bf := _bouton(v, "%s : %s" % [Factions.fiche(camp).nom, "tu en fais partie" if Profil.engagement == camp else Factions.relation(camp)], "Les deux factions, ce qu'elles pensent de toi, et comment t'engager.", _factions, 200)
+		bf.add_theme_color_override("font_color", Factions.fiche(camp).couleur)
 	_credits = _label("", Jeu.TEXTE)
 	v.add_child(_credits)
 	if Reseau.actif():
@@ -418,6 +422,73 @@ func _parole(v: Control, large: float) -> void:
 	if not f.paroles.is_empty():
 		_paragraphe(v, "%s : « %s »" % [f.contact, f.paroles[Profil.escales % f.paroles.size()]], Jeu.TEXTE_DOUX, large)
 
+# ------------------------------------------------------------------ factions
+class Embleme extends Control:
+	var id := ""
+	func _init(f: String) -> void:
+		id = f
+		custom_minimum_size = Vector2(29, 28)
+	func _draw() -> void:
+		Factions.embleme(self, id, Vector2(1, 0), Color.TRANSPARENT, 3.0)
+
+## Les deux factions côte à côte.
+func _factions() -> void:
+	if is_instance_valid(_fenetre):
+		_fenetre.queue_free()
+	var ici := Factions.du_comptoir(Profil.comptoir)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	for id: String in Factions.fiches():
+		var f := Factions.fiche(id)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 3)
+		v.custom_minimum_size.x = 232
+		h.add_child(v)
+		var t := HBoxContainer.new()
+		t.add_theme_constant_override("separation", 7)
+		v.add_child(t)
+		t.add_child(Embleme.new(id))
+		var n := VBoxContainer.new()
+		n.add_theme_constant_override("separation", 0)
+		t.add_child(n)
+		n.add_child(_label(f.nom, f.couleur, true))
+		n.add_child(_label("« %s »" % f.devise, Jeu.TEXTE_DOUX))
+		_paragraphe(v, f.description, Jeu.TEXTE, 230)
+		_paragraphe(v, "Habitats : %s" % ", ".join(f.habitats.map(func(x: String) -> String: return Profil.comptoirs()[x].nom)), Jeu.TEXTE_DOUX, 230)
+		_paragraphe(v, "Mondes : %s" % ", ".join(f.planetes.map(func(x: String) -> String: return load("res://donnees/planetes/%s.tres" % x).nom)), Jeu.TEXTE_DOUX, 230)
+		var b := ProgressBar.new()
+		b.custom_minimum_size = Vector2(230, 7)
+		b.show_percentage = false
+		b.min_value = -100
+		b.max_value = 100
+		b.value = Factions.points(id)
+		b.add_theme_stylebox_override("background", Jeu.boite(Color("05060f"), Color("05060f"), 0))
+		b.add_theme_stylebox_override("fill", Jeu.boite(f.couleur, f.couleur, 0))
+		v.add_child(b)
+		v.add_child(_label("Tu en fais partie   %+d" % Factions.points(id) if Profil.engagement == id else "Tu es %s   %+d%s" % [Factions.relation(id), Factions.points(id), "   ses patrouilles t'attaquent" if Factions.hostile(id) else ""], f.couleur if not Factions.hostile(id) else Jeu.ENNEMI))
+		if Profil.engagement == id:
+			_bouton(v, "Quitter %s" % Factions.le(id), "", func() -> void:
+				Factions.quitter()
+				_factions_change(), 230)
+		elif id == ici:
+			var refus := Factions.refus_engagement(id)
+			var e := _bouton(v, "S'engager" if refus == "" else refus, "", func() -> void:
+				Factions.s_engager(id)
+				Sons.jouer("victoire", 0.8)
+				_factions_change(), 230)
+			e.disabled = refus != ""
+		else:
+			v.add_child(_label("On s'engage dans un de ses habitats", Jeu.TEXTE_DOUX))
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", 8)
+	c.add_child(h)
+	_paragraphe(c, "S'engager : ses patrouilles t'aident, ses habitats paient 10 % de plus, et l'autre faction t'attaque.", Jeu.TEXTE_DOUX, 470)
+	_fenetre = Interface.fenetre(_racine, "Les factions", Color.WHITE, [["Fermer", func() -> void: _fenetre.queue_free()]], c)
+
+func _factions_change() -> void:
+	ouvrir(page)
+	_factions()
+
 # ------------------------------------------------------------------ contrats
 func _contrats() -> void:
 	var id := Profil.comptoir
@@ -442,7 +513,8 @@ func _contrats() -> void:
 		d.add_child(c)
 		c.add_child(_label(t, Jeu.ACCENT))
 		cols.append(c)
-	var offres := Contrats.offres(id)
+	var fache := Factions.du_comptoir(id) != "" and Factions.points(Factions.du_comptoir(id)) <= Factions.HOSTILE
+	var offres := Contrats.offres(id) if not fache else ([] as Array[Dictionary])
 	for c in offres:
 		_fiche_contrat(cols[0], c, c.texte)
 		var refus := Contrats.refus(c)
@@ -451,7 +523,7 @@ func _contrats() -> void:
 				_achat_fait(), 228)
 		b.disabled = refus != ""
 	if offres.is_empty():
-		_paragraphe(cols[0], "Rien de plus pour l'instant. Reviens dans quelques escales.", Jeu.TEXTE_DOUX, 226)
+		_paragraphe(cols[0], "Rien de plus pour l'instant. Reviens dans quelques escales." if not fache else "%s ne te confie plus rien. Fais-toi pardonner : défends ses vaisseaux." % Factions.fiche(Factions.du_comptoir(id)).nom, Jeu.TEXTE_DOUX, 226)
 	for c in Profil.contrats:
 		_fiche_contrat(cols[1], c, "Pour %s.  Avancement : %d/%d" % [Profil.comptoirs()[c.habitat].nom, c.fait, c.n])
 		var l := HBoxContainer.new()
@@ -985,6 +1057,8 @@ func _fiche_arme(v: VBoxContainer) -> void:
 		g.add_child(b)
 	var effets := []
 	if a.plombs > 1: effets.append("%d plombs" % a.plombs)
+	if a.type == DonneesArme.Type.FAISCEAU: effets.append("Charge %.1f s   Rayon %.1f s : %d dégâts" % [a.charge, a.duree, roundi(a.degats * a.duree)])
+	if a.coupure > 0.0: effets.append(("Coupe les armes à énergie %d s" if a.coupe == DonneesArme.Coupe.IONIQUE else "Bloque canons et missiles %d s") % roundi(a.coupure))
 	if a.zone > 0.0: effets.append("Explosion %d" % int(a.zone))
 	if a.perce > 0: effets.append(("%d rebonds" if a.type == DonneesArme.Type.ARC else "Traverse %d") % a.perce)
 	if a.brulure > 0.0: effets.append("Feu %d/s" % int(a.brulure))

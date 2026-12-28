@@ -12,3 +12,7 @@ pixels = 480
 prix = 500
 plan = "res://donnees/plans/1_luciole.json"
 encombrement = 2
+radar = 1.0
+radar_secteur = 180.0
+radar_tour = 2.0
+radar_ecoute = 1.0

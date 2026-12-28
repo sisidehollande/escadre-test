@@ -83,3 +83,22 @@ static func texte_g(g: float) -> String:
 
 static func teinte_g(g: float) -> Color:
 	return Jeu.ENNEMI if g > Physique.reglages().g_tenus else (Jeu.ACCENT if g > Physique.reglages().g_tenus * 0.6 else Jeu.TEXTE_DOUX)
+
+## Autour du viseur : le gros laser se charge (son anneau se remplit), tire (il se vide), puis refroidit (gris).
+static func jauge_laser(d: Control, c: Vector2, arme: DonneesArme, charge: float, tient: float, froid: float, en_main: bool) -> void:
+	var part := charge
+	var t := arme.couleur
+	if tient > 0.0:
+		part = tient / arme.duree
+		t = Color.WHITE
+	elif froid < 1.0:
+		part = froid
+		t = Jeu.TEXTE_DOUX
+	elif charge <= 0.0:
+		if not en_main:
+			return
+		part = 0.0
+	var o := c + Vector2(0.5, 0.5)
+	d.draw_arc(o, 16.0, 0, TAU, 32, Color(t, 0.25), 1.0)
+	if part > 0.0:
+		d.draw_arc(o, 16.0, -PI * 0.5, -PI * 0.5 + TAU * part, 32, t, 2.0 if tient > 0.0 or charge > 0.0 else 1.0)

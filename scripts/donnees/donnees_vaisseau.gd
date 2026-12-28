@@ -34,6 +34,13 @@ var organes: Array = []
 @export_group("Combat")
 ## Distance à laquelle le vaisseau voit les ennemis.
 @export var capteurs := 750.0
+## Radar du bord : portée (0 = d'après les capteurs), largeur balayée en degrés, secondes par balayage, finesse de l'écoute.
+@export var radar_portee := 0.0
+@export var radar_secteur := 360.0
+@export var radar_tour := 3.0
+@export var radar_ecoute := 1.0
+## Faux : il ne cherche pas au radar, on ne l'entend donc pas de loin (les bêtes vorash).
+@export var radar_allume := true
 ## Armes montées sur les voxels magenta du modèle, du nez vers l'arrière.
 @export var armes: Array[DonneesArme] = []
 @export var capacite := Capacite.AUCUNE

@@ -28,3 +28,4 @@ armes_serie = Array[String](["sol_impulsion", "sol_grenaille"])
 montage = Vector3(0, 0.95, -0.1)
 emplacements = 3
 masse = 2.0
+sonar = 800.0

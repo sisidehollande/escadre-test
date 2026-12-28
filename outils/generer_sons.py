@@ -73,6 +73,8 @@ def vitesse():
     d = .38; ecrire("frole", grave(bruit(int(d * SR), 2), 3) * np.sin(np.pi * t(d) / d) ** 3 + .3 * tri(glisse(520, 190, d)) * np.sin(np.pi * t(d) / d) ** 3, .6)
 
 def armement():
+    d = .55; ecrire("impulsion", carre(glisse(1100, 70, d, .35), .5) * env(d, p=2.2) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 31 * t(d)))) + .8 * tri(glisse(120, 40, d, .5)) * env(d, p=1.8), .6)
+    d = 1.; ecrire("rayon", .6 * carre(np.full(int(d * SR), 88.), .5) + .7 * tri(np.full(int(d * SR), 44.)) + .35 * tri(np.full(int(d * SR), 352.)) * (1 + .5 * np.sin(2 * np.pi * 12 * t(d))) + .2 * carre(np.full(int(d * SR), 176.), .25), .6)
     d = .3; ecrire("grenaille", grave(bruit(int(d * SR), 3), 3) * env(d, p=5) + .6 * tri(glisse(220, 50, d, .4)) * env(d, p=4), .75)
     d = .16; ecrire("flamme", grave(bruit(int(d * SR), 3), 5) * env(d, .03, .8), .4)
     d = .26; ecrire("arc", carre(glisse(1500, 300, d) * (1 + .5 * np.sign(np.sin(2 * np.pi * 67 * t(d)))), .3) * env(d, p=1.6) + .5 * bruit(int(d * SR), 2) * env(d, p=4), .4)

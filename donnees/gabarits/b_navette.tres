@@ -15,3 +15,7 @@ coque = 1.5
 vitesse = 0.9
 virage = 0.8
 encombrement = 0
+radar = 0.9
+radar_secteur = 360.0
+radar_tour = 3.6
+radar_ecoute = 1.0

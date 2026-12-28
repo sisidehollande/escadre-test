@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/grenades_magnetiques.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Grenades magnétiques"
+description = "L'impulsion bloque canons et lance-missiles, et affole les missiles en vol."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 7.0
+prix = 620
+dessin = Array[String](["2oo2", "3T43", "3443", "2oo2"])
+hauteurs = Array[String](["1221", "2222", "2222", "1111"])

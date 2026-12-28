@@ -21,3 +21,7 @@ se_pose = false
 orbite_seulement = true
 encombrement = 0
 escadre = Array[String](["p_moucheron", "p_moucheron", "q_lynx", "r_cogneur"])
+radar = 1.0
+radar_secteur = 360.0
+radar_tour = 2.4
+radar_ecoute = 1.0

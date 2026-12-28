@@ -6,9 +6,9 @@
 script = ExtResource("1")
 nom = "Radar"
 court = "Radar"
-panne = "Plus de carte ni de repères au bord de l'écran."
+panne = "Plus de radar, de cible verrouillée ni de carte."
 couleur = Color(0.4078, 0.7608, 0.3451, 1)
-genres = Array[String](["SCANNER"])
+genres = Array[String](["SCANNER", "RADAR", "ECOUTE"])
 essentiel = true
 place = Vector3(0.0, 0.5, -0.18)
 taille = Vector3(0.12, 0.22, 0.06)

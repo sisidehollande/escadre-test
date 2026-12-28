@@ -71,6 +71,8 @@ var contrats: Array[Dictionary] = []
 var nouvelles := []    ## à annoncer au prochain accostage
 var contrats_vus := {} ## offres déjà prises -> escale
 var reputation := {}   ## habitat -> points
+var factions := {}     ## faction -> points, de -100 à 100
+var engagement := ""   ## faction que l'on a rejointe
 var fouilles := {}     ## cachettes vidées dans les ruines -> escale
 var caravane := 0.0    ## chemin parcouru par le marchand
 var marchand_pris := {} ## articles déjà achetés au marchand
@@ -132,6 +134,8 @@ func nouvelle_partie() -> void:
 	contrats = []
 	contrats_vus = {}
 	reputation = {}
+	factions = {}
+	engagement = ""
 	fouilles = {}
 	caravane = 0.0
 	marchand_pris = {}
@@ -213,7 +217,7 @@ func sauver() -> void:
 		"actif": actif, "astroports": astroports, "credits": _credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
 		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "primes": primes,
 		"armes_sol": armes_sol, "equipement": equipement, "munitions": munitions, "reglages": reglages, "camps": camps,
-		"colonies": _colonies_ecrites(), "contrats": contrats, "contrats_vus": contrats_vus, "reputation": reputation, "fouilles": fouilles,
+		"colonies": _colonies_ecrites(), "contrats": contrats, "contrats_vus": contrats_vus, "reputation": reputation, "factions": factions, "engagement": engagement, "fouilles": fouilles,
 		"caravane": caravane, "marchand_pris": marchand_pris, "remises": remises, "origine": origine, "amarre": amarre, "au_large": au_large}, "\t"))
 
 func charger() -> bool:
@@ -252,6 +256,10 @@ func charger() -> bool:
 			contrats.append(c)
 	contrats_vus = _entiers(d.get("contrats_vus", {}))
 	reputation = _entiers(d.get("reputation", {}))
+	factions = _entiers(d.get("factions", {}))
+	engagement = str(d.get("engagement", ""))
+	if engagement != "" and Factions.fiche(engagement) == null:
+		engagement = ""
 	fouilles = _entiers(d.get("fouilles", {}))
 	caravane = float(d.get("caravane", 0.0))
 	marchand_pris = d.get("marchand_pris", {})
@@ -397,7 +405,7 @@ func prix_matiere(id: String, ou := "") -> int:
 	var lieu := ou if ou != "" else comptoir
 	var c: DonneesComptoir = comptoirs()[lieu]
 	var humeur := 0.85 + 0.3 * float(absi(hash("%s %s %d" % [id, lieu, escales])) % 1000) / 1000.0
-	return maxi(1, roundi(ressource(id).prix * float(c.prix.get(id, 1.0)) * humeur * (1.0 + 0.05 * Contrats.rang(lieu))))
+	return maxi(1, roundi(ressource(id).prix * float(c.prix.get(id, 1.0)) * humeur * (1.0 + 0.05 * Contrats.rang(lieu)) * Factions.faveur(lieu)))
 
 func vendre(id: String, n: int) -> int:
 	var gain := retirer(id, n) * prix_matiere(id)

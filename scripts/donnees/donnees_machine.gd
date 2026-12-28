@@ -69,3 +69,7 @@ enum Capacite { AUCUNE, SONAR, TRANSFERT, ATELIER }
 @export var capacite := Capacite.AUCUNE
 @export var recharge_capacite := 15.0
 @export var rayon_capacite := 150.0
+
+@export_group("Sonar")
+## Jusqu'où elle entend le sol trembler. Rouler vite l'assourdit.
+@export var sonar := 650.0

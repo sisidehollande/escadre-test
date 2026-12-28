@@ -20,6 +20,9 @@ var _vent_vise := 0.0
 var _moteur := AudioStreamPlayer.new()
 var _moteur_vise := 0.0
 var _moteur_ton := 1.0
+var _rayon := AudioStreamPlayer.new()
+var _rayon_vise := 0.0
+var _rayon_ton := 1.0
 var muet := false
 ## Position écoutée (mise à jour par la caméra).
 var oreille := Vector3.ZERO
@@ -43,6 +46,15 @@ func _ready() -> void:
 	_musique.stream_paused = muet
 	_vent.bus = "Bruitages"
 	_moteur.bus = "Bruitages"
+	_rayon.bus = "Bruitages"
+	add_child(_rayon)
+	var y: AudioStream = _charger("rayon")
+	if y is AudioStreamWAV:
+		y.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		y.loop_end = int(y.get_length() * y.mix_rate)
+	_rayon.stream = y
+	_rayon.volume_db = -80.0
+	_rayon.play()
 	add_child(_vent)
 	var w: AudioStream = _charger("vent")
 	if w is AudioStreamWAV:
@@ -122,7 +134,18 @@ func moteur(force: float, ton: float) -> void:
 func ambiance_vent(force: float) -> void:
 	_vent_vise = force
 
+## Gros laser qui charge ou qui tire, à rappeler à chaque image. Le plus fort l'emporte.
+func rayon(pos: Vector3, force: float, ton: float, largeur: float) -> void:
+	var f := force * clampf(1.0 - pos.distance_to(oreille) / (portee_oreille * 1.6), 0.0, 1.0)
+	if f > _rayon_vise:
+		_rayon_vise = f
+		_rayon_ton = ton * clampf(1.25 - largeur * 0.035, 0.6, 1.2) # les gros grondent plus bas
+
 func _process(delta: float) -> void:
+	var y := move_toward(db_to_linear(_rayon.volume_db), 0.0 if muet or get_tree().paused else _rayon_vise * mixage.niveaux.get("rayon", 0.4), delta * 3.0)
+	_rayon.volume_db = linear_to_db(maxf(y, 0.0001))
+	_rayon.pitch_scale = lerpf(_rayon.pitch_scale, _rayon_ton, 1.0 - exp(-14.0 * delta))
+	_rayon_vise = 0.0
 	var v := move_toward(db_to_linear(_vent.volume_db), 0.0 if muet else _vent_vise * 0.4, delta * 0.6)
 	_vent.volume_db = linear_to_db(maxf(v, 0.0001))
 	_vent.pitch_scale = 0.8 + _vent_vise * 0.35

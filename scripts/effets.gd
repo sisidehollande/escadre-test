@@ -22,6 +22,7 @@ var _lampes: Array[OmniLight3D] = []
 var _prochaine_lampe := 0
 var _rayons: Array[Dictionary] = []
 var _reserve_rayons: Array[MeshInstance3D] = []
+var _tenus := {}              ## rayons continus : clé -> {n : ses trois barres, vie, age, jet}
 var _ondes: Array[Dictionary] = []
 
 func _ready() -> void:
@@ -150,6 +151,70 @@ func rayon(a: Vector3, b: Vector3, couleur: Color, largeur := 1.4, duree := 0.12
 	mi.material_override.albedo_color = couleur
 	_rayons.append({"n": mi, "t": duree, "d": duree, "l": largeur, "c": couleur})
 
+## Rayon qui dure : à rappeler à chaque image avec la même clé, il s'éteint tout seul sinon.
+func tenir_rayon(cle: String, a: Vector3, b: Vector3, couleur: Color, largeur: float, force := 1.0) -> void:
+	var l := a.distance_to(b)
+	if l < 0.5:
+		return
+	var r: Dictionary = _tenus.get(cle, {})
+	if r.is_empty():
+		if _tenus.size() > 60:
+			return
+		r = {"n": [], "vie": 0.0, "age": 0.0, "jet": 0.0}
+		for i in 3: # le cœur blanc, le rayon, son halo
+			var mi := MeshInstance3D.new()
+			mi.mesh = BoxMesh.new()
+			mi.mesh.size = Vector3.ONE
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.material_override = matiere_lumineuse(i > 0)
+			mi.material_override.vertex_color_use_as_albedo = false
+			add_child(mi)
+			r.n.append(mi)
+		_tenus[cle] = r
+	r.vie = 0.2
+	var dir := (b - a) / l
+	var base := Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT)
+	var bat := 1.0 + 0.12 * sin(r.age * 55.0) + 0.08 * sin(r.age * 23.0)
+	for i in 3:
+		var e: float = largeur * force * [0.42, 1.0 * bat, 2.0 * bat][i]
+		r.n[i].transform = Transform3D(base * Basis(Vector3.BACK, r.age * [0.0, 5.0, -3.0][i]) * Basis.from_scale(Vector3(e, e, l)), (a + b) * 0.5)
+		r.n[i].material_override.albedo_color = [couleur.lerp(Color.WHITE, 0.75), Color(couleur, 0.95), Color(couleur, 0.28)][i]
+	var delta := get_process_delta_time()
+	r.age += delta
+	r.jet += delta
+	Sons.rayon(a, force, 1.0, largeur)
+	if r.jet >= 0.05: # des cubes filent le long du rayon, d'autres jaillissent là où il frappe
+		r.jet = 0.0
+		var g := clampf(largeur * 0.28, 1.2, 4.0)
+		for i in 3:
+			cube(a + dir * randf() * minf(l, 500.0) + _hasard() * largeur * 0.7, dir * 260.0 + _hasard() * 20.0, couleur, 0.3, g)
+		etincelles(b, couleur, 3, 60.0 + largeur * 5.0, 0.35, g)
+		etincelles(b, Color.WHITE, 2, 40.0 + largeur * 3.0, 0.2, g * 1.3)
+		eclair(b, couleur, 3.0, 40.0 + largeur * 9.0, 0.12)
+
+## Canon qui se charge : la lumière est aspirée vers la bouche et grossit.
+func charger_rayon(p: Vector3, couleur: Color, largeur: float, part: float) -> void:
+	Sons.rayon(p, 0.35 + 0.4 * part, 0.45 + 0.75 * part, largeur)
+	var g := largeur * (0.3 + 0.9 * part)
+	cube(p, Vector3.ZERO, couleur.lerp(Color.WHITE, part * 0.8), 0.07, g)
+	if randf() < 0.35 + part * 0.5:
+		var d := _hasard() * largeur * (2.0 + part * 1.5)
+		cube(p + d, -d * 3.2, couleur, 0.3, clampf(largeur * 0.22, 0.9, 3.0))
+	if randf() < 0.12:
+		eclair(p, couleur, 1.0 + 3.0 * part, 25.0 + largeur * 5.0, 0.12)
+
+func _eteindre_rayons(delta: float) -> void:
+	for cle: String in _tenus.keys():
+		var r: Dictionary = _tenus[cle]
+		r.vie -= delta
+		if r.vie <= 0.0:
+			for n: Node in r.n:
+				n.queue_free()
+			_tenus.erase(cle)
+		elif r.vie < 0.12: # il s'amincit en s'éteignant
+			for n: Node3D in r.n:
+				n.scale = Vector3(n.scale.x * 0.8, n.scale.y * 0.8, n.scale.z)
+
 ## Éclair en zigzag entre deux points.
 func arc(a: Vector3, b: Vector3, couleur: Color, largeur := 1.4) -> void:
 	var n := maxi(int(a.distance_to(b) / 22.0), 2)
@@ -179,6 +244,7 @@ func onde(pos: Vector3, taille: float, couleur: Color) -> void:
 	_ondes.append({"n": mi, "t": 0.0, "r": taille, "c": couleur})
 
 func _process(delta: float) -> void:
+	_eteindre_rayons(delta)
 	var i := 0
 	var frein := exp(-air * delta)
 	var tombe := pesanteur * delta

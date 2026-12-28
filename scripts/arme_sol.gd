@@ -16,6 +16,9 @@ var verrou := 0.0             ## missile : cible accrochée à 1
 var _suivi: Node3D
 var _voit := true
 var _t_vue := 0.0
+var part_charge := 0.0        ## faisceau : charge, de 0 à 1
+var tient := 0.0              ## faisceau : secondes de rayon restantes
+var _a_bruler := 0.0
 
 ## Une arme de mécha est trop grosse pour une moto.
 const TAILLE_SPEEDER := 0.66
@@ -58,6 +61,7 @@ func refroidir(delta: float) -> void:
 	_recharge = maxf(_recharge - delta, 0.0)
 	_coups = 0
 	verrou = 0.0
+	_couper(delta)
 
 ## Pas choisie, mais montée : elle regarde quand même là où l'on vise.
 func suivre_viseur(delta: float) -> void:
@@ -92,6 +96,7 @@ func actualiser(delta: float) -> void:
 		if cible == null or not is_instance_valid(cible) or not cible.vivant:
 			cible = null
 			_coups = 0
+			_couper(delta)
 			global_basis = global_basis.slerp(Basis.looking_at(machine.avant()), 1.0 - exp(-4.0 * delta)).orthonormalized()
 			return
 		point = Surface.anticiper(ici, TirsSol.centre_de(cible), cible.vit, arme, machine.vitesse_reelle())
@@ -101,7 +106,10 @@ func actualiser(delta: float) -> void:
 		if gachette and verrou < 1.0:
 			gachette = false
 	var d := (point - ici).normalized()
-	global_basis = global_basis.slerp(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-(22.0 if machine.conduit else 9.0) * delta)).orthonormalized()
+	global_basis = global_basis.slerp(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-(22.0 if machine.conduit else 9.0) * (0.3 if tient > 0.0 else 1.0) * delta)).orthonormalized()
+	if arme.type == DonneesArme.Type.FAISCEAU:
+		_faisceau(delta, s, gachette)
+		return
 	if _coups > 0:
 		_entre -= delta
 		if _entre <= 0.0:
@@ -114,6 +122,41 @@ func actualiser(delta: float) -> void:
 		_recharge = arme.cadence
 		_coups = arme.rafale
 		_tirer(s, point)
+
+## Gros laser : il se charge tant qu'on tient la gâchette, puis tient son rayon.
+func _faisceau(delta: float, s: Surface, veut: bool) -> void:
+	if not veut:
+		_couper(delta)
+		return
+	var dir := -global_basis.z.normalized()
+	var bouche := global_position + dir * (maxf(9.0, 8.0 * taille) if not machine.volant else machine.demi_long * 0.6)
+	if tient > 0.0:
+		_a_bruler += delta
+		var coup := _a_bruler >= 0.1
+		var fin := s.bruler_au_rayon(bouche, dir, arme, _a_bruler * par_coup if coup else 0.0)
+		if coup:
+			_a_bruler = 0.0
+		s.effets.tenir_rayon(str(get_instance_id()), bouche, fin, arme.couleur, arme.epaisseur, minf(minf((arme.duree - tient) / 0.12 + 0.25, (tient + 0.05) / 0.25), 1.0))
+		if machine.conduit:
+			s.camera.secouer(arme.epaisseur * 0.05, machine.position)
+		tient = maxf(tient - delta, 0.0)
+		if tient <= 0.0:
+			_recharge = arme.cadence
+	elif _recharge <= 0.0:
+		part_charge = minf(part_charge + delta / maxf(arme.charge, 0.05), 1.0)
+		s.effets.charger_rayon(bouche, arme.couleur, arme.epaisseur, part_charge)
+		if part_charge >= 1.0:
+			part_charge = 0.0
+			tient = arme.duree
+			_a_bruler = 0.0
+			Sons.jouer_ici(arme.son, bouche, 0.6)
+			s.effets.eclair(bouche, arme.couleur, 3.0, 50.0 + arme.epaisseur * 10.0, 0.3)
+
+func _couper(delta: float) -> void:
+	part_charge = maxf(part_charge - delta * 1.5 / maxf(arme.charge, 0.05), 0.0)
+	if tient > 0.0:
+		_recharge = arme.cadence * maxf(1.0 - tient / arme.duree, 0.3)
+		tient = 0.0
 
 func _accrocher(delta: float, ici: Vector3) -> void:
 	if not is_same(cible, _suivi):
@@ -128,7 +171,7 @@ func _accrocher(delta: float, ici: Vector3) -> void:
 		_t_vue = 0.2
 		_voit = machine.convoi.voit(ici, TirsSol.centre_de(cible))
 	var avant := verrou
-	verrou = clampf(verrou + (delta / arme.verrouillage if _voit else -delta * 1.6), 0.0, 1.0)
+	verrou = clampf(verrou + (delta / arme.verrouillage * (Radar.reglages().aide_missile if machine.radar and machine.conduit and machine.radar.tenue() == cible and arme.guidage in [DonneesArme.Guidage.RADAR, DonneesArme.Guidage.LOURD] else 1.0) if _voit else -delta * 1.6), 0.0, 1.0)
 	if machine.conduit and verrou >= 1.0 and avant < 1.0:
 		Sons.jouer("verrou", 0.8)
 

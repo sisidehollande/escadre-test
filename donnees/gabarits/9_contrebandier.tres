@@ -17,3 +17,7 @@ virage = 1.2
 soute = 1.4
 autonomie = 1.3
 encombrement = 0
+radar = 1.0
+radar_secteur = 360.0
+radar_tour = 3.4
+radar_ecoute = 1.4

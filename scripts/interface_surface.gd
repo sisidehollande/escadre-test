@@ -272,7 +272,7 @@ func _equipe(d: Control, m: Machine) -> void:
 		if x != m and x.vivant and not (x is Porteur and surface().en_transit):
 			l.append({"nom": x.fiche.nom, "part": x.coque / x.fiche.coque, "id": ConsignesSol.consigne_de(x), "couleur": Jeu.TEXTE if x.coque > x.fiche.coque * 0.3 else Jeu.ENNEMI})
 	if not l.is_empty():
-		RoueOrdres.liste(d, Vector2(d.size.x - 108, 72), "Équipe", l)
+		RoueOrdres.liste(d, Vector2(d.size.x - 108, 100), "Équipe", l)
 
 func _cercle(centre: Vector3, rayon: float, c: Color, points := 48) -> void:
 	for i in points:
@@ -354,54 +354,44 @@ func _dessiner_drones(d: Control, o: Vector2) -> void:
 		var quoi := "Attaquer" if h else ("Miner" if not surface().gisement_vise().is_empty() else "")
 		_texte(d, quoi, (d.size * 0.5 + Vector2(-Jeu.police_texte.get_string_size(quoi, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5, 26)).round(), Jeu.JOUEUR)
 
-## Ce qui entoure la machine, vu de dessus et tourné dans son sens de marche.
+## Ce qui entoure la machine, vu de dessus et tourné dans son sens de marche : radar du vaisseau, ou sonar.
 func _radar(d: Control, m: Machine) -> void:
-	if m is Porteur and m.armature.hors_service("3_radar"):
-		_texte(d, "Radar en panne", Vector2(d.size.x - 8 - Jeu.police_texte.get_string_size("Radar en panne", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, 36), Jeu.ENNEMI)
+	var r := m.radar
+	if r == null:
 		return
-	var c := Vector2(d.size.x - 34, 36)
-	var r := 28.0
-	var portee := 900.0
-	d.draw_circle(c, r + 1.0, Color(Jeu.FOND, 0.8))
-	d.draw_arc(c, r, 0, TAU, 36, Jeu.BORD, 1.0)
-	d.draw_arc(c, r * 0.5, 0, TAU, 24, Color(Jeu.BORD, 0.5), 1.0)
-	d.draw_rect(Rect2(c - Vector2.ONE, Vector2(3, 3)), Color.WHITE)
 	var points := []
 	if fmod(convoi.temps, 0.24) < 0.16: # missiles qui arrivent
 		for t in surface().tirs.menaces(m):
-			points.append([t.pos, Jeu.ENNEMI, 3])
+			points.append([t.pos, Color.WHITE, 2])
 	for g in convoi.relief.gisements:
 		if g.vu and g.stock > 0.0:
 			points.append([g.pos, Color("9d78f2") if g.filon else Jeu.ACCENT, 1])
 	for k in convoi.relief.caches:
 		if k.pleine:
 			points.append([k.pos, Jeu.VERT, 1])
-	if surface().porteur:
+	if surface().porteur and surface().porteur != m:
 		points.append([surface().porteur.position, Jeu.JOUEUR, 2])
 	for k in surface().camps:
 		if k.vu and k.reste > 0:
-			points.append([k.pos, Jeu.ENNEMI, 2])
+			points.append([k.pos, Jeu.ENNEMI.darkened(0.2), 2])
 	for q in surface().postes:
 		if q.vu or q.centre.distance_to(m.position) < 1500.0:
 			points.append([q.centre, q.couleur() if q.vu else Color("ffa088"), 2])
 		for k in q.cachettes:
 			if q.vu and not k.vide and k.pos.distance_to(m.position) < 400.0:
 				points.append([k.pos, Color("ffe795"), 1])
-	for h in surface().hostiles:
-		if h.position.distance_to(m.position) < portee:
-			points.append([h.position, Jeu.ENNEMI, 1])
 	if surface().balise:
 		points.append([surface().balise.position, Balise.COULEUR, 3])
-	for p in points:
-		var q: Vector3 = (p[0] - m.position).rotated(Vector3.UP, -m.visee - convoi.camera.regard.x)
-		var e := Vector2(q.x, q.z) / portee * r
-		if e.length() > r - 2.0:
-			if p[2] == 1:
-				continue
-			e = e.normalized() * (r - 2.0) # les lieux importants restent au bord
-		d.draw_rect(Rect2((c + e).round() - Vector2.ONE * (p[2] - 1), Vector2.ONE * (p[2] * 2 - 1)), p[1])
-		if p[2] == 3: # la base a son icône
-			Balise.icone(d, (c + e).round(), Color.WHITE)
+	HudRadar.ecran(d, r, Vector2(d.size.x - 40, 40), 34.0, m.visee + convoi.camera.regard.x, points, convoi.temps)
+	var cible := r.tenue() as Hostile
+	var avance := Vector3.INF
+	var portee := 0.0
+	if cible and m.arme_sol and m.outil == Machine.Outil.ARME:
+		var arme := m.arme_sol.arme
+		portee = arme.portee
+		if arme.type == DonneesArme.Type.PROJECTILE:
+			avance = Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(cible), cible.vit, arme, m.vitesse_reelle())
+	HudRadar.marques(d, convoi.camera, r, avance, portee * 1.15, convoi.temps)
 
 func _viser(d: Control, m: Machine, c: Vector2) -> void:
 	var s := surface()
@@ -410,12 +400,14 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 			d.draw_line(c + v * 8.0, c + v * 12.0, Color.WHITE, 1.0)
 	var h := m.arme_sol.cible
 	var arme := m.arme_sol.arme
+	if arme.type == DonneesArme.Type.FAISCEAU:
+		HudVol.jauge_laser(d, c, arme, m.arme_sol.part_charge, m.arme_sol.tient, m.arme_sol.charge(), true)
 	if arme.verrouillage > 0.0:
 		HudMissiles.cone(d, convoi.camera, c, arme)
 		if h and is_instance_valid(h) and h.vivant:
 			HudMissiles.accrochage(d, convoi.camera, arme, TirsSol.centre_de(h), m.arme_sol.verrou, m.arme_sol._voit, convoi.temps)
 		return
-	if h and is_instance_valid(h) and h.vivant and not convoi.camera.is_position_behind(h.position):
+	if h and is_instance_valid(h) and h.vivant and not (m.radar and m.radar.tenue() == h) and not convoi.camera.is_position_behind(h.position):
 		var a := convoi.camera.unproject_position(Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(h), h.vit, m.arme_sol.arme)).round()
 		d.draw_rect(Rect2(a - Vector2(2, 2), Vector2(5, 5)), m.arme_sol.arme.couleur, false, 1.0)
 
@@ -423,7 +415,9 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 func _dessiner_hostiles(d: Control) -> void:
 	var s := surface()
 	for h in s.hostiles:
-		if convoi.camera.is_position_behind(h.position) or h.position.distance_to(convoi.camera.global_position) > 1300.0:
+		if convoi.camera.is_position_behind(h.position) or h.position.distance_to(convoi.camera.global_position) > 1300.0 or not s.connu(h):
+			continue
+		if ordres().conduite and ordres().conduite.radar and ordres().conduite.radar.verrou == h: # le cadre du radar le montre déjà
 			continue
 		var e := _ecran(h.position + Vector3.UP * 5.0)
 		if not Rect2(Vector2.ZERO, d.size).has_point(e):
@@ -447,7 +441,7 @@ func _dessiner_lieux(c: Control, clignote: bool) -> void:
 		if k.vu and k.reste > 0:
 			c.draw_rect(Rect2(_sur_carte(k.pos) - Vector2(2, 2), Vector2(5, 5)), Jeu.ENNEMI, not clignote, 1.0 if clignote else -1.0)
 	for h in surface().hostiles:
-		if h.alerte > 0.0 or h.cible:
+		if (h.alerte > 0.0 or h.cible) and surface().connu(h):
 			c.draw_rect(Rect2(_sur_carte(h.position), Vector2(2, 2)), Jeu.ENNEMI)
 
 ## Les bases des colons : la plus proche est fléchée, avec ses cachettes et la fouille en cours.

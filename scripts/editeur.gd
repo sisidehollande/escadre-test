@@ -219,7 +219,7 @@ func _panneau_gauche() -> void:
 # ------------------------------------------------------------------ catalogue
 ## Rayons du catalogue : titre, aide, genres de pièces (voir donnees_module.gd).
 const RAYONS := [
-	["Postes", "Postes de pilotage, scanners, oxygène", [11, 9, 7]],
+	["Postes", "Postes de pilotage, scanners, radars, oxygène", [11, 9, 24, 25, 7]],
 	["Coques", "Fuselages, nez, pylônes, blindages", [12, 18]],
 	["Ailes", "Plus d'ailes, plus de manœuvre", [13]],
 	["Moteurs", "Moteurs complets, ou à monter : chambre + tuyère, pompes, radiateurs", [0, 14, 15, 16, 17]],
@@ -357,7 +357,7 @@ func _vedette() -> String:
 	var i := plan.module_en(_survol.x, _survol.y) if _survol.x >= 0 and outil == Outil.MODULE else -1
 	return plan.modules[i].id if i >= 0 else ""
 
-const UNITES := {0: "Poussée %d", 2: "Forage %.1f", 3: "Portée %d", 4: "Soute +%d", 5: "Bouclier +%d", 6: "Carburant +%d", 7: "Oxygène +%d", 8: "Places au sol %d", 9: "Portée %d", 10: "Places de pont %d", 11: "Oxygène +%d", 13: "Manœuvre +%d %%", 14: "Poussée %d", 15: "Poussée x%.2f", 17: "Refroidit %.1f", 19: "Furtif %d s", 20: "Drones : %d", 23: "Freinage %d", 21: "Leurres +%d", 22: "Paillettes +%d"}
+const UNITES := {0: "Poussée %d", 2: "Forage %.1f", 3: "Portée %d", 4: "Soute +%d", 5: "Bouclier +%d", 6: "Carburant +%d", 7: "Oxygène +%d", 8: "Places au sol %d", 9: "Portée %d", 10: "Places de pont %d", 11: "Oxygène +%d", 13: "Manœuvre +%d %%", 14: "Poussée %d", 15: "Poussée x%.2f", 17: "Refroidit %.1f", 19: "Furtif %d s", 20: "Drones : %d", 23: "Freinage %d", 24: "Portée +%d", 25: "Écoute +%d %%", 21: "Leurres +%d", 22: "Paillettes +%d"}
 
 func _dessiner_fiche() -> void:
 	_fiche.draw_rect(Rect2(Vector2.ZERO, _fiche.size), Color(Jeu.FOND_CLAIR, 0.8))
@@ -514,7 +514,7 @@ func _rafraichir() -> void:
 
 static func resume(b: Dictionary) -> String:
 	return "Coque %d\nBouclier %d\nVitesse %d\nManiabilité %d\nMasse %d\nSoute %d\nOxygène %d\nCarburant %d\nForage %.1f\nCanons %d  Sol %d  Pont %d" % [b.coque, b.bouclier, b.vitesse, b.virage, b.masse, b.soute, b.oxygene, b.carburant, b.forage, b.canons, b.baies, b.ponts] \
-		+ ("\nCamouflage %d s" % roundi(b.furtif) if b.furtif > 0.0 else "") + ("\nDrones %d" % b.drones.size() if not b.drones.is_empty() else "")
+		+ ("\nCamouflage %d s" % roundi(b.furtif) if b.furtif > 0.0 else "") + "\nRadar %d" % roundi(b.radar / 10.0) + ("\nDrones %d" % b.drones.size() if not b.drones.is_empty() else "")
 
 # ------------------------------------------------------------------ souris et clavier
 func _case(p: Vector2) -> Vector2i:

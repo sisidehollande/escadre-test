@@ -94,13 +94,18 @@ func _touche_aventure(e: InputEvent, ou: int) -> void:
 		"reparer": a.basculer_reparation()
 		"accoster": a.accoster()
 		"atterrir": a.descendre()
-		"payer": a.payer_bandits()
+		"payer":
+			if a.raid_menace > 0.0:
+				a.payer_bandits()
+			else:
+				a.patrouilles.changer_de_camp()
 		"lancer": a.lancer_ou_apponter()
 		"choix_pont": a.choisir_sur_le_pont()
 		"furtif": a.basculer_furtif()
 		"leurres": leurrer(Leurres.Genre.FUSEES)
 		"paillettes": leurrer(Leurres.Genre.PAILLETTES)
 		"drones": a.basculer_drones()
+		"cibler", "radar", "impulsion": a.commander_radar(Touches.action(e, ou))
 		"changer": a.changer_de_vaisseau()
 		"vue":
 			if conduite:

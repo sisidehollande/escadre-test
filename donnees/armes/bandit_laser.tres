@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Laser de bandit"
+type = 4
+modele = "res://modeles/tourelle_rayon.vox"
+taille = 0.8
+bouche = 22.0
+degats = 70.0
+charge = 2.4
+duree = 2.0
+cadence = 11.0
+portee = 430.0
+contre_bouclier = 0.2
+vitesse_rotation = 24.0
+couleur = Color(1, 0.22, 0.2, 1)
+epaisseur = 4.0
+son = "rail"

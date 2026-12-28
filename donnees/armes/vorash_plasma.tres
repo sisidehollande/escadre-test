@@ -17,3 +17,4 @@ couleur = Color(1, 0.42, 0.24, 1)
 longueur = 8.0
 epaisseur = 4.4
 son = "plasma"
+energie = true

@@ -322,6 +322,8 @@ static func d_un_vaisseau(v: Vaisseau, plan: Plan, commun: bool) -> Dictionary:
 	d["chiffres"] = [["Vitesse", _kmh(v.fiche.vitesse * v.bonus_moteur * v.armature.poussee()), Jeu.ENNEMI if abime else Jeu.TEXTE], ["Poussée", _g(acc), Jeu.ENNEMI if abime else Jeu.TEXTE],
 		["Virage", "%d °/s" % roundi(v.fiche.virage * v.armature.agilite())], ["Frein", _g(v.fiche.frein * v.charge) if v.a_des_retrofusees() else "demi-tour"],
 		["Masse", "%d t" % roundi(masse)], ["Cargaison", "+%d t" % roundi(cargaison), Jeu.ACCENT if cargaison > masse * 0.1 else Jeu.TEXTE]]
+	d.chiffres.append(_du_radar(v.fiche.radar_portee, v.armature))
+	d.chiffres.append(["Balaie", "%d°" % roundi(v.fiche.radar_secteur)])
 	if v.fiche.furtivite > 0.0:
 		d.chiffres.append(["Furtif", "%d %%" % roundi(v.camouflage * 100.0)])
 	if v.a_des_retrofusees():
@@ -345,6 +347,8 @@ static func d_un_porteur(p: Porteur, plan: Plan) -> Dictionary:
 		["Virage", "%d °/s" % roundi(rad_to_deg(p.virage_air) * p.armature.agilite())], ["Frein", _g(p.frein_retro * charge * Physique.reglages().retro_dans_l_air) if p.a_des_retrofusees() else "aérofreins"],
 		["Masse", "%d t" % roundi(masse)], ["Cargaison", "+%d t" % roundi(masse / charge - masse)],
 		["Pesanteur", _g(Physique.pesanteur(p.convoi.trajet))], ["Air", "x%s" % str(snappedf(p.convoi.trajet.densite_air, 0.01)).replace(".", ",")]]
+	if p.radar:
+		d.chiffres.append(_du_radar(p.radar.portee, p.armature))
 	d["armes"] = _les_armes(p.armes_vaisseau, p.chargeurs, p.reserve, func(nom: String, n: int) -> int: return _canons_vivants(p.armature, p.armes_vaisseau, nom, n))
 	d["soute"] = _la_soute(int(b.soute))
 	for id: String in Profil.mechas:
@@ -353,6 +357,10 @@ static func d_un_porteur(p: Porteur, plan: Plan) -> Dictionary:
 			if f:
 				d.a_bord.append([f.nom, "x%d" % int(Profil.mechas[id]), Jeu.TEXTE])
 	return d
+
+static func _du_radar(portee: float, a: Armature) -> Array:
+	var part := lerpf(0.35, 1.0, a.rendement("3_radar"))
+	return ["Radar", "en panne" if a.hors_service("3_radar") else str(roundi(portee * part / 10.0)), teinte(a.rendement("3_radar"))]
 
 ## Un mécha, un speeder, un camion : pas d'organes, mais ses réserves et ses armes.
 static func d_une_machine(m: Machine) -> Dictionary:
@@ -365,5 +373,6 @@ static func d_une_machine(m: Machine) -> Dictionary:
 	if m is Speeder:
 		d.barres.append(["Turbo", "%d %%" % roundi(m.turbo * 100.0), m.turbo, Jeu.ACCENT])
 	d["chiffres"] = [["Vitesse", _kmh(m.fiche.vitesse)], ["Masse", "%d t" % roundi(m.fiche.masse)], ["Pesanteur", _g(Physique.pesanteur(m.convoi.trajet))], ["Tenue", "x%s" % str(snappedf(1.0 / maxf(m.fiche.fragilite, 0.1), 0.1)).replace(".", ",")]]
+	d.chiffres.append(["Sonar", str(roundi(m.fiche.sonar / 10.0))])
 	d["armes"] = _les_armes(m.arsenal.map(func(a: ArmeSol) -> DonneesArme: return a.arme), m.chargeurs, null, func(_nom: String, n: int) -> int: return n)
 	return d

@@ -66,6 +66,9 @@ func _touche(t: Tir, avant: Vector3, _i: int) -> bool:
 		return true
 	return false
 
+func _frole(t: Tir) -> bool:
+	return _touchables(t).any(func(c: Node3D) -> bool: return t.pos.distance_to(centre_de(c)) - rayon_de(c) < t.arme.proximite)
+
 func _souffle(t: Tir) -> void:
 	_boum(t.pos, t.arme)
 	for c in _touchables(t).duplicate():

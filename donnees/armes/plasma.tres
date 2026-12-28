@@ -19,3 +19,4 @@ couleur = Color(0.4078, 0.7608, 0.3451, 1)
 son = "plasma"
 taille = 0.62
 chargeur = 150
+energie = true

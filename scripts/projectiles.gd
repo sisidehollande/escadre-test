@@ -126,8 +126,8 @@ func _process(delta: float) -> void:
 		var avant := t.pos
 		t.vit.y -= t.arme.chute * _pesanteur() * delta
 		t.pos += t.vit * delta
-		if t.vie <= 0.0 or _touche(t, avant, i):
-			if t.arme.zone > 0.0 and (t.vie > 0.0 or t.arme.type == DonneesArme.Type.MISSILE or t.arme.chute > 0.0):
+		if t.vie <= 0.0 or t.arme.proximite > 0.0 and t.age > 0.15 and not t.fantome and _frole(t) or _touche(t, avant, i):
+			if t.arme.zone > 0.0 and (t.vie > 0.0 or t.arme.proximite > 0.0 or t.arme.type == DonneesArme.Type.MISSILE or t.arme.chute > 0.0):
 				_souffle(t)
 			elif t.vie <= 0.0 and t.arme.type == DonneesArme.Type.MISSILE:
 				_fx().etincelles(t.pos, t.arme.couleur, 5)
@@ -137,11 +137,17 @@ func _process(delta: float) -> void:
 		i += 1
 	_dessiner()
 
+## Un ennemi à portée d'une grenade : elle éclate.
+func _frole(t: Tir) -> bool:
+	return partie.flottes[1 - t.camp].any(func(v: Vaisseau) -> bool: return t.pos.distance_to(v.position) - v.demi_large < t.arme.proximite)
+
 ## Explosion en zone : les dégâts baissent avec la distance.
 func _souffle(t: Tir) -> void:
 	_boum(t.pos, t.arme)
 	if t.fantome:
 		return
+	if t.arme.coupe == DonneesArme.Coupe.MAGNETIQUE: # elle détraque aussi les missiles qui passent
+		_detraquer(t)
 	for v: Vaisseau in partie.flottes[1 - t.camp].duplicate():
 		var d := t.pos.distance_to(v.position) - v.demi_large
 		if d < t.arme.zone and not v in t.deja:
@@ -149,12 +155,26 @@ func _souffle(t: Tir) -> void:
 
 func _boum(p: Vector3, arme: DonneesArme) -> void:
 	var fx := _fx()
+	if arme.coupe != DonneesArme.Coupe.RIEN: # une impulsion, pas une boule de feu
+		fx.onde(p, arme.zone * 1.3, arme.couleur)
+		fx.onde(p, arme.zone * 0.8, Color.WHITE)
+		for i in 5:
+			fx.arc(p, p + Effets._hasard() * arme.zone * randf_range(0.5, 0.95), arme.couleur, 1.4)
+		fx.eclair(p, arme.couleur, 3.5, arme.zone * 4.0, 0.25)
+		Sons.jouer_ici("impulsion", p, 0.7)
+		return
 	fx.onde(p, arme.zone * 1.2, arme.couleur)
 	fx.etincelles(p, arme.couleur, int(clampf(arme.zone * 0.5, 6, 24)), arme.zone * 2.4, 0.5, 2.6)
 	fx.etincelles(p, Color("ffe795"), int(clampf(arme.zone * 0.25, 3, 12)), arme.zone * 1.6, 0.35, 2.0)
 	if arme.zone > 24.0:
 		fx.eclair(p, arme.couleur, 3.0, arme.zone * 4.0, 0.2)
 	Sons.jouer_ici("explosion", p, clampf(arme.zone / 45.0, 0.25, 0.9))
+
+## L'impulsion magnétique affole les missiles ennemis : ils perdent leur cible.
+func _detraquer(t: Tir) -> void:
+	for m in tirs:
+		if m != t and m.camp != t.camp and m.arme.type == DonneesArme.Type.MISSILE and not m.fantome and m.pos.distance_to(t.pos) < t.arme.zone * 1.8:
+			perdre(m)
 
 func _chercher(t: Tir) -> Node3D:
 	return partie.plus_proche(t.pos, 1 - t.camp, 350.0)

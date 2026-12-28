@@ -101,7 +101,13 @@ var chargeurs: Chargeurs       ## munitions ; null = sans limite (ennemis, modes
 var reserve: Leurres.Reserve   ## leurres thermiques et paillettes
 ## Missiles tenus à la main : nom de l'arme -> {cible, part}. part = 1 : verrouillé, on peut tirer.
 var verrous := {}
+var radar: Radar              ## l'écran du pilote, null pour les autres
+var veilles := {}             ## autres joueurs dont le radar nous balaie : numéro -> [instant, il nous tient]
 var radar_sur_nous := 0.0      ## secondes restantes : un radar ennemi nous tient
+var faction := ""             ## « 1_givre », « 2_moisson », ou vide : un vaisseau de patrouille
+var epargne := false          ## il ne se bat pas contre le joueur, et nos tourelles ne le prennent pas pour cible
+var _signaler_coupure := 0    ## vient d'être touché par une charge ionique (1) ou magnétique (2)
+var rayon_sur_nous := 0.0     ## secondes restantes : un gros laser se charge en nous visant
 var _dit_verrou := 0.0
 var _repos_choc := 0.0
 var _vu_la := Vector3.ZERO    ## dernière position connue de sa cible
@@ -498,10 +504,15 @@ func _accrocher(delta: float) -> void:
 		vus[a.nom] = true
 		var v: Dictionary = verrous.get_or_add(a.nom, {"cible": null, "part": 0.0, "voit": true, "t": 0.0})
 		var portee := t.portee_manuelle()
+		var tenue := cible_radar() if a.guidage in [DonneesArme.Guidage.RADAR, DonneesArme.Guidage.LOURD] else null # le missile prend la cible du radar
+		if tenue and v.cible != tenue and _dans_le_cone(tenue, oeil, dir, a.cone * 2.0, portee * 1.15):
+			v.cible = tenue
+			v.part = 0.0
+			v.t = 0.0
 		if not is_instance_valid(v.cible) or not v.cible.vivant:
 			v.cible = null
 			v.part = 0.0
-		if v.cible and not _dans_le_cone(v.cible, oeil, dir, a.cone * (Leurres.reglages().souplesse if v.part >= 1.0 else 1.25), portee * 1.15):
+		if v.cible and not _dans_le_cone(v.cible, oeil, dir, a.cone * (2.2 if v.cible == tenue else 1.0) * (Leurres.reglages().souplesse if v.part >= 1.0 else 1.25), portee * 1.15):
 			v.cible = null
 			v.part = 0.0
 		if v.cible == null:
@@ -521,7 +532,7 @@ func _accrocher(delta: float) -> void:
 			v.voit = partie.voit(position, v.cible.position)
 		var k := Autodirecteur.accroche(a, position, v.cible) if v.voit else 0.0
 		var avant_: float = v.part
-		v.part = clampf(v.part + (delta / a.verrouillage * k if k > 0.0 else -delta * 1.6), 0.0, 1.0)
+		v.part = clampf(v.part + (delta / a.verrouillage * k * (Radar.reglages().aide_missile if v.cible == tenue else 1.0) if k > 0.0 else -delta * 1.6), 0.0, 1.0)
 		if armes_en_main == a.nom or armes_en_main == "":
 			if v.part >= 1.0 and avant_ < 1.0:
 				Sons.jouer("verrou", 0.8)
@@ -536,6 +547,16 @@ func _dans_le_cone(e: Vaisseau, oeil: Vector3, dir: Vector3, cone: float, portee
 func cible_verrouillee(a: DonneesArme) -> Vaisseau:
 	var v: Dictionary = verrous.get(a.nom, {})
 	return v.cible if not v.is_empty() and v.part >= 1.0 and is_instance_valid(v.cible) else null
+
+## Son radar est-il allumé ? On l'entend alors de loin.
+func emet_radar() -> bool:
+	if jumeau:
+		return jumeau.radar if not jumeau.pnj else fiche.radar_allume
+	return radar.mode == Radar.Mode.VEILLE if radar else fiche.radar_allume and camp == ENNEMI
+
+## La cible que tient le radar, ou null.
+func cible_radar() -> Vaisseau:
+	return radar.tenue() as Vaisseau if radar else null
 
 ## Le radar de bord suit-il encore cette cible ?
 func tient(a: DonneesArme, c: Node3D) -> bool:
@@ -623,6 +644,8 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 	couper_furtif()
 	if arme and arme.ionisation > 0.0:
 		ionise = maxf(ionise, arme.ionisation)
+	if arme and arme.coupure > 0.0:
+		couper_armes(arme, ou)
 	if arme and arme.brulure > 0.0 and bouclier <= 0.0:
 		feu = 3.0
 		_feu_dps = maxf(_feu_dps, arme.brulure) if feu > 0.0 else arme.brulure
@@ -636,6 +659,8 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 			return
 		d = -bouclier
 		bouclier = 0.0
+		if arme and arme.type == DonneesArme.Type.FAISCEAU: # même en cédant, le bouclier arrête le rayon
+			d = 0.0
 		if camp == JOUEUR:
 			Sons.jouer_ici("bouclier_perdu", position, 0.8)
 	d *= arme.contre_coque if arme else 1.0
@@ -657,7 +682,26 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 	if coque <= 0.0:
 		_mourir()
 	elif role == Role.GARDE and ordre != Ordre.ATTAQUER: # on ne se laisse pas tirer dessus sans réagir
-		attaquer(partie.plus_proche(position, 1 - camp, 1200.0))
+		attaquer(partie.plus_proche(position, 1 - camp, 1200.0, self))
+
+## Charge ionique ou magnétique : les armes qui la craignent se taisent, près de l'impact. Un géant n'en perd qu'une partie.
+func couper_armes(arme: DonneesArme, ou: Vector3) -> void:
+	var duree := arme.coupure * (0.5 if bouclier > 0.0 else 1.0)
+	var pris := false
+	for t in tourelles:
+		if t.arme.craint(arme.coupe) and t.global_position.distance_to(ou) < maxf(arme.zone, 20.0) * 2.0:
+			pris = t.couper_arme(duree) or pris
+	if pris:
+		_signaler_coupure = arme.coupe
+		partie.effets.arc(ou, position + Effets._hasard() * demi_large, arme.couleur, 1.6)
+
+## Secondes avant que cette arme retire, si tous ses canons sont coupés. 0 : il en reste au moins un.
+func coupure_de(nom: String) -> float:
+	var reste := INF
+	for t in tourelles:
+		if t.arme.nom == nom or nom == "":
+			reste = minf(reste, maxf(t.coupee, 0.0))
+	return reste if reste != INF else 0.0
 
 ## Tout est réparé et rechargé, entre deux vagues.
 func remettre_a_neuf() -> void:
@@ -776,6 +820,7 @@ func _suivre_jumeau(delta: float) -> void:
 	point_tir = e.tir
 	boost = 0.2 if e.drapeaux & Jumeau.Drapeau.TURBO else 0.0
 	pacifique = e.drapeaux & Jumeau.Drapeau.PACIFIQUE != 0
+	jumeau.radar = e.drapeaux & Jumeau.Drapeau.RADAR != 0
 	ionise = 0.2 if e.drapeaux & Jumeau.Drapeau.IONISE else 0.0
 	coque = maxf(e.coque * coque_max, 0.1)
 	bouclier_max = _boucliers
@@ -860,6 +905,7 @@ func _process(delta: float) -> void:
 		return
 	_repos_choc = maxf(_repos_choc - delta, 0.0)
 	radar_sur_nous = maxf(radar_sur_nous - delta, 0.0)
+	rayon_sur_nous = maxf(rayon_sur_nous - delta, 0.0)
 	reserve.avancer(delta)
 	_accrocher(delta)
 	if fiche.furtivite > 0.0:
@@ -936,15 +982,17 @@ func _reflechir_joueur() -> void:
 	if _riposte and ordre == Ordre.ATTAQUER and position.distance_to(poste) > 480.0:
 		aller(poste)
 	elif ordre == Ordre.AUCUN:
-		var v := partie.plus_proche(position, ENNEMI, 420.0)
+		var v := partie.plus_proche(position, ENNEMI, 420.0, self)
 		if v:
 			attaquer(v, true)
 
 func _reflechir_ennemi() -> void:
 	if pacifique:
 		return
-	var v := partie.plus_proche(position, JOUEUR, fiche.capteurs)
-	if v:
+	var v := partie.plus_proche(position, JOUEUR, fiche.capteurs * 1.6, self)
+	if v and ordre != Ordre.ATTAQUER and v.position.distance_to(position) > fiche.capteurs * Radar.signature(v): # moteur coupé et radar éteint, on passe plus près sans être vu
+		v = null
+	if v and v.position.distance_to(position) < fiche.capteurs * maxf(Radar.signature(v), 1.0):
 		if ordre != Ordre.ATTAQUER or position.distance_to(cible.position) > position.distance_to(v.position) * 1.5:
 			attaquer(v, true)
 		if fiche.capacite != DonneesVaisseau.Capacite.AUCUNE and capacite_prete() and v.position.distance_to(position) < 650.0:

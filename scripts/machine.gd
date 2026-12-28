@@ -33,6 +33,7 @@ var modele: LecteurVox.Modele
 
 # conduite directe par le joueur (touche V)
 var conduit := false
+var radar: RadarSol            ## radar du vaisseau, sonar des autres (voir radar_sol.gd)
 var manette := Vector2.ZERO  ## x = côté, y = avant
 var visee := 0.0             ## direction regardée, dans le monde
 var visee_haut := 0.0

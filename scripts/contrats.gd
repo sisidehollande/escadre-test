@@ -89,7 +89,7 @@ static func _composer(id: String, habitat: String, rng: RandomNumberGenerator, c
 		n = maxi(roundi(n * 10.0 / maxf(Profil.ressource(cible).prix, 10.0)), 2)
 	var ecrire := func(t: String) -> String: return t.replace("{n}", str(n)).replace("{cible}", nom)
 	return {"cle": cle, "fiche": id, "habitat": habitat, "cible": cible, "n": n, "fait": 0, "titre": ecrire.call(f.titre), "texte": ecrire.call(f.texte),
-		"prime": roundi((f.prime + n * unite) * (1.0 + 0.08 * rang(habitat)) / 5.0) * 5}
+		"prime": roundi((f.prime + n * unite) * (1.0 + 0.08 * rang(habitat)) * Factions.faveur(habitat) / 5.0) * 5}
 
 ## Pourquoi on ne peut pas accepter. Chaîne vide = c'est bon.
 static func refus(c: Dictionary) -> String:
@@ -110,6 +110,7 @@ static func accepter(c: Dictionary) -> bool:
 static func abandonner(c: Dictionary) -> void:
 	Profil.contrats.erase(c)
 	Profil.reputation[c.habitat] = maxi(int(Profil.reputation.get(c.habitat, 0)) - 1, 0)
+	Factions.bouger(Factions.du_comptoir(c.habitat), -2)
 	Profil.change.emit()
 
 static func passagers() -> int:
@@ -151,11 +152,12 @@ static func _payer(c: Dictionary) -> String:
 	Profil.credits += int(c.prime)
 	var avant := rang(c.habitat)
 	Profil.reputation[c.habitat] = int(Profil.reputation.get(c.habitat, 0)) + fiche(c).reputation
+	var camp := Factions.servir(Factions.du_comptoir(c.habitat), 3 * fiche(c).reputation) if Factions.du_comptoir(c.habitat) != "" else ""
 	Profil.change.emit()
 	var t := "Contrat rempli : %s, +%d cr" % [c.titre, c.prime]
 	if rang(c.habitat) > avant:
 		t += ". %s te tient pour : %s" % [Profil.comptoirs()[c.habitat].nom, nom_rang(c.habitat).to_lower()]
-	return t
+	return t + (". " + camp if camp != "" else "")
 
 ## Une ligne courte pour le suivi à l'écran.
 static func suivi(c: Dictionary) -> String:

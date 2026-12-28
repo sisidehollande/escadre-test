@@ -16,3 +16,7 @@ vitesse = 0.85
 virage = 0.8
 degats = 1.5
 encombrement = 2
+radar = 1.0
+radar_secteur = 160.0
+radar_tour = 2.0
+radar_ecoute = 1.0

@@ -716,6 +716,41 @@ static func anticiper(de: Vector3, but: Vector3, vitesse: Vector3, arme: Donnees
 	return but + vitesse * t + Vector3.UP * 0.5 * arme.chute * Physique.pesanteur(Physique.monde) * t * t
 
 ## Point visé par le joueur : l'hostile près du viseur, sinon le relief.
+## Le radar ou le sonar de la machine que l'on conduit.
+func _tenir_radar(delta: float) -> void:
+	var m := commandes.conduite
+	if m == null or not is_instance_valid(m) or not m.vivant or en_transit:
+		return
+	if m.radar == null:
+		m.radar = RadarSol.de_machine(m)
+	m.radar.avancer(delta)
+
+func commander_radar(quoi: String) -> void:
+	var m := commandes.conduite
+	if m == null or m.radar == null or en_transit:
+		return
+	var r := m.radar
+	var fait := false
+	match quoi:
+		"cibler":
+			fait = r.cibler(camera.oeil_visee(), camera.direction_visee())
+		"radar":
+			fait = r.changer_de_mode()
+			if fait:
+				message.emit("Radar allumé" if r.mode == Radar.Mode.VEILLE else "Radar éteint : écoute silencieuse", Jeu.JOUEUR)
+		"impulsion":
+			fait = r.emettre()
+			if fait and m.fiche.capacite == DonneesMachine.Capacite.SONAR and m.capacite_prete(): # son sonar trouve aussi le minerai
+				m.utiliser_capacite()
+	Sons.jouer("clic" if fait else "refus", 0.6)
+	if not fait and r.en_panne():
+		message.emit("Radar en panne", Jeu.ENNEMI)
+
+## Le voit-on, à l'œil, au radar ou au sonar ?
+func connu(h: Hostile) -> bool:
+	var m := commandes.conduite
+	return m == null or not is_instance_valid(m) or m.radar == null or m.radar.connait(h)
+
 func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 	var oeil := camera.oeil_visee()
 	var dir := camera.direction_visee()
@@ -727,6 +762,11 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 		if d.length() < arme.portee + devant and d.dot(dir) > devant and d.normalized().dot(dir) > ecart:
 			ecart = d.normalized().dot(dir)
 			mieux = h
+	var tenue := m.radar.tenue() as Hostile if m.radar else null # verrouillée : la viser, ou viser son point d'avance, suffit
+	if tenue and TirsSol.centre_de(tenue).distance_to(de) < arme.portee:
+		var aide := deg_to_rad(Radar.reglages().aide_canon)
+		if dir.angle_to(TirsSol.centre_de(tenue) - oeil) < aide or dir.angle_to(anticiper(de, TirsSol.centre_de(tenue), tenue.vit, arme, m.vitesse_reelle()) - oeil) < aide:
+			mieux = tenue
 	if m.arme_sol:
 		m.arme_sol.cible = mieux
 	if mieux:
@@ -760,6 +800,29 @@ func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 		h.encaisser(arme.degats, arme, TirsSol.centre_de(h))
 	effets.rayon(a, fin, arme.couleur, arme.epaisseur, 0.35)
 	effets.etincelles(fin, arme.couleur, 6, 60.0, 0.4, 2.0)
+
+## Gros laser : brûle tout ce qu'il traverse pendant « secondes » (0 : on cherche seulement où il s'arrête). Renvoie son bout.
+func bruler_au_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, secondes: float) -> Vector3:
+	var fin := a + dir * arme.portee
+	for i in range(1, int(arme.portee / 6.0)):
+		var q := a + dir * i * 6.0
+		if q.y < relief.hauteur(q.x, q.z):
+			fin = q
+			break
+	var long := a.distance_to(fin)
+	var l := []
+	for h in hostiles:
+		var c := TirsSol.centre_de(h)
+		var t := (c - a).dot(dir)
+		if h.vivant and t > 0.0 and t < long and (a + dir * t).distance_to(c) < h.rayon + arme.epaisseur * 0.7:
+			l.append([t, h])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for k in mini(l.size(), arme.perce + 1):
+		if k == arme.perce:
+			fin = a + dir * l[k][0]
+		if secondes > 0.0:
+			l[k][1].encaisser(arme.degats * secondes, arme, TirsSol.centre_de(l[k][1]))
+	return fin
 
 func tirer_arc(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 	var touches: Array[Hostile] = []
@@ -1216,6 +1279,7 @@ var consignes := ConsignesSol.new(self)
 func _process(delta: float) -> void:
 	super(delta)
 	_surveiller_limite(delta)
+	_tenir_radar(delta)
 	consignes.avancer(delta)
 	for m in machines:
 		if m.atelier > 0.0: # l'atelier des machines soigne aussi les bâtiments

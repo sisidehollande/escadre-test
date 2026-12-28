@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Antenne d'écoute"
+description = "Radar éteint, entend les moteurs et les radars de bien plus loin."
+genre = 25
+valeur = 60.0
+masse = 2.0
+prix = 300
+dessin = Array[String](["P.6.P", "PA6AP", ".A@A."])
+hauteurs = Array[String](["40304", "32323", "01210"])

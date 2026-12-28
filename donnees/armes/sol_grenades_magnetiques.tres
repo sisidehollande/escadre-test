@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Grenades magnétiques"
+description = "Tir en cloche. L'impulsion bloque les armes à feu et les tourelles pendant six secondes."
+prix = 520
+modele = "res://modeles/arme_magnetique.vox"
+degats = 14.0
+cadence = 2.4
+portee = 340.0
+zone = 54.0
+vitesse_projectile = 280.0
+chute = 1.0
+proximite = 10.0
+coupe = 2
+coupure = 6.0
+longueur = 4.0
+epaisseur = 4.5
+couleur = Color(1, 0.62, 0.2, 1)
+son = "canon_lourd"
+chargeur = 30

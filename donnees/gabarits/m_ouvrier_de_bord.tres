@@ -16,3 +16,7 @@ vitesse = 0.95
 virage = 0.95
 soute = 1.5
 encombrement = 2
+radar = 0.75
+radar_secteur = 360.0
+radar_tour = 4.0
+radar_ecoute = 1.0

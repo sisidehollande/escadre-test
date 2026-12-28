@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 nom = "Lance solaire"
-description = "Un rayon qui traverse tout sur son passage. Lente à pointer, longue à recharger."
+description = "Trois secondes de charge, puis un rayon énorme qui coupe un vaisseau en deux. Seul un bouclier levé l'arrête."
 arme = ExtResource("2")
 genre = 1
 valeur = 0.0

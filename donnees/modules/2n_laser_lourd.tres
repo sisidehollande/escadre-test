@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/laser_lourd.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Laser lourd"
+description = "Deux secondes de charge, puis un gros rayon continu. Les boucliers l'arrêtent."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 24.0
+prix = 2300
+dessin = Array[String]([".2222222.", "233333332", "23r444r32", "234444432", "2344T4432", "234444432", "23r444r32", "233333332", ".2r222r2."])
+hauteurs = Array[String](["011111110", "122222221", "122333221", "123333321", "123333321", "123333321", "122333221", "122222221", "011111110"])

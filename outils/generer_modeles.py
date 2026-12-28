@@ -810,6 +810,25 @@ def armement():
     sauver("arme_rail", V)
 
 
+def lasers():
+    """Gros lasers qui chargent : un canon entouré de bobines."""
+    V = vide(13, 26, 11); boite(V, (0, 4), (1, 9), (0, 5), C["g3"]); boite(V, (0, 3), (1, 8), (5, 7), C["g5"]); boite(V, (0, 3), (8, 22), (2, 6), C["g4"])
+    for y in (10, 14, 18): boite(V, (0, 5), (y, y + 2), (1, 7), C["g2"]); boite(V, (0, 5), (y, y + 1), (3, 5), C["L_rouge"])
+    boite(V, (0, 2), (21, 25), (3, 5), C["L_rouge"]); boite(V, (2, 4), (21, 24), (2, 6), C["g1"]); sauver("arme_rayon", V)
+    V = vide(21, 36, 15); boite(V, (0, 8), (1, 14), (0, 6), C["g3"]); boite(V, (0, 7), (2, 13), (6, 9), C["g5"]); boite(V, (0, 2), (3, 12), (9, 11), C["L_violet"] if "L_violet" in C else C["L_cyan"])
+    boite(V, (0, 4), (13, 31), (2, 8), C["g4"]); boite(V, (8, 9), (4, 11), (2, 5), C["o2"])
+    for y in (15, 20, 25): boite(V, (0, 7), (y, y + 3), (1, 9), C["g2"]); boite(V, (0, 7), (y + 1, y + 2), (3, 7), C["L_violet"] if "L_violet" in C else C["L_cyan"])
+    boite(V, (2, 5), (30, 34), (2, 8), C["g1"]); boite(V, (0, 2), (30, 35), (4, 6), C["L_violet"] if "L_violet" in C else C["L_cyan"]); sauver("tourelle_rayon", V)
+
+def impulsions():
+    """Lance-roquettes ionique et lance-grenades magnétique."""
+    V = vide(13, 15, 10); boite(V, (0, 3), (1, 6), (0, 2), C["g2"]); boite(V, (0, 5), (1, 12), (2, 8), C["g5"]); boite(V, (0, 5), (4, 5), (2, 8), C["b2"]); boite(V, (0, 5), (8, 9), (2, 8), C["b2"])
+    for x in (1, 3):
+        for z in (3, 6): boite(V, (x, x + 1), (11, 14), (z, z + 1), C["L_cyan"])
+    sauver("arme_impulsion_roquettes", V)
+    V = vide(11, 17, 11); boite(V, (0, 3), (1, 6), (0, 2), C["g2"]); boite(V, (0, 3), (1, 13), (2, 7), C["g3"]); boite(V, (0, 5), (4, 6), (1, 9), C["o2"]); boite(V, (0, 5), (8, 10), (1, 9), C["o2"])
+    boite(V, (0, 4), (12, 15), (2, 8), C["g1"]); boite(V, (0, 2), (13, 16), (4, 6), C["L_orange"]); boite(V, (0, 2), (2, 11), (7, 8), C["L_orange"]); sauver("arme_magnetique", V)
+
 def tourelles_geantes():
     V = vide(29, 44, 15)                                       # triple canon du vaisseau colossal
     boite(V, (0, 13), (3, 20), (0, 7), C["g3"]); boite(V, (0, 11), (1, 20), (2, 9), C["g4"]); boite(V, (0, 9), (3, 18), (9, 11), C["g5"]); boite(V, (0, 4), (4, 9), (11, 13), C["g2"]); boite(V, (0, 3), (8, 9), (11, 13), C["L_orange"])
@@ -1027,5 +1046,5 @@ if __name__ == "__main__":
     tracteur(); citerne(); cargo(); roue(); centrale(); avant_poste(); cache(); glaces()
     generateur(); foreuse(); relais(); abri(); plateforme(); gisement()
     entrepot(); raffinerie(); garage(); tourelle_base(); centrale_cristal()
-    mechas(); decors(); hangar(); jetons(); recolte(); speeders(); drones(); tourelles_geantes(); armement(); bandits_sol()
+    mechas(); decors(); hangar(); jetons(); recolte(); speeders(); drones(); tourelles_geantes(); lasers(); impulsions(); armement(); bandits_sol()
     habitat_anneau(); habitat_cylindre(); caravane(); postes(); faune()

@@ -106,6 +106,9 @@ func _entree_conduite(e: InputEvent) -> void:
 				Sons.jouer("refus", 0.5)
 		"precedente", "suivante":
 			conduite.outil_suivant(-1 if Touches.action(e, Touches.MACHINE) == "precedente" else 1)
+		"cibler", "radar", "impulsion":
+			if convoi is Surface:
+				(convoi as Surface).commander_radar(Touches.action(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE))
 		"vue":
 			rendre_commandes()
 		"turbo":

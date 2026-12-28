@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Laser de siège"
+description = "Se charge une seconde, puis tient un gros rayon qui brûle tout ce qu'il balaie."
+prix = 860
+type = 4
+modele = "res://modeles/arme_rayon.vox"
+degats = 95.0
+charge = 0.9
+duree = 1.6
+cadence = 3.6
+portee = 420.0
+perce = 2
+vitesse_rotation = 90.0
+couleur = Color(1, 0.22, 0.2, 1)
+epaisseur = 3.4
+son = "rail"

@@ -20,3 +20,7 @@ bouclier = 1.5
 capteurs = 1.6
 autonomie = 2.0
 encombrement = 0
+radar = 1.3
+radar_secteur = 360.0
+radar_tour = 2.4
+radar_ecoute = 1.5

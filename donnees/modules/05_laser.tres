@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 nom = "Laser"
-description = "Fait fondre les boucliers."
+description = "Rapide et précis, il abat les missiles. Les boucliers le freinent."
 genre = 1
 valeur = 0.0
 masse = 6.0

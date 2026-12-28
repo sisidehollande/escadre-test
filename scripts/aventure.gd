@@ -47,6 +47,7 @@ var alerte_eruption := 0.0
 var a_l_abri := true
 var raid_menace := 0.0                ## temps laissé par les bandits pour payer
 var consignes := ConsignesVol.new(self) ## ordres de la roue
+var patrouilles := Patrouilles.new(self) ## les deux factions
 var limite := Limite.new()            ## compte à rebours quand on sort du secteur
 var _attente := 2.4                   ## temps laissé pour voir l'explosion
 var _cause := ""                      ## ce qui a détruit le vaisseau, si ce n'est ni un tir ni l'asphyxie
@@ -783,6 +784,7 @@ func _process(delta: float) -> void:
 		_detecter()
 		if not en_descente and not fini and is_instance_valid(vaisseau):
 			_escorter()
+	_tenir_radar(delta)
 	terrain.suivre_camera(camera.centre)
 	if arene:
 		_tenir_arene(delta)
@@ -816,6 +818,10 @@ func _process(delta: float) -> void:
 		return
 	_suivre_evenements(delta)
 	_suivre_raid(delta)
+	patrouilles.avancer(delta)
+	if vaisseau._signaler_coupure > 0:
+		message.emit("Charge ionique : armes à énergie coupées" if vaisseau._signaler_coupure == DonneesArme.Coupe.IONIQUE else "Impulsion magnétique : canons et missiles bloqués", Jeu.ENNEMI)
+		vaisseau._signaler_coupure = 0
 
 # ------------------------------------------------------------------ planètes et croisière
 var _entree_prete := true ## faux tant qu'on n'a pas repris de l'altitude après un séjour au sol
@@ -1047,6 +1053,38 @@ func outil_en_panne() -> String:
 const PORTEE_DRONES := 900.0
 var _clic_drones := false
 
+## Le radar de bord suit le vaisseau que l'on pilote.
+func _tenir_radar(delta: float) -> void:
+	if not is_instance_valid(vaisseau) or not vaisseau.vivant or en_descente:
+		return
+	if vaisseau.radar == null:
+		vaisseau.radar = Radar.de(vaisseau)
+	for v: Vaisseau in en_vol.values(): # un seul écran, celui du pilote
+		if v != vaisseau:
+			v.radar = null
+	vaisseau.radar.avancer(delta)
+
+## Touches du radar : « cibler », « radar » ou « impulsion ».
+func commander_radar(quoi: String) -> void:
+	if not is_instance_valid(vaisseau) or fini or en_descente or vaisseau.radar == null:
+		return
+	var r := vaisseau.radar
+	var fait := false
+	match quoi:
+		"cibler":
+			fait = r.cibler(camera.oeil_visee(), camera.direction_visee())
+			if fait and r.verrou:
+				conseil("verrou", "Cible prise : tire dans le rond vert")
+		"radar":
+			fait = r.changer_de_mode()
+			if fait:
+				message.emit("Radar allumé" if r.mode == Radar.Mode.VEILLE else "Radar éteint : écoute silencieuse", Jeu.JOUEUR)
+		"impulsion":
+			fait = r.emettre()
+	Sons.jouer("clic" if fait else "refus", 0.6)
+	if not fait and r.en_panne():
+		message.emit("Radar en panne", Jeu.ENNEMI)
+
 ## Ennemi placé près du viseur, ou null.
 func ennemi_vise(oeil: Vector3, dir: Vector3) -> Vaisseau:
 	var mieux: Vaisseau = null
@@ -1056,7 +1094,15 @@ func ennemi_vise(oeil: Vector3, dir: Vector3) -> Vaisseau:
 		if e.repere and d.length() < PORTEE_DRONES + 200.0 and d.normalized().dot(dir) > ecart:
 			ecart = d.normalized().dot(dir)
 			mieux = e
+	if mieux == null and is_instance_valid(vaisseau) and vaisseau.cible_radar(): # à défaut, celui que tient le radar
+		var c := vaisseau.cible_radar()
+		if c.repere and c.position.distance_to(oeil) < PORTEE_DRONES + 200.0:
+			return c
 	return mieux
+
+## Le voit-on, à l'œil, au radar ou par un allié ?
+func connu(v: Vaisseau) -> bool:
+	return vaisseau.radar == null or vaisseau.radar.connait(v) if is_instance_valid(vaisseau) else true
 
 ## Touche X.
 func basculer_furtif() -> void:
@@ -1286,7 +1332,7 @@ func _suivre_raid(delta: float) -> void:
 		if _oubli > OUBLI_BANDITS:
 			_oubli = 0.0
 			_disperser_bandits()
-			message.emit("Les bandits ont perdu ta trace", Jeu.VERT)
+			message.emit("Ils ont perdu ta trace", Jeu.VERT)
 			return
 	else:
 		_oubli = 0.0
@@ -1295,7 +1341,7 @@ func _suivre_raid(delta: float) -> void:
 		if raid_menace <= 0.0:
 			_attaquer_joueur()
 		return
-	if not _bandits.is_empty() or evenement != Evenement.CALME or alerte_eruption > 0.0:
+	if not _bandits.is_empty() or evenement != Evenement.CALME or alerte_eruption > 0.0 or patrouilles.combat:
 		return
 	if not comptoir_proche().is_empty() or flotte_invisible(): # personne ne rançonne un vaisseau qu'il ne voit pas
 		return
@@ -1340,6 +1386,7 @@ var _oubli := 0.0
 func _disperser_bandits() -> void:
 	raid_menace = 0.0
 	for b in _bandits:
+		patrouilles.adverse.erase(b)
 		effets.rayon(b.position, b.position + b.avant() * 900.0, Vaisseau.COULEUR_MOTEUR[1], 6.0, 0.5)
 		flottes[1].erase(b)
 		b.queue_free()
@@ -1363,9 +1410,16 @@ func _detecter() -> void:
 			b.repere = true
 	for v in amis:
 		v.repere = true
+	if is_instance_valid(vaisseau) and vaisseau.radar:
+		for n: Variant in vaisseau.radar.contacts:
+			if is_instance_valid(n):
+				n.repere = true
 
 func _sur_destruction(v: Vaisseau) -> void:
 	flottes[v.camp].erase(v)
+	if v.faction != "":
+		patrouilles.detruit(v)
+		return
 	if v.camp == Vaisseau.JOUEUR:
 		_perdre(v)
 		return
@@ -1474,7 +1528,7 @@ func accoster() -> void:
 		Sons.jouer("refus")
 		return
 	if not _bandits.is_empty():
-		message.emit("Impossible d'accoster avec des bandits aux trousses", Jeu.ENNEMI)
+		message.emit("Impossible d'accoster avec des ennemis aux trousses", Jeu.ENNEMI)
 		Sons.jouer("refus")
 		return
 	commandes.rendre_commandes()
@@ -1502,7 +1556,7 @@ func refus_descente(v: Vaisseau) -> String:
 	if arene:
 		return "Pas pendant une rencontre"
 	if not _bandits.is_empty():
-		return "Pas avec des bandits aux trousses"
+		return "Pas avec des ennemis aux trousses"
 	if terrain.planete_sous(v.position).is_empty():
 		return "Approche-toi d'une planète"
 	return refus_vaisseau(v, terrain.planete_sous(v.position).fiche)

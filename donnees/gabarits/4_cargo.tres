@@ -17,3 +17,7 @@ virage = 0.7
 degats = 0.8
 soute = 1.5
 encombrement = 0
+radar = 0.9
+radar_secteur = 360.0
+radar_tour = 4.0
+radar_ecoute = 1.0

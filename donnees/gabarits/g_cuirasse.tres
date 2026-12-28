@@ -20,3 +20,7 @@ soute = 0.6
 se_pose = false
 orbite_seulement = true
 encombrement = 0
+radar = 0.95
+radar_secteur = 360.0
+radar_tour = 2.8
+radar_ecoute = 1.0

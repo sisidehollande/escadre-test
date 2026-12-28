@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesFaction" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_faction.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/grenades_magnetiques.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "La Moisson"
+de = "de la Moisson"
+devise = "Qui sème commande."
+description = "Les mois chauds. Des serres, des vignes et de vieilles fortunes, qui nourrissent les autres et font payer le prix. Ses grenades magnétiques bloquent les canons."
+couleur = Color(0.96, 0.64, 0.26, 1)
+embleme = Array[String](["....#....", "..#.#.#..", "..#.#.#..", "...###...", "#...#...#", ".#..#..#.", "..#.#.#..", "...###...", "....#...."])
+habitats = Array[String](["3_relais_messidor", "4_arche_vendemiaire"])
+planetes = Array[String](["2_thermidor", "3_floreal"])
+vaisseaux = Array[String](["8_cyclone", "q_lynx", "3_faucon", "k_murene"])
+arme = ExtResource("2")
+livree = Array[int]([23, 24, 25])

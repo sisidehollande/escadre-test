@@ -14,6 +14,11 @@ var _entre_coups := 0.0
 var _recherche := 0.0
 var _verrou := 0.0            ## missile : accrochage en cours, de 0 à 1
 var _voit := true
+var part_charge := 0.0        ## faisceau : charge, de 0 à 1
+var tient := 0.0              ## faisceau : secondes de rayon restantes
+var _a_bruler := 0.0          ## faisceau : temps pas encore compté en dégâts
+var coupee := 0.0             ## secondes restantes : une charge ionique ou magnétique l'a fait taire
+var _repit := 0.0             ## elle ne peut pas être coupée de nouveau tout de suite
 var _suivi: Node3D            ## cible que l'on est en train d'accrocher
 
 func installer(a: DonneesArme, v: Vaisseau, matiere: Material) -> void:
@@ -36,6 +41,31 @@ func portee_manuelle() -> float:
 	return portee() * CameraTactique.pilotage().portee_manuelle
 
 func actualiser(delta: float) -> void:
+	var avant := part_charge + tient
+	_agir(delta)
+	if arme.type == DonneesArme.Type.FAISCEAU and avant > 0.0 and part_charge + tient == avant: # plus personne ne s'en occupe : il s'éteint
+		_couper(delta)
+
+func couper_arme(duree: float) -> bool:
+	if _repit > 0.0 and coupee <= 0.0:
+		return false
+	coupee = maxf(coupee, duree)
+	_repit = coupee + 3.0
+	return true
+
+func _agir(delta: float) -> void:
+	_repit = maxf(_repit - delta, 0.0)
+	if coupee > 0.0:
+		coupee -= delta
+		cible = null
+		_coups = 0
+		rotation.x = move_toward(rotation.x, -0.3, delta * 1.5)
+		if randf() < delta * 7.0:
+			porteur.partie.effets.etincelles(global_position + Vector3.UP * 2.0, Color("9d78f2") if arme.a_energie() else Color("ffe795"), 1, 26.0, 0.25, 1.4)
+		if porteur.tir_manuel and porteur.gachette and porteur.armes_en_main == arme.nom and porteur._dit_verrou <= 0.0:
+			porteur._dit_verrou = 1.2
+			Sons.jouer("refus", 0.5)
+		return
 	if porteur.ionise > 0.0:
 		delta *= 0.4 # sonnée par une arme ionique
 	if organe and organe.pv <= 0.0: # canon baissé, tourelle morte
@@ -73,7 +103,10 @@ func actualiser(delta: float) -> void:
 	var vise: Vector3 = cible.position
 	if arme.type == DonneesArme.Type.PROJECTILE:
 		vise += cible.vel * minf(dist / Physique.vitesse_utile(arme, (vise - ici).normalized(), porteur.vitesse()), 1.5)
-	var voulu := _pointer(vise - ici, deg_to_rad(arme.vitesse_rotation) * delta)
+	var voulu := _pointer(vise - ici, deg_to_rad(arme.vitesse_rotation) * delta * (0.6 if tient > 0.0 else 1.0))
+	if arme.type == DonneesArme.Type.FAISCEAU:
+		_faisceau(delta, ici, tient > 0.0 or dist - cible.demi_long * 0.6 < portee() and absf(angle_difference(angle, voulu)) < 0.3, portee(), porteur.bonus_degats * porteur.bonus_hauteur(cible))
+		return
 	if dist - cible.demi_long * 0.6 > portee():
 		return
 	if arme.verrouillage > 0.0 and not _verrouiller(delta, ici):
@@ -127,8 +160,8 @@ func _choisir(ici: Vector3) -> void:
 		if ici.distance_to(ordre.position) - ordre.demi_long * 0.6 < limite:
 			cible = ordre
 			return
-	cible = porteur.partie.plus_proche(ici, 1 - porteur.camp, limite)
-	if porteur.camp == Vaisseau.ENNEMI and (cible == null or randf() < 0.3): # les drones attirent une partie des tirs
+	cible = porteur.partie.plus_proche(ici, 1 - porteur.camp, limite, porteur)
+	if porteur.camp == Vaisseau.ENNEMI and not porteur.epargne and (cible == null or randf() < 0.3): # les drones attirent une partie des tirs
 		for d in porteur.partie.drones_en_vol():
 			if d.position.distance_to(ici) < limite * 0.75:
 				cible = d
@@ -191,9 +224,12 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 	if is_instance_valid(porteur.cible_tir) and porteur.cible_tir.vivant: # il faut tirer devant une cible qui bouge
 		vise = porteur.cible_tir.position
 		if arme.vitesse_projectile > 0.0 and not arme.type in [DonneesArme.Type.RAYON, DonneesArme.Type.ARC]:
-			vise += (porteur.cible_tir.vel + Vector3.UP * porteur.cible_tir._vit_y) * minf(ici.distance_to(vise) / Physique.vitesse_utile(arme, (vise - ici).normalized(), porteur.vitesse()), 2.5)
+			vise = Physique.avance(arme, ici, vise, porteur.cible_tir.vel + Vector3.UP * porteur.cible_tir._vit_y, porteur.vitesse())
 	var d := vise - ici
-	var voulu := _pointer(d, deg_to_rad(maxf(arme.vitesse_rotation, 25.0)) * p.vitesse_tourelles * delta)
+	var voulu := _pointer(d, deg_to_rad(maxf(arme.vitesse_rotation, 25.0)) * p.vitesse_tourelles * delta * (0.5 if tient > 0.0 else 1.0))
+	if arme.type == DonneesArme.Type.FAISCEAU:
+		_faisceau(delta, ici, porteur.gachette and (part_charge + tient > 0.0 or absf(angle_difference(angle, voulu)) < deg_to_rad(p.tolerance_tir)), portee_manuelle(), porteur.bonus_degats * 1.25 * (Vaisseau.BONUS_SURPRISE if porteur.surprise > 0.0 else 1.0))
+		return
 	if _coups > 0:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
@@ -225,7 +261,7 @@ func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
 	if arme.type == DonneesArme.Type.RAYON:
 		_rayon_libre(bouche, dir, puissance)
 	elif arme.type == DonneesArme.Type.ARC:
-		var v := partie.plus_proche(bouche + dir * portee_manuelle() * 0.55, 1 - porteur.camp, portee_manuelle() * 0.6)
+		var v := partie.plus_proche(bouche + dir * portee_manuelle() * 0.55, 1 - porteur.camp, portee_manuelle() * 0.6, porteur)
 		if v:
 			_eclair(bouche, v, puissance)
 		else:
@@ -235,6 +271,80 @@ func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
 		partie.projectiles.tirer(arme, bouche, dir, porteur.camp, puissance, _cible_a_la_main(), porteur.vitesse(), CameraTactique.pilotage().portee_manuelle, porteur)
 	partie.effets.etincelles(bouche, arme.couleur, 2, 26.0, 0.14, arme.epaisseur * 1.3)
 	Sons.jouer_ici(arme.son, ici, 0.5)
+
+## Gros laser : tant que « veut », il se charge, puis tient son rayon. Il balaie là où regarde le canon.
+func _faisceau(delta: float, ici: Vector3, veut: bool, jusque: float, puissance: float) -> void:
+	if not veut:
+		_couper(delta)
+		return
+	var bouche := ici + direction() * arme.bouche * arme.taille
+	if tient > 0.0:
+		_bruler(delta, bouche, jusque, puissance)
+		tient -= delta
+		if tient <= 0.0:
+			tient = 0.0
+			_recharge = arme.cadence
+	elif _recharge <= 0.0:
+		part_charge = minf(part_charge + delta / maxf(arme.charge, 0.05), 1.0)
+		porteur.partie.effets.charger_rayon(bouche, arme.couleur, arme.epaisseur, part_charge)
+		Reseau.rayon_tenu(3, _cle(), bouche, bouche + direction(), arme.couleur, arme.epaisseur, part_charge)
+		if cible is Vaisseau and not porteur.tir_manuel:
+			cible.rayon_sur_nous = 0.3 # on voit l'arme s'allumer : on a le temps de s'écarter
+		if part_charge >= 1.0:
+			part_charge = 0.0
+			tient = arme.duree
+			_a_bruler = 0.0
+			if porteur.tir_manuel:
+				porteur.se_devoiler()
+			Sons.jouer_ici(arme.son, ici, 0.7)
+			porteur.partie.effets.eclair(bouche, arme.couleur, 4.0, 60.0 + arme.epaisseur * 12.0, 0.3)
+
+## Gâchette lâchée : la charge retombe, et un rayon déjà parti refroidit selon ce qu'il a brûlé.
+func _couper(delta: float) -> void:
+	part_charge = maxf(part_charge - delta * 1.5 / maxf(arme.charge, 0.05), 0.0)
+	if tient > 0.0:
+		_recharge = arme.cadence * maxf(1.0 - tient / arme.duree, 0.3)
+		tient = 0.0
+
+func _cle() -> String:
+	return str(get_instance_id())
+
+## De 0 (vient de tirer) à 1 (prête à charger).
+func refroidie() -> float:
+	return 1.0 - clampf(_recharge / maxf(arme.cadence, 0.01), 0.0, 1.0)
+
+func _bruler(delta: float, bouche: Vector3, jusque: float, puissance: float) -> void:
+	var partie := porteur.partie
+	var dir := _trembler(direction())
+	var rocher := partie.terrain.viser_rocher(bouche, dir, jusque)
+	if not rocher.is_empty(): # un astéroïde l'arrête
+		jusque = bouche.distance_to(rocher.point)
+	_a_bruler += delta
+	var coup := _a_bruler >= 0.1
+	var d := arme.degats * puissance * _a_bruler
+	if coup:
+		_a_bruler = 0.0
+	var reste := arme.perce
+	for x in partie.sur_le_rayon(bouche, dir, jusque, 1 - porteur.camp, arme.epaisseur):
+		var v: Vaisseau = x[1]
+		var ou: Vector3 = bouche + dir * x[0]
+		var protege := v.bouclier > 0.0
+		if coup:
+			v.encaisser(d, arme, ou, dir)
+		if protege or reste <= 0: # un bouclier levé l'arrête net
+			jusque = x[0]
+			break
+		reste -= 1
+	if coup and is_instance_valid(cible) and cible is Drone: # un drone n'est dans aucune flotte
+		var t := (cible.position - bouche).dot(dir)
+		if t > 0.0 and t < jusque and (bouche + dir * t).distance_to(cible.position) < 6.0 + arme.epaisseur:
+			cible.encaisser(d, arme, cible.position, dir)
+	var force := minf(minf((arme.duree - tient) / 0.12 + 0.25, (tient + 0.05) / 0.25), 1.0)
+	var fin := bouche + dir * jusque
+	partie.effets.tenir_rayon(_cle(), bouche, fin, arme.couleur, arme.epaisseur, force)
+	Reseau.rayon_tenu(2, _cle(), bouche, fin, arme.couleur, arme.epaisseur, force)
+	if porteur.conduit and partie.camera:
+		partie.camera.secouer(arme.epaisseur * 0.06, porteur.position)
 
 func _cible_a_la_main() -> Node3D:
 	if arme.verrouillage > 0.0:

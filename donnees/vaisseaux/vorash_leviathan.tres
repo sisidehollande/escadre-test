@@ -24,3 +24,4 @@ recharge_capacite = 13.0
 degats_lance = 420.0
 charge_lance = 2.0
 butin = 300
+radar_allume = false

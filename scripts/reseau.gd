@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "25"
+const VERSION := "28"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -613,7 +613,7 @@ func _etat_de(v: Vaisseau) -> Jumeau.Etat:
 	if not v.tir_manuel and not v.tourelles.is_empty():
 		var t := v.tourelles[0]
 		e.tir = t.global_position + t.direction() * 600.0
-	for x in [[v.furtif, Jumeau.Drapeau.FURTIF], [v.boost > 0.0 or v.croisiere > 1.3, Jumeau.Drapeau.TURBO], [v.pacifique, Jumeau.Drapeau.PACIFIQUE], [v._arrivee < 0.6 or v.process_mode == Node.PROCESS_MODE_DISABLED, Jumeau.Drapeau.INTOUCHABLE], [v.ionise > 0.0, Jumeau.Drapeau.IONISE]]:
+	for x in [[v.furtif, Jumeau.Drapeau.FURTIF], [v.boost > 0.0 or v.croisiere > 1.3, Jumeau.Drapeau.TURBO], [v.pacifique, Jumeau.Drapeau.PACIFIQUE], [v._arrivee < 0.6 or v.process_mode == Node.PROCESS_MODE_DISABLED, Jumeau.Drapeau.INTOUCHABLE], [v.ionise > 0.0, Jumeau.Drapeau.IONISE], [v.emet_radar(), Jumeau.Drapeau.RADAR]]:
 		if x[0]:
 			e.drapeaux |= x[1]
 	if monde and v == monde.vaisseau and monde.rayon_foreuse != Vector3.ZERO:
@@ -654,7 +654,7 @@ var _tirs: Array = []           ## à envoyer au prochain battement
 var _faisceaux: Array = []
 var _a_jouer: Array[Dictionary] = []  ## tirs reçus, à montrer au bon moment
 
-const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite"]
+const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite", "charge", "duree", "coupe", "coupure", "proximite", "energie"]
 
 ## Numéro sous lequel les autres connaissent cette arme. Elle peut être améliorée ou de marque : on envoie toute sa fiche une fois.
 func _numero_arme(a: DonneesArme) -> int:
@@ -702,6 +702,28 @@ func faisceau_parti(genre: int, a: Vector3, b: Vector3, couleur: Color, epaisseu
 	if actif() and not joueurs.is_empty() and _faisceaux.size() < 80:
 		_faisceaux.append([genre, a, b, couleur, epaisseur, duree, son])
 
+## Gros laser : 2 = il brûle, 3 = il se charge. Une seule image par envoi suffit, la dernière.
+func rayon_tenu(genre: int, cle: String, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, force: float) -> void:
+	if not actif() or joueurs.is_empty():
+		return
+	for i in _faisceaux.size():
+		if _faisceaux[i][0] >= 2 and _faisceaux[i][6] == cle:
+			_faisceaux[i] = [genre, a, b, couleur, epaisseur, force, cle]
+			return
+	faisceau_parti(genre, a, b, couleur, epaisseur, force, cle)
+
+## Celui d'un autre joueur, à notre écran. S'il se charge en nous visant, on est prévenu.
+func _montrer_rayon(peer: int, x: Array) -> void:
+	if x[0] == 2:
+		monde.effets.tenir_rayon("%d:%s" % [peer, x[6]], x[1], x[2], x[3], clampf(x[4], 0.2, 30.0), clampf(x[5], 0.05, 1.0))
+		return
+	monde.effets.charger_rayon(x[1], x[3], clampf(x[4], 0.2, 30.0), clampf(x[5], 0.0, 1.0))
+	var v: Vaisseau = monde.vaisseau
+	if is_instance_valid(v) and not allie(peer):
+		var vers := v.position - x[1] as Vector3
+		if vers.normalized().dot((x[2] - x[1]).normalized()) > cos(0.09 + v.demi_long / maxf(vers.length(), 1.0)):
+			v.rayon_sur_nous = 0.3
+
 @rpc("any_peer", "unreliable", "call_remote", 2)
 func _salve(t: float, tirs: Array, faisceaux: Array) -> void:
 	var j := _qui()
@@ -731,6 +753,10 @@ func _jouer_tirs() -> void:
 				Sons.jouer_ici(j.armes[x[0]].son, x[1], 0.45)
 		for x in s.faisceaux:
 			if x is Array and x.size() == 7 and x[1] is Vector3 and x[2] is Vector3 and x[1].is_finite() and x[2].is_finite():
+				if x[0] is int and x[0] >= 2:
+					if x[6] is String and x[6].length() < 30:
+						_montrer_rayon(s.peer, x)
+					continue
 				if x[0] == 1:
 					monde.effets.arc(x[1], x[2], x[3], clampf(x[4], 0.2, 20.0))
 				else:
@@ -796,15 +822,23 @@ func _leurres(n: int, genre: int) -> void:
 
 ## Notre radar tient le vaisseau d'un autre joueur : on le prévient, trois fois par seconde au plus.
 var _eclaires := {}
-func eclairer(v: Vaisseau) -> void:
-	if actif() and not v.jumeau.pnj and _eclaires.get(v.jumeau.peer, -1.0) < horloge() - 0.3:
-		_eclaires[v.jumeau.peer] = horloge()
-		_eclaire.rpc_id(v.jumeau.peer, v.jumeau.n)
+## « fort » : il le tient. Sinon, le faisceau ne fait que passer.
+func eclairer(v: Vaisseau, fort := true) -> void:
+	var cle := v.jumeau.peer * 2 + int(fort)
+	if actif() and not v.jumeau.pnj and _eclaires.get(cle, -1.0) < horloge() - 0.3:
+		_eclaires[cle] = horloge()
+		_eclaire.rpc_id(v.jumeau.peer, v.jumeau.n, fort)
 
 @rpc("any_peer", "unreliable")
-func _eclaire(n: int) -> void:
+func _eclaire(n: int, fort: bool) -> void:
 	if _qui() and _a_nous.has(n) and is_instance_valid(_a_nous[n].v):
-		_a_nous[n].v.radar_sur_nous = 0.6
+		var v: Vaisseau = _a_nous[n].v
+		var p := multiplayer.get_remote_sender_id()
+		if fort:
+			v.radar_sur_nous = 0.6
+		elif v.veilles.has(p) and v.veilles[p][1] and v.veilles[p][0] > v.partie.temps - 0.8: # il nous tient déjà
+			return
+		v.veilles[p] = [v.partie.temps, fort]
 
 # ------------------------------------------------------------------ touches
 var _touches: Array = []

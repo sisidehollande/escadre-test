@@ -3,13 +3,13 @@
 class_name DonneesModule
 extends Resource
 
-enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN }
+enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN, RADAR, ECOUTE }
 
 @export var nom := "Module"
 @export_multiline var description := ""
 @export var genre := Genre.MOTEUR
 ## Selon le genre : poussée, puissance de forage, places de soute, bouclier, carburant, oxygène, places au sol (mécha 2, speeder 1), portée, places de pont.
-## Poste : oxygène. Aile : manœuvre en %. Chambre : poussée. Tuyère : multiplicateur de poussée. Pompe : part de poussée en plus. Radiateur : chaleur évacuée. Frein : poussée des rétrofusées.
+## Poste : oxygène. Aile : manœuvre en %. Chambre : poussée. Tuyère : multiplicateur de poussée. Pompe : part de poussée en plus. Radiateur : chaleur évacuée. Frein : poussée des rétrofusées. Radar : portée en plus. Écoute : portée de l'écoute, en % de plus.
 @export var valeur := 100.0
 @export var masse := 5.0
 @export var prix := 100

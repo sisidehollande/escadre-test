@@ -18,3 +18,4 @@ virage = 28.0
 capteurs = 760.0
 armes = Array[ExtResource("1_ey2bj")]([ExtResource("2_vvixl"), ExtResource("2_vvixl"), ExtResource("3_mkxre"), ExtResource("3_mkxre"), ExtResource("2_vvixl"), ExtResource("2_vvixl")])
 butin = 45
+radar_allume = false

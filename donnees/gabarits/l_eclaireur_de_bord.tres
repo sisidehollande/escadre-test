@@ -18,3 +18,7 @@ soute = 0.3
 capteurs = 1.5
 furtif = 1.5
 encombrement = 1
+radar = 1.35
+radar_secteur = 360.0
+radar_tour = 1.8
+radar_ecoute = 1.6

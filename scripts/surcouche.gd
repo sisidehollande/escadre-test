@@ -115,6 +115,8 @@ func _alerter(v: Vaisseau) -> void:
 
 ## Missiles : ceux qui arrivent, et la cible que l'arme en main accroche.
 func _missiles(v: Vaisseau, c: Vector2) -> void:
+	if v.rayon_sur_nous > 0.0:
+		HudVol.danger(self, "LASER EN CHARGE", roundf(size.y * 0.5) - 122.0, "", "Écarte-toi, ou garde ton bouclier levé" if v.bouclier > 0.0 else "Écarte-toi", partie.temps)
 	HudMissiles.alerte(self, partie.camera, v, partie.projectiles.menaces(v), v.radar_sur_nous > 0.0, partie.temps, v.armature.hors_service("3_radar"))
 	if not v.tir_manuel:
 		return
@@ -158,6 +160,8 @@ func _canons(v: Vaisseau, c: Vector2) -> void:
 	var t := Jeu.ENNEMI if cible else Jeu.TEXTE
 	for q in [Vector2(-8, 0), Vector2(5, 0), Vector2(0, -8), Vector2(0, 5)]:
 		draw_rect(Rect2(c + q, Vector2(4, 1) if q.y == 0 else Vector2(1, 4)), t)
+	if cible and cible == v.cible_radar(): # le cadre du radar dit déjà tout
+		cible = null
 	if cible and not partie.camera.is_position_behind(cible.position):
 		var loin := v.position.distance_to(cible.position) - v.demi_long * 0.5
 		var portee := 0.0
@@ -174,6 +178,13 @@ func _canons(v: Vaisseau, c: Vector2) -> void:
 		_ecrire(str(int(loin / 10.0)) if assez else "%d  trop loin" % int(loin / 10.0), e + Vector2(12, 3), q)
 	if not v.tir_manuel:
 		return
+	var gros: Tourelle = null
+	for a in v.tourelles: # le gros laser le plus avancé
+		if a.arme.type == DonneesArme.Type.FAISCEAU and (v.armes_en_main == "" or v.armes_en_main == a.arme.nom) and not (a.organe and a.organe.pv <= 0.0):
+			if gros == null or a.tient + a.part_charge > gros.tient + gros.part_charge or a.tient + a.part_charge == 0.0 and gros.tient + gros.part_charge == 0.0 and a.refroidie() > gros.refroidie():
+				gros = a
+	if gros:
+		HudVol.jauge_laser(self, c, gros.arme, gros.part_charge, gros.tient, gros.refroidie(), v.armes_en_main != "")
 	var vues := {}
 	for a in v.tourelles:
 		if vues.get(a.arme.nom, 0) >= 2 or v.armes_en_main != "" and v.armes_en_main != a.arme.nom:
@@ -250,6 +261,9 @@ func _vaisseau(v: Vaisseau, choisi: bool, survole: bool) -> void:
 	if c.x < -r or c.y < -r or c.x > size.x + r or c.y > size.y + r:
 		return
 	var coul := Jeu.JOUEUR if v.camp == Vaisseau.JOUEUR else Jeu.ENNEMI
+	if v.faction != "" and v.position.distance_to(partie.camera.global_position) < 2600.0: # son emblème, au-dessus de lui
+		coul = Factions.fiche(v.faction).couleur
+		Factions.embleme(self, v.faction, (c + Vector2(-4, -r - 18)).round(), coul if v.camp == Vaisseau.JOUEUR or v.epargne else Jeu.ENNEMI)
 	if choisi or survole:
 		var l := maxf(roundf(r * 0.3), 3.0)
 		for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:

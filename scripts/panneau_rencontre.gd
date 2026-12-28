@@ -72,7 +72,7 @@ func _remplir(r: Rencontre) -> void:
 		c.add_theme_constant_override("separation", 1)
 		c.custom_minimum_size.x = 180 if r.par_equipes() else 372
 		cols.add_child(c)
-		c.add_child(_label(Rencontre.EQUIPES[e] if r.par_equipes() else "Pilotes", Rencontre.COULEURS[e]))
+		c.add_child(_label(Rencontre.EQUIPES[e].capitalize() if r.par_equipes() else "Pilotes", Rencontre.COULEURS[e]))
 		var l := r.membres(e)
 		for i in maxi(places, l.size()):
 			var li := HBoxContainer.new()
@@ -92,7 +92,7 @@ func _remplir(r: Rencontre) -> void:
 	_v.add_child(b)
 	if r.par_equipes() and r.etape == Rencontre.Etape.SALON:
 		var autre := 3 - int(r.equipes.get(r.moi(), 1))
-		var x := _bouton(b, "Passer chez les %s" % Rencontre.EQUIPES[autre], 130, r.demander.bind("equipe"))
+		var x := _bouton(b, "Passer chez %s" % Rencontre.EQUIPES[autre], 130, r.demander.bind("equipe"))
 		x.disabled = r.membres(autre).size() >= r.mode.par_equipe
 	if r.en_jeu():
 		b.add_child(_label("En cours : tu entres au prochain départ" if r.suis_pret() else "En cours : dis « Prêt » pour entrer au prochain départ", Jeu.ACCENT))
@@ -109,7 +109,7 @@ func _remplir(r: Rencontre) -> void:
 static func resultat(r: Rencontre) -> String:
 	if r.mode.genre == DonneesMode.Genre.VAGUES:
 		return r.annonce
-	return "égalité, %d à %d" % [r.scores[1], r.scores[2]] if r.gagnants == 0 else "victoire des %s, %d à %d" % [Rencontre.EQUIPES[r.gagnants], r.scores[r.gagnants], r.scores[3 - r.gagnants]]
+	return "égalité, %d à %d" % [r.scores[1], r.scores[2]] if r.gagnants == 0 else "%s gagne, %d à %d" % [Rencontre.EQUIPES[r.gagnants], r.scores[r.gagnants], r.scores[3 - r.gagnants]]
 
 ## Tableau de fin : qui a fait quoi.
 static func tableau(r: Rencontre) -> Control:

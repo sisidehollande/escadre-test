@@ -4,6 +4,7 @@
 [ext_resource type="Resource" path="res://donnees/armes/bandit_petoire.tres" id="2"]
 [ext_resource type="Script" path="res://scripts/donnees/donnees_vaisseau.gd" id="3"]
 [ext_resource type="Resource" path="res://donnees/armes/bandit_missile_radar.tres" id="m1"]
+[ext_resource type="Resource" path="res://donnees/armes/bandit_laser.tres" id="l1"]
 
 [resource]
 script = ExtResource("3")
@@ -17,6 +18,6 @@ acceleration = 38.0
 virage = 48.0
 capteurs = 1100.0
 butin = 170
-armes = Array[ExtResource("1")]([ExtResource("2"), ExtResource("2"), ExtResource("2"), ExtResource("2"), ExtResource("m1")])
+armes = Array[ExtResource("1")]([ExtResource("l1"), ExtResource("2"), ExtResource("2"), ExtResource("2"), ExtResource("m1")])
 leurres = 3
 paillettes = 3

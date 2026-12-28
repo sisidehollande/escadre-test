@@ -18,3 +18,7 @@ degats = 1.35
 soute = 0.3
 autonomie = 0.8
 encombrement = 2
+radar = 1.0
+radar_secteur = 160.0
+radar_tour = 2.0
+radar_ecoute = 1.0

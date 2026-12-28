@@ -24,6 +24,11 @@ extends Resource
 @export var bouclier := 1.0
 ## Portée des scanners installés.
 @export var capteurs := 1.0
+## Radar : portée, largeur balayée en degrés (360 = tout autour), secondes par balayage, et finesse de l'écoute.
+@export var radar := 1.0
+@export_range(60, 360) var radar_secteur := 360.0
+@export var radar_tour := 3.0
+@export var radar_ecoute := 1.0
 ## Réserves d'oxygène et de carburant.
 @export var autonomie := 1.0
 ## Efficacité des modules de camouflage.

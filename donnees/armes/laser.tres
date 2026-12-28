@@ -10,6 +10,7 @@ modele = "res://modeles/tourelle_laser.vox"
 degats = 6.0
 cadence = 0.55
 portee = 250.0
+contre_bouclier = 0.5
 vitesse_rotation = 340.0
 epaisseur = 1.2
 son = "laser"

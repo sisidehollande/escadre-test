@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesFaction" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_faction.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/roquettes_impulsion.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Le Givre"
+de = "du Givre"
+devise = "Tenir jusqu'au dégel."
+description = "Les mois froids. Des chantiers et des cités de glace, où l'on rationne tout et où l'on n'abandonne personne. Ses charges ioniques éteignent les lasers."
+couleur = Color(0.36, 0.74, 0.96, 1)
+embleme = Array[String](["....#....", "..#.#.#..", "...###...", ".#..#..#.", "#########", ".#..#..#.", "...###...", "..#.#.#..", "....#...."])
+habitats = Array[String](["1_port_brumaire", "2_halte_nivose"])
+planetes = Array[String](["1_frimaire", "4_ventose"])
+vaisseaux = Array[String](["a_spectre", "e_harpie", "f_requin", "j_sextant"])
+arme = ExtResource("2")
+livree = Array[int]([18, 19, 20])

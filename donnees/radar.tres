@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesRadar" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_radar.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+base = 1100.0
+part_masse = 90.0
+maximum = 7000.0
+au_sol = 0.5
+a_vue = 700.0
+ecoute = 0.8
+assourdi = 0.5
+emission = 1.7
+erreur = 0.16
+immobile = 0.35
+impulsion_portee = 1.7
+impulsion_vitesse = 2600.0
+impulsion_recharge = 12.0
+impulsion_trahit = 6.0
+impulsion_marque = 14.0
+cone = 14.0
+temps = 0.7
+perte = 2.5
+aide_missile = 3.0
+aide_canon = 3.2
+discret = 0.55
+moteur = 0.45
+radar = 0.25
+impulsion = 1.2

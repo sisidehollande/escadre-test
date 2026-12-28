@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Roquettes à impulsion"
+modele = "res://modeles/arme_impulsion_roquettes.vox"
+taille = 0.7
+degats = 7.0
+cadence = 4.5
+rafale = 4
+portee = 330.0
+zone = 24.0
+contre_bouclier = 3.0
+vitesse_projectile = 430.0
+dispersion = 2.2
+proximite = 8.0
+coupe = 1
+coupure = 4.0
+longueur = 9.0
+epaisseur = 2.2
+couleur = Color(0.42, 0.62, 1, 1)
+son = "missile"
+chargeur = 64

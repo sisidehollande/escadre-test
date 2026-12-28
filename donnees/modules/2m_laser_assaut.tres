@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/laser_assaut.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Laser d'assaut"
+description = "Se charge une seconde, puis tient un rayon. Détruit un chasseur sans bouclier d'un seul tir."
+arme = ExtResource("2")
+genre = 1
+valeur = 0.0
+masse = 9.0
+prix = 980
+dessin = Array[String](["23332", "3r4r3", "34T43", "34443", "2r3r2"])
+hauteurs = Array[String](["11111", "12221", "12321", "12221", "11111"])

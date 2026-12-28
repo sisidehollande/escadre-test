@@ -50,7 +50,8 @@ func _draw() -> void:
 	for a in partie.terrain.planetes if not (partie is Aventure and partie.arene) else []:
 		if partie.secteur.mondes:
 			draw_circle(_vers(a.pos), a.rayon * k, a.fiche.globe_moyen.darkened(0.25), true, -1, false)
-			draw_arc(_vers(a.pos), a.rayon * k, 0, TAU, 24, a.fiche.globe_clair, 1.0)
+			var camp := Factions.de_la_planete(Profil.planete_id(a.fiche))
+			draw_arc(_vers(a.pos), a.rayon * k, 0, TAU, 24, Factions.fiche(camp).couleur if camp != "" else a.fiche.globe_clair, 1.0)
 			continue
 		draw_arc(_vers(a.pos), a.zone * k, 0, TAU, 24, a.fiche.globe_clair.darkened(0.15), 1.0)
 	if partie is Aventure:
@@ -63,7 +64,8 @@ func _draw() -> void:
 	if partie is Aventure:
 		for c in partie.comptoirs:
 			var q := _vers(c.pos).floor()
-			var t := Jeu.ACCENT if c.fiche.mobile else Jeu.VERT
+			var camp := Factions.du_comptoir(c.id)
+			var t := Factions.fiche(camp).couleur if camp != "" else Jeu.VERT
 			draw_rect(Rect2(q - Vector2(2, 0), Vector2(5, 1)), t)
 			draw_rect(Rect2(q - Vector2(0, 2), Vector2(1, 5)), t)
 	var clignote := fmod(partie.temps, 1.0) < 0.6
@@ -74,14 +76,14 @@ func _draw() -> void:
 			draw_arc(q, 3.0 + fmod(partie.temps, 0.9) * 5.0, 0, TAU, 14, teinte, 1.0)
 			draw_rect(Rect2(q - Vector2.ONE, Vector2(3, 3)), teinte)
 	for n in partie.nids:
-		if partie is Aventure and not n.repere:
+		if partie is Aventure and not (n.repere and partie.connu(n)):
 			continue
 		draw_rect(Rect2(_vers(n.position).floor() - Vector2(2, 2), Vector2(5, 5)), Jeu.ENNEMI, false, 1.0)
 	for v in partie.amis:
 		draw_rect(Rect2(_vers(v.position).floor() - Vector2.ONE, Vector2(3, 3)), Jeu.JOUEUR)
 	for v: Vaisseau in partie.flottes[1]:
-		if v.repere:
-			draw_rect(Rect2(_vers(v.position).floor(), Vector2.ONE * (3 if v == partie.boss and clignote or v.jumeau and not v.jumeau.pnj else 1)), Jeu.ENNEMI)
+		if v.repere and (not partie is Aventure or partie.connu(v)):
+			draw_rect(Rect2(_vers(v.position).floor(), Vector2.ONE * (3 if v == partie.boss and clignote or v.jumeau and not v.jumeau.pnj else 1)), Factions.fiche(v.faction).couleur if v.epargne else Jeu.ENNEMI)
 	if partie.commandes.conduite: # au volant : une flèche dans le sens du vaisseau
 		var v := partie.commandes.conduite
 		var o := _vers(v.position).clamp(Vector2.ZERO, size) # hors du secteur, il reste au bord

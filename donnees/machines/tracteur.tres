@@ -18,3 +18,4 @@ recharge_capacite = 14.0
 rayon_capacite = 430.0
 cout = 40
 masse = 9.0
+sonar = 1000.0

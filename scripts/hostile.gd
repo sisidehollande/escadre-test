@@ -25,6 +25,7 @@ var feu := 0.0
 
 var _feu_dps := 0.0
 var _recharge := 0.0
+var coupee := 0.0 ## secondes : une charge ionique ou magnétique a fait taire son arme
 var _coups := 0
 var _entre := 0.0
 var _reflexion := 0.0
@@ -114,6 +115,12 @@ func _garde() -> float:
 func vitesse_reelle() -> Vector3:
 	return vit
 
+## L'ionique grille l'électronique : tourelles et drones. Le magnétique bloque les armes à feu. Une bête s'en moque.
+func craint(c: DonneesArme.Coupe) -> bool:
+	if fiche.arme == null:
+		return false
+	return fiche.comportement in ([DonneesHostile.Comportement.TOURELLE, DonneesHostile.Comportement.DRONE] if c == DonneesArme.Coupe.IONIQUE else [DonneesHostile.Comportement.MOTARD, DonneesHostile.Comportement.MARCHEUR, DonneesHostile.Comportement.TOURELLE])
+
 func encaisser(d: float, arme: DonneesArme, ou: Vector3) -> void:
 	if not vivant:
 		return
@@ -123,6 +130,9 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3) -> void:
 	_eclat = minf(_eclat + 0.25 + d / fiche.coque, 1.0)
 	if arme.ionisation > 0.0:
 		ionise = maxf(ionise, arme.ionisation)
+	if arme.coupure > 0.0 and craint(arme.coupe):
+		coupee = maxf(coupee, arme.coupure)
+		surface.effets.arc(ou, position + Effets._hasard() * rayon, arme.couleur, 1.4)
 	if arme.brulure > 0.0:
 		feu = 3.0
 		_feu_dps = maxf(_feu_dps, arme.brulure)
@@ -293,6 +303,13 @@ func _animer(delta: float) -> void:
 
 func _combattre(delta: float) -> void:
 	_recharge -= delta
+	if coupee > 0.0:
+		coupee -= delta
+		_coups = 0
+		_verrou = 0.0
+		if randf() < delta * 8.0:
+			surface.effets.etincelles(position + Vector3.UP * 8.0, Color("b4f7f5"), 1, 26.0, 0.25, 1.4)
+		return
 	if cible == null or not is_instance_valid(cible) or not cible.vivant:
 		_coups = 0
 		_verrou = 0.0

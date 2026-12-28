@@ -18,7 +18,7 @@ const CLASSES := [["Légers", 600.0], ["Moyens", 1600.0], ["Lourds", 3200.0], ["
 const COMPTE_A_REBOURS := 5.0
 ## Au départ, on attend au plus ce temps un ordinateur lent.
 const PATIENCE := 30.0
-const EQUIPES := ["", "Bleus", "Orange"]
+const EQUIPES := ["", "le Givre", "la Moisson"]
 const COULEURS: Array[Color] = [Color.WHITE, Color("58b8f0"), Color("f5a040")]
 
 var mode: DonneesMode                ## null = aventure à plusieurs, sans rencontre
@@ -350,7 +350,7 @@ func _tenir_combat(delta: float) -> void:
 		g = 0 if absf(t[1] - t[2]) < 0.03 else (1 if t[1] > t[2] else 2)
 	if g > 0:
 		scores[g] += 1
-	annonce = "Manche nulle" if g == 0 else "Manche pour les %s" % EQUIPES[g]
+	annonce = "Manche nulle" if g == 0 else "Manche pour %s" % EQUIPES[g]
 	var seuls := membres(1).filter(func(p: int) -> bool: return p in dedans).is_empty() or membres(2).filter(func(p: int) -> bool: return p in dedans).is_empty()
 	if seuls or scores.max() >= mode.manches or manche >= mode.manches * 2 + 1:
 		_finir(g if seuls else (0 if scores[1] == scores[2] else (1 if scores[1] > scores[2] else 2)))

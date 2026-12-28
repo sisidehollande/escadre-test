@@ -381,7 +381,7 @@ func _calculer_bilan() -> Dictionary:
 	var b := {"pixels": n, "coque": 40.0 + n * 0.55, "masse": 4.0 + n * 0.1, "poussee": 0.0, "soute": 10, "oxygene": 100.0, "carburant": 100.0,
 		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "baies": 0, "canons": 0, "ponts": 0,
 		"conso": 1.0, "chaleur": 0.0, "froid": FROID, "manoeuvre": 0.0, "desaxe": 0.0, "furtif": 0.0, "drones": [] as Array[String],
-		"frein": 0.0, "leurres": Leurres.reglages().salves_de_base.x, "paillettes": Leurres.reglages().salves_de_base.y}
+		"frein": 0.0, "radar": 0.0, "ecoute": 0.0, "leurres": Leurres.reglages().salves_de_base.x, "paillettes": Leurres.reglages().salves_de_base.y}
 	var gm := Vector2.ZERO  # centre de masse et centre de poussée, en pixels du plan
 	var gp := Vector2.ZERO
 	var brule := 0.0
@@ -417,6 +417,8 @@ func _calculer_bilan() -> Dictionary:
 			DonneesModule.Genre.SCANNER: b.scanner = maxf(b.scanner, f.valeur)
 			DonneesModule.Genre.FURTIF: b.furtif += f.valeur
 			DonneesModule.Genre.FREIN: b.frein += f.valeur
+			DonneesModule.Genre.RADAR: b.radar += f.valeur
+			DonneesModule.Genre.ECOUTE: b.ecoute += f.valeur
 			DonneesModule.Genre.LEURRES: b.leurres += roundi(f.valeur)
 			DonneesModule.Genre.PAILLETTES: b.paillettes += roundi(f.valeur)
 			DonneesModule.Genre.DRONES:
@@ -448,6 +450,9 @@ func _calculer_bilan() -> Dictionary:
 	b["vitesse"] = clampf(v if v < 200.0 else 200.0 + (v - 200.0) * 0.35, 25.0, 300.0) # au-delà de 200, chaque point coûte plus cher
 	b["virage"] = clampf((165.0 - minf(b.masse, 170.0) * 0.7) * c.virage * (1.0 + minf(b.manoeuvre, 80.0) / 100.0) * (1.0 - minf(b.desaxe * 0.09, 0.6)), 20.0, 210.0)
 	b["arret"] = minf(35.7 * b.frein / b.masse, 1000.0) # freinage des rétrofusées, comme la poussée : plus il est lourd, moins il freine
+	var rr := Radar.reglages()
+	b.radar = minf((rr.base + rr.part_masse * sqrt(b.masse)) * c.radar + b.radar + b.scanner * 0.25, rr.maximum)
+	b.ecoute = c.radar_ecoute * (1.0 + b.ecoute / 100.0)
 	b["degats"] = c.degats
 	return b
 
@@ -465,6 +470,10 @@ func fiche(cle: String) -> DonneesVaisseau:
 	f.acceleration = b.vitesse * 0.85
 	f.frein = b.arret
 	f.masse = b.masse
+	f.radar_portee = b.radar
+	f.radar_ecoute = b.ecoute
+	f.radar_secteur = fiche_gabarit().radar_secteur
+	f.radar_tour = fiche_gabarit().radar_tour
 	f.virage = b.virage
 	f.capacite = DonneesVaisseau.Capacite.POSTCOMBUSTION
 	f.recharge_capacite = 9.0

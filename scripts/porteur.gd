@@ -75,6 +75,7 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 	_coque.material_override = _matiere
 	_corps.add_child(_coque)
 	armature = Armature.monter(f, modele, f.coque)
+	radar = RadarSol.du_porteur(self, f)
 	armature.change.connect(_sur_organe)
 	reserve = Leurres.Reserve.new(f.leurres, f.paillettes)
 	_mat_tourelles = _matiere.duplicate()

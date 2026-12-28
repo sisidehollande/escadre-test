@@ -71,6 +71,8 @@ static func reglee(id: String) -> DonneesArme:
 
 ## Dégâts par seconde, sans compter la zone ni la brûlure.
 static func puissance(a: DonneesArme) -> float:
+	if a.type == DonneesArme.Type.FAISCEAU:
+		return a.degats * a.duree / maxf(a.charge + a.duree + a.cadence, 0.1)
 	return a.degats * a.rafale * a.plombs / maxf(a.cadence, (a.rafale - 1) * 0.1 + 0.05)
 
 static func prix_amelioration(id: String, piste: String) -> int:

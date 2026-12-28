@@ -17,3 +17,4 @@ vitesse = 0.0
 capteurs = 800.0
 armes = Array[ExtResource("1_i46d7")]([ExtResource("2_tdur1"), ExtResource("3_3836r"), ExtResource("2_tdur1"), ExtResource("4_o5ykx"), ExtResource("2_tdur1"), ExtResource("4_o5ykx")])
 butin = 120
+radar_allume = false

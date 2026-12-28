@@ -127,10 +127,12 @@ func _appliquer_bonus(v: Vaisseau, neuf := false) -> void:
 	v.bonus_moteur = bonus_vitesse * (1.35 if solo else 1.0)
 
 ## Un organe vient de casser. On prévient le joueur, chez lui comme chez l'ennemi.
+var _dit_organe := 0.0
 func organe_perdu(v: Vaisseau, o: Armature.Organe) -> void:
 	if v.conduit:
 		message.emit("%s : hors service" % o.nom, Jeu.ENNEMI)
-	elif v.repere and v.position.distance_to(camera.global_position) < 1600.0:
+	elif v.repere and temps > _dit_organe and v.position.distance_to(camera.global_position) < 1600.0:
+		_dit_organe = temps + 0.45 # un vaisseau qui fond perd tout d'un coup : une ligne à la fois
 		interface.texte_flottant("%s hors service" % o.fiche.court, v.position + Vector3.UP * v.demi_haut * 2.0, Jeu.ACCENT if v.camp == Vaisseau.ENNEMI else Jeu.ENNEMI)
 
 func _sur_destruction(v: Vaisseau) -> void:
@@ -480,7 +482,7 @@ func revenir_de_surface(de: Surface, coque_part: float) -> void:
 	v.armature.marquer(v._matiere)
 	var p: Vector3 = planete.pos
 	var d_ou := (v.position - p).normalized() # il ressort là où il est entré
-	var b := centre_flotte() if flottes[0].size() > 1 else p + Vector3(120, 0, 120)
+	var b := centre_flotte() if les_notres().size() > 1 else p + Vector3(120, 0, 120)
 	b = Vector3(b.x + 60.0, 0.0, b.z + 60.0)
 	if Vector2(b.x - p.x, b.z - p.z).length() > 900.0: # flotte loin : il ressort au-dessus de la planète
 		b = Vector3(p.x, 0.0, p.z)
@@ -617,7 +619,8 @@ var _contact := Vector3.ZERO
 
 ## Tous nos vaisseaux sont camouflés.
 func flotte_invisible() -> bool:
-	return not flottes[0].is_empty() and flottes[0].all(func(v: Vaisseau) -> bool: return v.furtif)
+	var l := les_notres()
+	return not l.is_empty() and l.all(func(v: Vaisseau) -> bool: return v.furtif)
 
 ## Là où les ennemis croient trouver la flotte : sa vraie place, ou l'endroit où ils l'ont perdue.
 func dernier_contact() -> Vector3:
@@ -633,11 +636,14 @@ func drones_en_vol() -> Array[Drone]:
 	return l
 
 # ------------------------------------------------------------------ outils
-func plus_proche(p: Vector3, camp: int, portee: float) -> Vaisseau:
+## « pour » : celui qui cherche. Dans une escarmouche, les factions se battent entre elles sans toucher au joueur qui n'a pas choisi.
+func plus_proche(p: Vector3, camp: int, portee: float, pour: Vaisseau = null) -> Vaisseau:
 	var mieux: Vaisseau = null
 	var dmin := portee
 	for v: Vaisseau in flottes[camp]:
 		if camp == Vaisseau.ENNEMI and (not v.repere or not Reseau.a_viser(v)) or v.invisible_pour(p):
+			continue
+		if v.epargne and (pour == null or pour.faction == "") or pour and pour.epargne and v.faction == "":
 			continue
 		var d := v.position.distance_to(p) - maxf(v.demi_long, v.demi_large) * 0.6
 		if d < dmin:
@@ -654,6 +660,21 @@ func voit(a: Vector3, b: Vector3) -> bool:
 ## Plus aucun radar ne marche. Redéfini par l'aventure, pendant les tempêtes ioniques.
 func radars_brouilles() -> bool:
 	return false
+
+## Vaisseaux que traverse vraiment un rayon épais, du plus proche au plus loin : [distance, vaisseau].
+func sur_le_rayon(a: Vector3, dir: Vector3, portee: float, camp: int, epais: float) -> Array:
+	var l := []
+	for v: Vaisseau in flottes[camp]:
+		var loin := (v.position - a).length()
+		if not v.vivant or loin - v.demi_long > portee:
+			continue
+		var c := v._corps
+		var gonfle := 1.25 if v.bouclier > 0.0 else 1.0 # la bulle dépasse de la coque
+		var t := Armature._boite(c.to_local(a), c.global_basis.orthonormalized().inverse() * dir, Vector3.ZERO, Vector3(v.demi_large, v.demi_haut, v.demi_long) * gonfle + Vector3.ONE * epais * 0.5)
+		if t.y >= maxf(t.x, 0.0) and t.x < portee:
+			l.append([maxf(t.x, 0.0), v])
+	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	return l
 
 ## Premier vaisseau traversé par un rayon, ou null.
 func premier_sur_ligne(a: Vector3, dir: Vector3, portee: float, camp: int) -> Vaisseau:
@@ -673,19 +694,25 @@ func a_portee(p: Vector3, camp: int, portee: float) -> Array[Vaisseau]:
 			l.append(v)
 	return l
 
+## Nos vaisseaux, sans les patrouilles qui nous aident.
+func les_notres() -> Array:
+	return flottes[0].filter(func(v: Vaisseau) -> bool: return v.faction == "")
+
 func altitude_flotte() -> float:
 	var s := 0.0
-	for v: Vaisseau in flottes[0]:
+	var l := les_notres()
+	for v: Vaisseau in l:
 		s += v.hauteur
-	return s / maxf(flottes[0].size(), 1)
+	return s / maxf(l.size(), 1)
 
 func centre_flotte() -> Vector3:
-	if flottes[0].is_empty():
+	var l := les_notres()
+	if l.is_empty():
 		return terrain.station_pos
 	var s := Vector3.ZERO
-	for v: Vaisseau in flottes[0]:
+	for v: Vaisseau in l:
 		s += v.position
-	s /= flottes[0].size()
+	s /= l.size()
 	return Vector3(s.x, 0, s.z)
 
 ## Pousse les vaisseaux trop proches les uns des autres.
