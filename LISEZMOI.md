@@ -134,8 +134,27 @@ Un joueur héberge, jusqu'à sept autres le rejoignent. Tout le monde doit avoir
 - **Par internet :** tape l'adresse que l'hôte te donne.
 
 **Si personne n'arrive à te rejoindre par internet**
-1. Le jeu demande à ta box d'ouvrir le port. Si elle refuse, ouvre toi-même le port **UDP 24567** vers ton ordinateur, dans les réglages de la box.
-2. Certaines connexions (4G, et des box qui partagent leur adresse) ne le permettent pas. Installez alors tous un réseau privé gratuit comme Tailscale ou Radmin VPN, et donne l'adresse qu'il t'attribue.
+1. Vérifiez que vous avez la même version : elle s'affiche à côté de **Ton nom**, dans **Jouer à plusieurs**.
+2. Le jeu demande à ta box d'ouvrir le port. Si elle refuse, ouvre toi-même le port **UDP 24567** vers ton ordinateur, dans les réglages de la box.
+3. Certaines connexions (4G, et des box qui partagent leur adresse) ne le permettent pas. Installez alors tous un réseau privé gratuit comme Tailscale ou Radmin VPN, et donne l'adresse qu'il t'attribue.
+
+**Sur une planète, ensemble**
+- Posez-vous sur la même planète : vous voyez le vaisseau, les machines, les bâtiments, les drones et les tirs des autres. Leur nom s'affiche au-dessus de ce qu'ils pilotent, et une flèche montre où ils sont quand ils sont hors de vue.
+- Les ennemis, les bêtes, le minerai, les coffres, les rochers cassés et la météo sont les mêmes pour tous. La prime va à celui qui abat, un camp rasé paie tout le monde.
+- Les ennemis vivent chez le premier arrivé. S'il repart, le suivant prend la relève sans que rien ne disparaisse.
+- Sans équipe commune, vos tirs vous blessent, sauf près d'une base habitée. Choisissez la même équipe pour explorer tranquilles.
+- Chacun garde sa base et son argent. L'abri et le vaisseau d'un autre joueur protègent aussi tes machines.
+
+**Discuter :** **Entrée** ouvre la ligne, **Entrée** envoie, **Échap** ferme. **Tab** passe de tous à ton équipe. Ça marche partout : au port, dans l'espace et au sol. Ton vaisseau continue pendant que tu écris.
+
+**Échanger et vendre : touche F2**
+1. Choisis un joueur et propose. Il accepte avec F2.
+2. Chacun ajoute ce qu'il donne : matières de la soute, pièces libres, machines à bord et crédits. Pour vendre, l'un met la marchandise et l'autre les crédits. La valeur habituelle de chaque offre s'affiche.
+3. Quand les deux acceptent, l'échange se fait d'un coup. Si une offre change, l'accord de l'autre tombe.
+
+- Il faut être au même endroit : tous les deux au port, sur la même planète, ou à moins de 1500 dans l'espace.
+- Ce qui est monté sur un vaisseau ou posé au sol ne s'échange pas. Ta soute doit pouvoir tout recevoir.
+- Si l'un des deux quitte la partie en plein échange, chacun garde ses affaires.
 
 **Les règles**
 - À moins de 900 unités d'un habitat, personne ne peut blesser un autre joueur. Partout ailleurs, si.
@@ -691,7 +710,7 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | `donnees/collisions.tres` | chocs : vitesse sans dégât, vitesse mortelle, rebond, aide au pilotage. `ecrasement_…` : vaisseau contre le sol |
 | `donnees/armature.tres` | pannes : force des tirs et des chocs sur les pièces, fuites, feu, réparation |
 | `donnees/organes/` | pièces vitales : solidité, feu, explosion, durée et prix de réparation |
-| `donnees/essai.tres` | aides pour tester : `credits_illimites` (mets `false` pour jouer normalement) |
+| `donnees/essai.tres` | aides pour tester : `credits_illimites` (tout s'achète sans payer) et `construction_libre` (au sol : bâtiments et machines libres, achats sur place avec la touche **P**). Mets `false` pour jouer normalement |
 | `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, vent (`vent_derive`, `vent_rafales`), km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
 | `donnees/factions/` | nom, couleur, emblème, habitats, mondes, vaisseaux et arme de chaque faction |
 | `donnees/radar.tres` | portées, échos, impulsion, écoute, temps de verrouillage ; la force de chaque vaisseau est dans sa fiche de gabarit, groupe Radar |
@@ -793,6 +812,9 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `autodirecteur.gd`, `leurres.gd`, `hud_missiles.gd` | ce que voit un missile, les leurres, et l'alerte à l'écran |
 | `chocs.gd` | calcul des dégâts de collision, au sol et dans l'espace |
 | `armature.gd`, `schema.gd` | pièces vitales, pannes et réparation, et leur schéma à l'écran |
+| `causerie.gd` | la discussion entre joueurs |
+| `echanges.gd`, `panneau_echange.gd` | échanges entre joueurs : la logique, et sa fenêtre |
+| `sol_partage.gd`, `jumeau_sol.gd` | les joueurs posés sur la même planète : machines, tirs, ennemis et terrain partagés |
 | `reseau.gd` | à plusieurs : connexion, échanges entre joueurs, arbitrage de l'hôte |
 | `jumeau.gd`, `drone_distant.gd` | copie, chez toi, du vaisseau et des drones d'un autre joueur |
 | `salon.gd` | fenêtres pour héberger, rejoindre, et liste des joueurs |

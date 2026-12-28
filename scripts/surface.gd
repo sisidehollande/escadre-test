@@ -20,6 +20,9 @@ var colonie: Colonie
 var postes: Array[Poste] = []
 var _defense := 0   ## pillards à repousser après une alerte
 var batiments: Array[Batiment] = []
+## Ce qui appartient aux autres joueurs posés ici (voir sol_partage.gd).
+var visiteurs: Array[Machine] = []
+var batiments_voisins: Array[Batiment] = []
 var objectif_atteint := false
 var en_transit := false
 var total_extrait := 0.0
@@ -117,6 +120,8 @@ func _creer_porteur() -> void:
 	var ou := relief.depart
 	if colonie and colonie.active() and _astroport == null: # on arrive au-dessus de sa base
 		ou = colonie.centre()
+	else:
+		ou += Reseau.sol.decalage_arrivee()
 	porteur.installer_vaisseau(self, fiche_vaisseau, coque_vaisseau, ou + Vector3.UP * 130.0)
 	porteur.reprendre_organes(organes_vaisseau)
 	porteur.chargeurs = chargeurs_vaisseau
@@ -198,6 +203,137 @@ func _synchroniser() -> void:
 			g.stock = float(colonie.gisements.get(str(i), g.stock))
 		elif absf(g.stock - g.max) > 0.5:
 			colonie.gisements[str(i)] = g.stock
+
+# ------------------------------------------------------------------ les autres joueurs
+func toutes() -> Array[Machine]:
+	return machines if visiteurs.is_empty() else machines + visiteurs
+
+func ajouter_visiteur(j: JumeauSol) -> void:
+	var e := j.dernier()
+	var m: Machine
+	if j.desc.has("plan"):
+		m = Porteur.new()
+		m.jumeau = j
+		add_child(m)
+		m.installer_vaisseau(self, j.fiche, 1.0, e.pos)
+	else:
+		var id := str(j.desc.get("machine", "")).get_file()
+		if not ResourceLoader.exists(Jeu.DOSSIER_MACHINES + id + ".tres"):
+			return
+		var f := Profil.fiche_mecha(id)
+		m = Mecha.new() if f.genre == DonneesMachine.Genre.MECHA else Speeder.new()
+		m.jumeau = j
+		add_child(m)
+		m.installer(self, f, e.pos, e.cap)
+		var armes: Dictionary = Reseau.joueurs[j.peer].armes if Reseau.joueurs.has(j.peer) else {}
+		for i in j.desc.get("armes", []):
+			if armes.has(i) and m.arsenal.size() < 6:
+				var ou := m.point_armement()
+				m.armer(armes[i], ou[0], ou[1], ou[2])
+	m.position = e.pos
+	j.machine = m
+	visiteurs.append(m)
+
+func retirer_visiteur(m: Machine, detruite: bool) -> void:
+	visiteurs.erase(m)
+	if detruite and m.visible and is_inside_tree():
+		effets.explosion(m.position + Vector3.UP * 12.0, maxf(m.demi_long, 24.0), m.modele.couleurs)
+		Sons.jouer_ici("explosion_grosse" if m is Porteur else "explosion", m.position, 0.7)
+	m.vivant = false
+	m.queue_free()
+
+func ajouter_batiment_voisin(f: DonneesBatiment, d: Dictionary, peer: int, n: int) -> Batiment:
+	var b := Batiment.new()
+	b.voisin = peer
+	b.n_voisin = n
+	add_child(b)
+	b.installer(self, f, d.pos, d.pos + Vector3.UP * 120.0)
+	var i := int(d.get("g", -1))
+	if i >= 0 and i < relief.gisements.size() and relief.gisements[i].foreuse == null:
+		b.gisement = relief.gisements[i]
+		b.gisement.foreuse = b
+		b.gisement.noeud.visible = false
+	b.rotation.y = float(d.get("angle", 0.0))
+	b.coque = clampf(float(d.get("vie", 1.0)), 0.01, 1.0) * f.coque
+	b.alimente = bool(d.get("courant", false))
+	if not d.get("neuf", false):
+		b.etape = Batiment.Etape.EN_SERVICE
+		b.position = b._sol
+		b.scale = Vector3.ONE
+	batiments_voisins.append(b)
+	relief._boucher(b._sol, ceili(b.rayon / Relief.CASE))
+	return b
+
+func retirer_batiment_voisin(b: Batiment, detruit: bool) -> void:
+	batiments_voisins.erase(b)
+	if not b.gisement.is_empty():
+		b.gisement.foreuse = null
+		b.gisement.noeud.visible = b.gisement.vu and b.gisement.stock > 0.0
+	relief._boucher(b._sol, ceili(b.rayon / Relief.CASE), false)
+	if detruit and is_inside_tree():
+		effets.explosion(b.position + Vector3.UP * 14.0, b.rayon, LecteurVox.charger(b.fiche.modele).couleurs)
+	b.queue_free()
+
+## Les ennemis d'ici laissent la place à ceux du maître du monde.
+func vider_hostiles() -> void:
+	for h in hostiles:
+		h.queue_free()
+	hostiles.clear()
+	for p in postes:
+		p.attend = true
+
+func recompter_les_camps() -> void:
+	for i in camps.size():
+		camps[i].reste = hostiles.filter(func(h: Hostile) -> bool: return h.camp == i).size()
+	for i in postes.size():
+		postes[i].reprendre_parias(hostiles.filter(func(h: Hostile) -> bool: return h.lieu == i))
+
+func regler_gisement(i: int, stock: float) -> void:
+	var g := relief.gisements[i]
+	if g.foreuse and not g.foreuse.voisin: # notre foreuse est dessus : c'est la base qui compte
+		return
+	g.stock = clampf(stock, 0.0, g.max)
+	g.noeud.scale = Vector3.ONE * 1.2 * lerpf(0.35, 1.0, g.stock / g.max)
+	g.noeud.visible = g.vu and g.stock > 0.0 and g.foreuse == null
+
+func voir_gisement(i: int) -> void:
+	var g := relief.gisements[i]
+	g.vu = true
+	g.noeud.visible = g.stock > 0.0 and g.foreuse == null
+
+func casser_rocher(i: int) -> void:
+	var r: Dictionary = relief._rochers[i]
+	r.vie = 0.0
+	r.noeud.visible = false
+	relief._boucher(r.pos, 2, false)
+
+func ecrire_meteo() -> Array:
+	return [meteo, suivante, reste_meteo, blizzard, _direction_vent]
+
+func lire_meteo(l: Variant) -> void:
+	if not (l is Array and l.size() == 5 and l[0] is int and l[1] is int and l[2] is float and l[3] is float and l[4] is float):
+		return
+	var avant := meteo
+	meteo = clampi(l[0], 0, 2) as Meteo
+	suivante = clampi(l[1], 0, 2) as Meteo
+	reste_meteo = clampf(l[2], 0.0, 600.0)
+	blizzard = lerpf(blizzard, clampf(l[3], 0.0, 1.0), 0.5)
+	_direction_vent = l[4]
+	if meteo != avant and not en_transit:
+		parler(tete(), ["calme", "blizzard", "orage"][meteo])
+		if meteo != Meteo.CALME:
+			Sons.jouer("alerte", 0.6)
+
+func _meteo_d_ailleurs() -> bool:
+	return Reseau.sol.surface == self and not Reseau.sol.suis_maitre()
+
+func _seisme_commence() -> void:
+	if Reseau.sol.surface == self:
+		Reseau.sol.seisme()
+
+func trembler() -> void:
+	_seisme = 0.0
+	_faire_seismes(0.0)
 
 func garages() -> Array:
 	return batiments.filter(func(b: Batiment) -> bool: return b.alimente and b.fiche.role == DonneesBatiment.Role.GARAGE)
@@ -303,7 +439,7 @@ func arriver() -> void:
 			_defense = colonie.assaillants
 			colonie.menace = 0.0
 			attaquer_au_sol(_defense, true)
-		elif not colonie.active() and not Profil.primes.has("conseil:base"):
+		elif not Profil.sol_libre and not colonie.active() and not Profil.primes.has("conseil:base"):
 			Profil.primes["conseil:base"] = true
 			message.emit("Avec 18 fer, tu peux fonder une base : un générateur et une foreuse", Jeu.ACCENT)
 
@@ -414,8 +550,12 @@ func _rembarquer() -> void:
 			commandes.selection.erase(m)
 			m.queue_free()
 
+const MACHINES_ESSAI := 12 ## au-delà, le jeu ralentirait
+
 ## Aventure : nombre de méchas de ce type encore à bord.
 func a_bord(f: DonneesMachine) -> int:
+	if Profil.sol_libre:
+		return 99
 	var n := int(Profil.mechas.get(Profil.id_mecha(f), 0))
 	for m in machines:
 		if m.has_meta("fiche") and m.get_meta("fiche") == f:
@@ -446,9 +586,11 @@ func refus_largage(f: Resource, p: Vector3) -> String:
 	elif Jeu.aventure:
 		if a_bord(f) <= 0:
 			return "Plus de %s à bord" % f.nom
-		if porteur.armature.genre_mort(DonneesModule.Genre.BAIE):
+		if Profil.sol_libre:
+			pass
+		elif porteur.armature.genre_mort(DonneesModule.Genre.BAIE):
 			return Touches.texte("Baie de largage en panne : répare ({reparer})")
-		if baies_libres() < f.encombrement:
+		elif baies_libres() < f.encombrement:
 			return "Pas assez de baies ou de rampes"
 	elif ferraille < f.cout:
 		return "Pas assez de ferraille"
@@ -462,8 +604,9 @@ func refus_largage(f: Resource, p: Vector3) -> String:
 		for m in machines:
 			if m.fiche == f and f.genre != DonneesMachine.Genre.MECHA: # les IA sont uniques, pas les méchas
 				return "%s est déjà au sol" % f.ia
-		if machines.size() - 1 >= region().machines_max:
-			return "Déjà %d machines au sol" % region().machines_max
+		var maxi := MACHINES_ESSAI if Profil.sol_libre and Jeu.aventure else region().machines_max
+		if machines.size() - 1 >= maxi:
+			return "Déjà %d machines au sol" % maxi
 		if f.genre == DonneesMachine.Genre.MECHA:
 			return "" if not relief._grille_mecha.is_point_solid(relief._noeud(p)) else "Terrain trop accidenté"
 		return "" if relief.praticable(p, 1) else "Terrain trop accidenté"
@@ -474,7 +617,7 @@ func refus_largage(f: Resource, p: Vector3) -> String:
 	for g in relief.gisements:
 		if g.vu and g.pos.distance_to(p) < r + 26.0:
 			return "Garde ce gisement pour une foreuse"
-	for a in batiments:
+	for a in batiments + batiments_voisins:
 		if Machine._plat(a._sol - p).length() < a.rayon + r + 6.0:
 			return "Trop près d'un bâtiment"
 	var mini_h := INF
@@ -502,6 +645,10 @@ func larguer(f: Resource, p: Vector3) -> bool:
 		ferraille -= f.cout
 	Sons.jouer("largage")
 	if f is DonneesMachine:
+		if Jeu.aventure and Profil.sol_libre: # achetée sur place si l'on n'en a plus
+			var id := Profil.id_mecha(f)
+			var dehors := machines.filter(func(m: Machine) -> bool: return m.has_meta("fiche") and m.get_meta("fiche") == f).size()
+			Profil.mechas[id] = maxi(int(Profil.mechas.get(id, 0)), dehors + 1)
 		var m := ajouter_machine(f, p, porteur.cap)
 		m.allure = 0.0
 		effets.onde(m.position + Vector3.UP * 4.0, 50.0, Color("c0ced6"))
@@ -553,14 +700,33 @@ func ajouter_machine(f: DonneesMachine, pos: Vector3, angle: float) -> Machine:
 	add_child(m)
 	m.set_meta("fiche", f) # un mécha travaille sur une copie de sa fiche, au nom de son pilote
 	m.installer(self, f, pos, angle)
-	if f.arme != "": # toutes les machines de combat sont armées, en aventure comme dans les missions
-		for id: String in Profil.armes_montees(Profil.id_mecha(f)) if Jeu.aventure else f.armes_serie:
-			if id != "":
-				var ou := m.point_armement()
-				m.armer(Armurerie.reglee(id) if Jeu.aventure else Armurerie.fiche(id), ou[0], ou[1], ou[2])
+	_armer(m, f)
 	m.perdue.connect(_sur_perte)
 	machines.append(m)
 	return m
+
+## Toutes les machines de combat sont armées, en aventure comme dans les missions.
+func _armer(m: Machine, f: DonneesMachine) -> void:
+	if f.arme == "":
+		return
+	for id: String in Profil.armes_montees(Profil.id_mecha(f)) if Jeu.aventure else f.armes_serie:
+		if id != "":
+			var ou := m.point_armement()
+			m.armer(Armurerie.reglee(id) if Jeu.aventure else Armurerie.fiche(id), ou[0], ou[1], ou[2])
+
+## L'armement de ce type de machine a changé : celles qui sont posées le reçoivent.
+func rearmer(id: String) -> void:
+	for m in machines:
+		if m.has_meta("fiche") and Profil.id_mecha(m.get_meta("fiche")) == id:
+			for a in m.arsenal:
+				a.queue_free()
+			m.arsenal.clear()
+			m.arme_sol = null
+			m.chargeurs = null
+			_armer(m, m.get_meta("fiche"))
+			if m.arme_sol == null and m.outil == Machine.Outil.ARME:
+				m.outil = m.outils()[0] as Machine.Outil if not m.outils().is_empty() else Machine.Outil.CAPACITE
+			Reseau.sol.redire(m)
 
 # ------------------------------------------------------------------ bandits au sol
 func _creer_camps() -> void:
@@ -689,7 +855,7 @@ func hostile_proche(p: Vector3, portee: float) -> Hostile:
 
 func machine_proche(p: Vector3, portee: float) -> Machine:
 	var mieux: Machine = null
-	for m in machines:
+	for m in toutes():
 		if m.vivant and not m.volant and m.position.distance_to(p) < portee:
 			portee = m.position.distance_to(p)
 			mieux = m
@@ -697,7 +863,15 @@ func machine_proche(p: Vector3, portee: float) -> Machine:
 
 ## Le vaisseau, s'il vole assez près pour un tir antiaérien.
 func cible_en_vol(p: Vector3, portee: float) -> Node3D:
-	return porteur if porteur and porteur.pilote and porteur.vivant and not en_transit and porteur.hauteur_sol > 14.0 and porteur.position.distance_to(p) < portee else null
+	var mieux: Node3D = null
+	if porteur and porteur.pilote and porteur.vivant and not en_transit and porteur.hauteur_sol > 14.0 and porteur.position.distance_to(p) < portee:
+		mieux = porteur
+		portee = porteur.position.distance_to(p)
+	for m in visiteurs:
+		if m is Porteur and m.pilote and m.vivant and m.visible and m.hauteur_sol > 14.0 and m.position.distance_to(p) < portee:
+			mieux = m
+			portee = m.position.distance_to(p)
+	return mieux
 
 ## Rien entre les deux points ? (le relief sert de couvert)
 func voit(a: Vector3, b: Vector3) -> bool:
@@ -779,6 +953,15 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 			break
 	return anticiper(de, p, Vector3.ZERO, arme, m.vitesse_reelle())
 
+## Tout ce que nos tirs peuvent toucher : les ennemis, et les machines des joueurs adverses.
+func adversaires() -> Array:
+	if visiteurs.is_empty():
+		return hostiles
+	var l := []
+	l.append_array(hostiles)
+	l.append_array(visiteurs.filter(Reseau.sol.attaquable))
+	return l
+
 func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 	var fin := a + dir * arme.portee
 	for i in range(1, int(arme.portee / 12.0)):
@@ -787,18 +970,19 @@ func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 			fin = q
 			break
 	var long := a.distance_to(fin)
-	var sur_ligne := hostiles.filter(func(h: Hostile) -> bool:
+	var sur_ligne := adversaires().filter(func(h: Node3D) -> bool:
 		var t := (TirsSol.centre_de(h) - a).dot(dir)
-		return t > 0.0 and t < long and (a + dir * t).distance_to(TirsSol.centre_de(h)) < h.rayon + 4.0)
-	sur_ligne.sort_custom(func(x: Hostile, y: Hostile) -> bool: return x.position.distance_to(a) < y.position.distance_to(a))
+		return t > 0.0 and t < long and (a + dir * t).distance_to(TirsSol.centre_de(h)) < TirsSol.rayon_de(h) + 4.0)
+	sur_ligne.sort_custom(func(x: Node3D, y: Node3D) -> bool: return x.position.distance_to(a) < y.position.distance_to(a))
 	for k in mini(sur_ligne.size(), arme.perce + 1):
-		var h: Hostile = sur_ligne[k]
+		var h: Node3D = sur_ligne[k]
 		if k == arme.perce:
 			fin = TirsSol.centre_de(h)
 		if arme.zone > 0.0:
 			tirs._boum(h.position, arme)
-		h.encaisser(arme.degats, arme, TirsSol.centre_de(h))
+		tirs.toucher(h, arme.degats, arme, TirsSol.centre_de(h))
 	effets.rayon(a, fin, arme.couleur, arme.epaisseur, 0.35)
+	Reseau.sol.faisceau_parti(0, a, fin, arme.couleur, arme.epaisseur, 0.35, arme.son)
 	effets.etincelles(fin, arme.couleur, 6, 60.0, 0.4, 2.0)
 
 ## Gros laser : brûle tout ce qu'il traverse pendant « secondes » (0 : on cherche seulement où il s'arrête). Renvoie son bout.
@@ -811,41 +995,44 @@ func bruler_au_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, secondes: floa
 			break
 	var long := a.distance_to(fin)
 	var l := []
-	for h in hostiles:
+	for h: Node3D in adversaires():
 		var c := TirsSol.centre_de(h)
 		var t := (c - a).dot(dir)
-		if h.vivant and t > 0.0 and t < long and (a + dir * t).distance_to(c) < h.rayon + arme.epaisseur * 0.7:
+		if h.vivant and t > 0.0 and t < long and (a + dir * t).distance_to(c) < TirsSol.rayon_de(h) + arme.epaisseur * 0.7:
 			l.append([t, h])
 	l.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for k in mini(l.size(), arme.perce + 1):
 		if k == arme.perce:
 			fin = a + dir * l[k][0]
 		if secondes > 0.0:
-			l[k][1].encaisser(arme.degats * secondes, arme, TirsSol.centre_de(l[k][1]))
+			tirs.toucher(l[k][1], arme.degats * secondes, arme, TirsSol.centre_de(l[k][1]))
 	return fin
 
 func tirer_arc(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
-	var touches: Array[Hostile] = []
+	var touches := []
 	var p := a
-	var h: Hostile = null
+	var h: Node3D = null
 	var mieux := 0.55
-	for c in hostiles:
+	var tous := adversaires()
+	for c: Node3D in tous:
 		var d := TirsSol.centre_de(c) - a
 		if d.length() < arme.portee and d.normalized().dot(dir) > mieux:
 			mieux = d.normalized().dot(dir)
 			h = c
 	if h == null:
 		effets.arc(a, a + dir * arme.portee * 0.6, arme.couleur, arme.epaisseur)
+		Reseau.sol.faisceau_parti(1, a, a + dir * arme.portee * 0.6, arme.couleur, arme.epaisseur, 0.1, arme.son)
 		return
 	for k in arme.perce + 1:
 		var q := TirsSol.centre_de(h)
 		effets.arc(p, q, arme.couleur, arme.epaisseur)
+		Reseau.sol.faisceau_parti(1, p, q, arme.couleur, arme.epaisseur, 0.1, arme.son if k == 0 else "")
 		p = q
 		touches.append(h)
-		h.encaisser(arme.degats * pow(0.8, k), arme, q)
-		var suivant: Hostile = null
+		tirs.toucher(h, arme.degats * pow(0.8, k), arme, q)
+		var suivant: Node3D = null
 		var dmin := 130.0
-		for c in hostiles:
+		for c: Node3D in tous:
 			if not c in touches and c.position.distance_to(p) < dmin:
 				dmin = c.position.distance_to(p)
 				suivant = c
@@ -862,14 +1049,17 @@ func alerter(h: Hostile) -> void:
 func hostile_detruit(h: Hostile) -> void:
 	hostiles.erase(h)
 	var ici := Profil.planete_id(planete)
-	if h.fiche.butin > 0:
+	if not h.distant and Reseau.sol.surface == self:
+		Reseau.sol.hostile_mort(h)
+	var a_nous := h.dernier == 0 # sinon, le butin est à celui qui l'a abattu
+	if a_nous and h.fiche.butin > 0:
 		Profil.credits += h.fiche.butin
 		interface.texte_flottant("+%d cr" % h.fiche.butin, h.position + Vector3.UP * 12.0, Jeu.ACCENT)
-	if h.fiche.depouille != "":
+	if a_nous and h.fiche.depouille != "":
 		var n := Profil.ranger(h.fiche.depouille, h.fiche.nb_depouille)
 		if n > 0:
 			interface.texte_flottant("+%d %s" % [n, Profil.ressource(h.fiche.depouille).nom], h.position + Vector3.UP * 6.0, Profil.ressource(h.fiche.depouille).couleur)
-	if h.est_bete():
+	if a_nous and h.est_bete():
 		annoncer(Contrats.signaler(DonneesContrat.Type.CHASSE, ici))
 	if h.camp < 0:
 		return
@@ -894,7 +1084,8 @@ func hostile_detruit(h: Hostile) -> void:
 	message.emit(gain, Jeu.VERT)
 
 func _bandits_au_sol(delta: float) -> void:
-	if _defense > 0 and not hostiles.any(func(h: Hostile) -> bool: return h.camp == -1):
+	_attente_defense -= delta
+	if _defense > 0 and _attente_defense <= 0.0 and not hostiles.any(func(h: Hostile) -> bool: return h.camp == -1):
 		message.emit("Base défendue : +%d cr" % (_defense * 40), Jeu.VERT)
 		Profil.credits += _defense * 40
 		_defense = 0
@@ -913,10 +1104,11 @@ func _bandits_au_sol(delta: float) -> void:
 		var h := hostile_proche(porteur.position, PORTEE_PORTEUR)
 		if h:
 			effets.rayon(porteur.position + Vector3.DOWN * 6.0, h.position, Color("46c8ee"), 1.6, 0.16)
+			Reseau.sol.faisceau_parti(0, porteur.position + Vector3.DOWN * 6.0, h.position, Color("46c8ee"), 1.6, 0.16, "laser")
 			h.encaisser(9.0, Armurerie.fiche("laser"), h.position)
 			Sons.jouer_ici("laser", porteur.position, 0.5)
 	# de temps en temps, des motards viennent chercher les machines
-	if machine_proche(Vector3.ZERO, INF) == null or en_transit:
+	if machine_proche(Vector3.ZERO, INF) == null or en_transit or not Reseau.sol.suis_maitre():
 		return
 	_prochaine_attaque -= delta
 	if _prochaine_attaque <= 0.0:
@@ -927,10 +1119,21 @@ func _bandits_au_sol(delta: float) -> void:
 ## « base » : ils visent les bâtiments plutôt que la machine la plus proche.
 func attaquer_au_sol(n: int, base := false) -> void:
 	var m := commandes.conduite if commandes.conduite and not commandes.conduite.volant else machine_proche(porteur.position if porteur else Vector3.ZERO, INF)
-	var a := randf() * TAU
 	var la := m.position if m else (porteur.position if porteur else relief.depart)
 	if (base or m == null) and not batiments.is_empty():
 		la = batiments.pick_random().position
+	_attente_defense = 5.0
+	if Reseau.sol.surface == self and not Reseau.sol.suis_maitre():
+		Reseau.sol.demander_attaque(n, base, la)
+	else:
+		lancer_motards(n, base, la)
+	message.emit("Motards bandits en approche" if n > 1 else "Un motard bandit approche", Jeu.ENNEMI)
+	Sons.jouer("alerte", 0.7)
+
+var _attente_defense := 0.0
+
+func lancer_motards(n: int, base: bool, la: Vector3) -> void:
+	var a := randf() * TAU
 	for k in n:
 		var p := la + Vector3(sin(a), 0, cos(a)) * 620.0 + Vector3(randf_range(-50, 50), 0, randf_range(-50, 50))
 		p.x = clampf(p.x, -relief.zone.x + 80.0, relief.zone.x - 80.0)
@@ -939,15 +1142,13 @@ func attaquer_au_sol(n: int, base := false) -> void:
 		h.alerte = 60.0
 		h.poste = la
 		h.assaut = base
-	message.emit("Motards bandits en approche" if n > 1 else "Un motard bandit approche", Jeu.ENNEMI)
-	Sons.jouer("alerte", 0.7)
 
 ## Ce qu'un hostile peut viser : une machine, ou un bâtiment s'il attaque la base.
 func cible_proche(p: Vector3, portee: float, batiments_aussi: bool) -> Node3D:
 	var c: Node3D = machine_proche(p, portee)
 	if batiments_aussi:
 		var d := c.position.distance_to(p) if c else portee
-		for b in batiments:
+		for b in batiments + batiments_voisins:
 			if b.en_service() and b.position.distance_to(p) < d:
 				d = b.position.distance_to(p)
 				c = b
@@ -1008,7 +1209,10 @@ func commander_drones() -> void:
 ## Bâtiments et ennemis s'ajoutent aux machines (voir convoi.gd).
 func obstacles(m: Machine) -> Array[Dictionary]:
 	var l := super(m)
-	for b in batiments:
+	for a in visiteurs:
+		if not a.volant and a.vivant and a.visible and Machine._plat(a.position - m.position).length() < 80.0 and absf(a.position.y - m.position.y) < 50.0:
+			l.append({"n": a, "pos": a.position, "rayon": minf(a.demi_large, 16.0), "masse": a.fiche.masse, "vit": a.vitesse_reelle()})
+	for b in batiments + batiments_voisins:
 		if b.en_service() and Machine._plat(b.position - m.position).length() < b.rayon + 30.0 and m.position.y < b.position.y + b.hauteur():
 			l.append({"n": b, "pos": b.position, "rayon": b.rayon * 0.85, "masse": INF, "vit": Vector3.ZERO})
 	for h in hostiles:
@@ -1017,6 +1221,8 @@ func obstacles(m: Machine) -> Array[Dictionary]:
 	return l
 
 func percuter(o: Dictionary, part: float, ou: Vector3, elan: Vector3) -> void:
+	if TirsSol.est_a_un_autre(o.n): # son propriétaire voit le choc aussi, et compte ses propres dégâts
+		return
 	if o.n is Batiment:
 		if part * Chocs.reglages().batiment > 0.01:
 			o.n.blesser(part * Chocs.reglages().batiment * o.n.fiche.coque)
@@ -1111,7 +1317,9 @@ func dans_refuge(p: Vector3) -> bool:
 		return true
 	if poste_habite(p):
 		return true
-	for b in batiments:
+	if visiteurs.any(func(m: Machine) -> bool: return m is Porteur and m.visible and Machine._plat(m.position - p).length() < 190.0):
+		return true
+	for b in batiments + batiments_voisins:
 		if b.alimente and b.fiche.role == DonneesBatiment.Role.ABRI and b.position.distance_to(p) < b.fiche.rayon_effet:
 			return true
 	return false
@@ -1120,7 +1328,7 @@ func refuge_proche(p: Vector3) -> Vector3:
 	var mieux := Vector3.INF
 	if porteur:
 		mieux = Vector3(porteur.position.x, 0, porteur.position.z)
-	for b in batiments:
+	for b in batiments + batiments_voisins:
 		if b.alimente and b.fiche.role == DonneesBatiment.Role.ABRI and (mieux == Vector3.INF or Machine._plat(b.position - p).length() < Machine._plat(mieux - p).length()):
 			mieux = b.position + Vector3(0, 0, b.rayon + 24.0)
 	return mieux
@@ -1289,7 +1497,7 @@ func _process(delta: float) -> void:
 	if Jeu.aventure:
 		_bandits_au_sol(delta)
 		_respirer(delta)
-	if tirs:
+	if tirs and Reseau.sol.suis_maitre():
 		_calmer_la_faune(delta)
 	if colonie and not en_transit:
 		for n in Profil.avancer_colonies(delta):

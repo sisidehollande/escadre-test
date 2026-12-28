@@ -19,7 +19,7 @@ class Etat:
 	var fore := Vector3.ZERO      ## bout du rayon de sa foreuse
 	var drones: Array = []        ## [numéro de fiche, position]
 
-enum Drapeau { FURTIF = 1, TURBO = 2, FORE = 4, PACIFIQUE = 8, INTOUCHABLE = 16, IONISE = 32, RADAR = 64 }
+enum Drapeau { FURTIF = 1, TURBO = 2, FORE = 4, PACIFIQUE = 8, INTOUCHABLE = 16, IONISE = 32, RADAR = 64, CONDUIT = 128 }
 
 const GARDES := 14
 

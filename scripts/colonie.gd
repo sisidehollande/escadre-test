@@ -112,6 +112,8 @@ func verser(id: String, q: float) -> int:
 # ------------------------------------------------------------------ construction, payée en matières
 ## Ce qui manque pour payer (soute du vaisseau et stock de la base réunis). Chaîne vide = c'est bon.
 func manque(f: DonneesBatiment) -> String:
+	if Profil.sol_libre:
+		return ""
 	var l := []
 	for id: String in f.materiaux:
 		var n := int(f.materiaux[id]) - contient(id) - int(Profil.cale.get(id, 0))
@@ -120,6 +122,8 @@ func manque(f: DonneesBatiment) -> String:
 	return "" if l.is_empty() else "Il manque " + ", ".join(l)
 
 func payer(f: DonneesBatiment) -> void:
+	if Profil.sol_libre:
+		return
 	for id: String in f.materiaux:
 		var n := int(f.materiaux[id])
 		n -= retirer(id, n)

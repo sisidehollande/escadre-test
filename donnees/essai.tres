@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1")
 credits_illimites = true
+construction_libre = true

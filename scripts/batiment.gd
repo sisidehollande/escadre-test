@@ -12,6 +12,8 @@ var alimente := false
 var relie := false
 var rayon := 24.0
 var gisement: Dictionary = {}
+var voisin := 0            ## joueur à qui il appartient. 0 = à nous
+var n_voisin := 0
 var dossier := {}          ## Aventure : ses données dans la base (voir colonie.gd)
 var vivant: bool:
 	get:
@@ -87,6 +89,9 @@ func en_service() -> bool:
 	return etape == Etape.EN_SERVICE
 
 func blesser(d: float) -> void:
+	if voisin != 0:
+		Reseau.sol.blesser_voisin(voisin, n_voisin, SolPartage.Quoi.BATIMENT, d, position)
+		return
 	coque -= d
 	_eclat = 0.6
 	surface.effets.etincelles(position + Vector3.UP * 18.0, Color("f5ad38"), 8, 50.0, 0.5, 2.0)
@@ -122,7 +127,8 @@ func _process(delta: float) -> void:
 			if k >= 1.0:
 				etape = Etape.EN_SERVICE
 				scale = Vector3.ONE
-				surface.batiment_pret(self)
+				if voisin == 0:
+					surface.batiment_pret(self)
 		Etape.EN_SERVICE:
 			_travailler(delta)
 	_eclat = maxf(_eclat - delta * 3.0, 0.0)
@@ -131,6 +137,14 @@ func _process(delta: float) -> void:
 	_matiere.set_shader_parameter("lueur", 1.5 if alimente or etape != Etape.EN_SERVICE else 0.15)
 
 func _travailler(delta: float) -> void:
+	if voisin != 0: # il travaille chez son propriétaire : ici, on le voit faire
+		if alimente and fiche.role == DonneesBatiment.Role.FOREUSE:
+			_corps.position.y += sin(surface.temps * 30.0) * 0.06
+			if randf() < delta * 9.0:
+				surface.effets.cube(position + Vector3(randf_range(-5, 5), 3, randf_range(-5, 5)), Vector3(randf_range(-14, 14), randf_range(15, 34), randf_range(-14, 14)), [Color("67534b"), Color("f5ad38"), Color("8e7763")][randi() % 3], 0.8, 2.2)
+		elif alimente and fiche.role == DonneesBatiment.Role.TOURELLE:
+			_defendre(delta)
+		return
 	if surface.blizzard > 0.5:
 		var e := surface.relief.exposition(position)
 		if e > 0.6:
@@ -182,7 +196,7 @@ func _defendre(delta: float) -> void:
 		return
 	var dir := (Surface.anticiper(bouche, TirsSol.centre_de(h), h.vit, fiche.arme) - bouche).normalized()
 	_canon.global_basis = _canon.global_basis.orthonormalized().slerp(Basis.looking_at(dir, Vector3.UP), 1.0 - exp(-8.0 * delta))
-	if _tir <= 0.0:
+	if _tir <= 0.0 and voisin == 0:
 		_tir = fiche.arme.cadence
 		surface.tirs.tirer(fiche.arme, bouche + dir * 18.0, dir, 0, 1.0, h, Vector3.ZERO)
 		surface.effets.etincelles(bouche + dir * 20.0, fiche.arme.couleur, 3, 30.0, 0.14, 1.8)

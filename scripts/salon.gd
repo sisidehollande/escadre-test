@@ -20,7 +20,7 @@ func _init() -> void:
 func _ready() -> void:
 	_nom = _saisie(Reseau.pseudo, 16)
 	_equipe = _choix(Reseau.reglages().equipes, Reseau.equipe)
-	_ranger("Ton nom", _nom)
+	_ranger("Ton nom", _nom).add_child(_texte("version %s" % Reseau.VERSION, Jeu.TEXTE_DOUX))
 	_ranger("Équipe", _equipe)
 	add_child(HSeparator.new())
 	_modes = Rencontre.modes()
@@ -51,6 +51,9 @@ func _ready() -> void:
 	Reseau.refuse.connect(_sur_refus)
 	Reseau.accepte.connect(Jeu.lancer_multi)
 	Reseau.change.connect(_montrer_maison)
+	Reseau.change.connect(func() -> void:
+		if Reseau.phase == Reseau.Phase.APPEL and Reseau.trouve:
+			_dire("Hôte trouvé, il prépare ta place...", Jeu.VERT))
 	Reseau.ecouter(true)
 	_montrer_maison()
 

@@ -101,6 +101,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	if Jeu.aventure and t == "base":
 		convoi.interface.ouvrir_base()
 		return
+	if Jeu.aventure and t == "acheter":
+		convoi.interface.ouvrir_achats()
+		return
 	if Jeu.aventure and t == "drones":
 		surface().basculer_drones()
 		return

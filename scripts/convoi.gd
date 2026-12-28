@@ -143,6 +143,10 @@ func tete() -> Machine:
 			return m
 	return machines[0]
 
+## Toutes les machines du monde, celles des autres joueurs comprises (voir surface.gd).
+func toutes() -> Array[Machine]:
+	return machines
+
 func vivantes() -> Array[Machine]:
 	return machines.filter(func(m: Machine) -> bool: return m.vivant)
 
@@ -185,8 +189,14 @@ func _process(delta: float) -> void:
 	_defilement.suivre(camera.global_position, pilotee.vitesse_reelle() if au_volant else Vector3.ZERO, au_volant, delta, pilotee.hauteur_sol if au_volant and pilotee.volant else 0.0, pilotee.position if au_volant else Vector3.INF, vent)
 	rendu.ambiance_sol(trajet, blizzard, magnetique, temps, camera.recul)
 
+func _meteo_d_ailleurs() -> bool:
+	return false
+
 func _faire_meteo(delta: float) -> void:
 	reste_meteo -= delta
+	if _meteo_d_ailleurs(): # un autre joueur la fait pour nous
+		reste_meteo = maxf(reste_meteo, 0.2)
+		_seisme = maxf(_seisme, 0.2)
 	if reste_meteo <= 0.0 and not fini:
 		var avant := meteo
 		meteo = suivante
@@ -213,11 +223,15 @@ func _faire_meteo(delta: float) -> void:
 	vent = Vector3(cos(_direction_vent), -0.12, sin(_direction_vent)) * (26.0 + 330.0 * blizzard)
 	Sons.ambiance_vent(0.15 + 0.85 * blizzard)
 
+func _seisme_commence() -> void:
+	pass
+
 func _faire_seismes(delta: float) -> void:
 	_seisme -= delta
 	if _seisme <= 0.0 and not fini:
 		_seisme = randf_range(trajet.entre_seismes.x, trajet.entre_seismes.y)
 		_secousse = 3.2
+		_seisme_commence()
 		parler(tete(), "seisme")
 		Sons.jouer("seisme")
 		# des blocs se détachent des parois au-dessus de chaque machine encaissée

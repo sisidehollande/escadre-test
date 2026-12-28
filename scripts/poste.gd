@@ -21,6 +21,7 @@ var fiche: DonneesPoste
 var centre := Vector3.ZERO
 var cachettes: Array[Dictionary] = [] ## {pos, noeud, cle, t, vide, numero}
 var vu := false
+var attend := false            ## à plusieurs : on ne sait pas encore qui l'occupe
 var libere := false          ## les parias ont été chassés
 
 var _rng := RandomNumberGenerator.new()
@@ -101,6 +102,7 @@ func _peupler() -> void:
 		DonneesPoste.Etat.PARIAS:
 			for i in fiche.nb_parias:
 				_parias.append(surface._ajouter_hostile("paria", _point_libre(), Hostile.PARIAS))
+				_parias[-1].lieu = surface.postes.find(self)
 		DonneesPoste.Etat.ABANDONNE:
 			if fiche.tanniere != "":
 				surface.creer_meute(fiche.tanniere, _point_libre(), fiche.nb_tanniere)
@@ -136,6 +138,21 @@ func _ajouter_habitant(p: Vector3) -> void:
 	add_child(n)
 	_gens.append({"n": n, "but": n.position, "attente": randf() * 6.0, "jambes": jambes, "t": 0.0})
 
+## À plusieurs : ceux qui l'occupent chez le maître du monde.
+func reprendre_parias(l: Array) -> void:
+	attend = false
+	_parias.assign(l)
+	if fiche.etat == DonneesPoste.Etat.PARIAS and l.is_empty():
+		libere = true
+
+## Un autre joueur a vidé cette cachette.
+func coffre_vide(i: int) -> void:
+	for c in cachettes:
+		if c.numero == i and not c.vide:
+			c.vide = true
+			c.noeud.visible = false
+			Profil.fouilles[c.cle] = Profil.escales
+
 func habite() -> bool:
 	return fiche.etat == DonneesPoste.Etat.HABITE
 
@@ -160,7 +177,7 @@ func _process(delta: float) -> void:
 	if not vu:
 		vu = true
 		surface.message.emit("%s. %s" % [fiche.nom, fiche.histoire], couleur())
-	if fiche.etat == DonneesPoste.Etat.PARIAS and not libere and _parias.all(func(h: Variant) -> bool: return not is_instance_valid(h) or not h.vivant):
+	if fiche.etat == DonneesPoste.Etat.PARIAS and not libere and not attend and _parias.all(func(h: Variant) -> bool: return not is_instance_valid(h) or not h.vivant):
 		libere = true
 		Profil.credits += PRIME_PARIAS
 		surface.message.emit("%s est à toi : +%d cr. Fouille tranquillement" % [fiche.nom, PRIME_PARIAS], Jeu.VERT)
@@ -261,5 +278,6 @@ func _vivre(delta: float) -> void:
 		var h := surface.hostile_proche(centre, ACCUEIL)
 		if h:
 			surface.effets.rayon(centre + Vector3.UP * 60.0, h.position, Color("68c258"), 1.6, 0.16)
-			h.encaisser(8.0, Armurerie.fiche("laser"), h.position)
+			if Reseau.sol.suis_maitre():
+				h.encaisser(8.0, Armurerie.fiche("laser"), h.position)
 			Sons.jouer_ici("laser", centre, 0.4)

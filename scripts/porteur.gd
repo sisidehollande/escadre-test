@@ -87,7 +87,7 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 		_corps.add_child(t)
 		_tourelles.append(t)
 	armes_vaisseau = f.armes
-	if Jeu.aventure: # ses canons servent aussi au-dessus du sol, un poste par type d'arme
+	if Jeu.aventure and jumeau == null: # ses canons servent aussi au-dessus du sol, un poste par type d'arme
 		var compte := {}
 		for a in f.armes:
 			compte[a.nom] = int(compte.get(a.nom, 0)) + 1
@@ -278,6 +278,9 @@ func _se_proteger(delta: float) -> void:
 
 ## Un missile l'a touché : des organes cassent. Il peut tomber en panne et se poser. Le missile seul ne l'achève pas, le sol si.
 func blesser(d: float, ou: Vector3) -> void:
+	if jumeau:
+		super(d, ou)
+		return
 	if not vivant or not pilote:
 		return
 	armature.souffler(_corps.to_local(ou), demi_long * 0.55, d * Armature.reglages().missile_au_sol)
@@ -286,6 +289,67 @@ func blesser(d: float, ou: Vector3) -> void:
 	convoi.effets.etincelles(ou, Color("f5ad38"), 12, 60.0, 0.5, 2.2)
 	if conduit:
 		convoi.camera.secouer(6.0, position)
+
+## Le tir d'un autre joueur : lui peut l'achever.
+func abattre(d: float, ou: Vector3) -> void:
+	if not vivant or not pilote:
+		return
+	var reste := coque - d
+	blesser(d, ou)
+	if reste <= 0.0:
+		_mourir()
+
+func etat_partage() -> Jumeau.Etat:
+	var e := super()
+	e.vel = vel
+	e.tangage = _tangage + rotation.x
+	e.roulis = _roulis
+	e.poussee = clampf(vel.length() / VITESSE, 0.25, 1.5) if not conduit else 0.3 + gaz + 0.9 * float(turbo_actif)
+	if turbo_actif:
+		e.drapeaux |= Jumeau.Drapeau.TURBO
+	if not pilote:
+		e.drapeaux |= Jumeau.Drapeau.INTOUCHABLE
+	if is_instance_valid(escadrille):
+		for i in mini(escadrille.drones.size(), 24):
+			if escadrille.drones[i].vivant:
+				e.drones.append([i, escadrille.drones[i].position])
+	return e
+
+func _suivre_de_loin(delta: float) -> void:
+	var e := _lire_jumeau()
+	if e == null:
+		return
+	vel = e.vel
+	_tangage = e.tangage
+	_roulis = e.roulis
+	turbo_actif = e.drapeaux & Jumeau.Drapeau.TURBO != 0
+	pilote = e.drapeaux & Jumeau.Drapeau.INTOUCHABLE == 0
+	hauteur_sol = position.y - convoi.relief.hauteur(position.x, position.z)
+	rotation = Vector3(0, cap, 0)
+	_corps.basis = Basis(Vector3.RIGHT, _tangage) * Basis(Vector3.BACK, _roulis)
+	for f in _flammes:
+		f.scale = Vector3(1, 1, maxf(f.get_meta("l") * e.poussee * randf_range(0.85, 1.1), 0.01))
+	if hauteur_sol < 200.0 and randf() < delta * 12.0:
+		var p := position + Vector3(randf_range(-40, 40), 0, randf_range(-40, 40))
+		p.y = convoi.relief.hauteur(p.x, p.z) + 3.0
+		convoi.effets.cube(p, Vector3(randf() - 0.5, 0.35, randf() - 0.5) * 34.0, convoi.trajet.sol_2, 0.9, 2.2)
+	_montrer_drones(e, delta)
+
+func _montrer_drones(e: Jumeau.Etat, delta: float) -> void:
+	var f := jumeau.fiche.drones
+	while jumeau.drones.size() < f.size():
+		var d := DroneDistant.new()
+		convoi.add_child(d)
+		d.installer(jumeau, jumeau.drones.size(), Escadrille.fiche(f[jumeau.drones.size()]))
+		d.visible = false
+		jumeau.drones.append(d)
+	for d in jumeau.drones:
+		var vu := false
+		for x in e.drones:
+			if x[0] == d.k:
+				d.placer(x[1], delta)
+				vu = true
+		d.visible = vu
 
 ## Contact avec le sol. Les dégâts dépendent de la vitesse, de l'angle et de l'assiette (réglages : donnees/collisions.tres).
 ## Se poser en douceur ne casse rien. Piquer droit dans le sol détruit le vaisseau.
@@ -637,6 +701,9 @@ func _process(delta: float) -> void:
 	for m in [_matiere, _mat_tourelles]:
 		m.set_shader_parameter("eclat", _eclat)
 		m.set_shader_parameter("degats", clampf(1.0 - coque / fiche.coque, 0.0, 1.0) * 0.55)
+	if jumeau:
+		_suivre_de_loin(delta)
+		return
 	exposition = clampf((300.0 - altitude) / 160.0, 0.0, 1.0) # plus haut, il sort de la tempête
 	var pousse := clampf(vel.length() / VITESSE, 0.25, 1.5) if not conduit else 0.3 + gaz + 0.9 * float(turbo_actif)
 	for f in _flammes:

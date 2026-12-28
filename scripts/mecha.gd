@@ -156,10 +156,53 @@ func _aller_vers(p: Vector3) -> void:
 		route.remove_at(0)
 
 # ------------------------------------------------------------------ à chaque image
+func etat_partage() -> Jumeau.Etat:
+	var e := super()
+	e.vel = _vit + (Vector3.UP * _vy if not au_sol else Vector3.ZERO)
+	if not conduit and (arme_sol == null or not is_instance_valid(arme_sol.cible)):
+		e.tir = Vector3(-sin(visee), 0, -cos(visee))
+	e.bouclier = clampf(soute / fiche.soute, 0.0, 1.0)
+	if not au_sol:
+		e.drapeaux |= Jumeau.Drapeau.TURBO
+	if fore:
+		e.drapeaux |= Jumeau.Drapeau.FORE
+		e.fore = position + Vector3(-sin(visee), 0, -cos(visee)) * 32.0
+	return e
+
+func _suivre_de_loin(delta: float) -> void:
+	var e := _lire_jumeau()
+	if e == null:
+		return
+	_vit = _plat(e.vel)
+	_vy = e.vel.y
+	au_sol = e.drapeaux & Jumeau.Drapeau.TURBO == 0
+	visee = atan2(-e.tir.x, -e.tir.z)
+	visee_haut = asin(clampf(e.tir.normalized().y, -1.0, 1.0))
+	fore = e.drapeaux & Jumeau.Drapeau.FORE != 0
+	soute = e.bouclier * fiche.soute
+	if fore:
+		_recul_bras = minf(_recul_bras + delta * 5.0, 1.0)
+		if _foret:
+			_foret.rotate_object_local(Vector3.FORWARD, delta * 22.0)
+		_son_forage -= delta
+		if _son_forage <= 0.0:
+			_son_forage = 0.16
+			Sons.jouer_ici("forage", position, 0.45)
+		if randf() < delta * 40.0:
+			convoi.effets.cube(e.fore + Vector3(randf_range(-5, 5), randf_range(4, 16), randf_range(-5, 5)), (position - e.fore).normalized() * randf_range(10, 40) + Vector3(randf_range(-18, 18), randf_range(12, 40), randf_range(-18, 18)), Color("f5ad38"), 0.7, randf_range(1.4, 3.0))
+	if not au_sol and _vy > 4.0:
+		convoi.effets.cube(position + Vector3.UP * 26.0 + Vector3(sin(visee), 0, cos(visee)) * 14.0 + Effets._hasard() * 3.0, Vector3(0, -70, 0) + Effets._hasard() * 10.0, [Color("b4f7f5"), Color("46c8ee"), Color("ffe795")][randi() % 3], 0.4, 2.6)
+	_montrer_hotte()
+	_animer(delta)
+	_orienter_armes(e.tir, delta)
+
 func _process(delta: float) -> void:
 	if not vivant:
 		return
 	delta = minf(delta, 0.05)
+	if jumeau:
+		_suivre_de_loin(delta)
+		return
 	recharge = maxf(recharge - delta, 0.0)
 	protege = maxf(protege - delta, 0.0)
 	bloquee = maxf(bloquee - delta, 0.0)
@@ -284,7 +327,7 @@ func _minerai_suivant() -> void:
 func _deplacer(veut: Vector3, delta: float) -> void:
 	var rel := convoi.relief
 	# deux méchas ne se marchent pas dessus
-	for m in convoi.machines:
+	for m in convoi.toutes():
 		if m != self and not m.volant:
 			var d := _plat(position - m.position)
 			if d.length() < 38.0 and d.length() > 0.1:
@@ -349,7 +392,7 @@ func _deplacer(veut: Vector3, delta: float) -> void:
 func _contourner_batiments(delta: float) -> void:
 	if surface() == null:
 		return
-	for b in surface().batiments:
+	for b in surface().batiments + surface().batiments_voisins:
 		var d := _plat(position - b.position)
 		var libre: float = b.rayon * 0.8 + 9.0
 		if not b.en_service() or d.length() >= libre or d.length() < 0.1 or position.y > b.position.y + b.hauteur():
@@ -463,6 +506,9 @@ func _ramasser(delta: float) -> void:
 		if _t_main >= 1.0:
 			finir_prise()
 			Sons.jouer_ici("chute", position, 0.35)
+	_montrer_hotte()
+
+func _montrer_hotte() -> void:
 	var part := clampf(soute / fiche.soute, 0.0, 1.0)
 	_tas.visible = part > 0.01
 	_tas.mesh.size = Vector3(15.0, 1.0 + 12.0 * part, 6.4)

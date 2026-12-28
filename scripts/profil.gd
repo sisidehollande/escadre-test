@@ -44,6 +44,8 @@ var credits: int:
 			_credits = v
 var _credits := 0
 var illimites: bool = load("res://donnees/essai.tres").credits_illimites
+## Essai : au sol, tout se construit et se débarque librement (donnees/essai.tres).
+var sol_libre: bool = load("res://donnees/essai.tres").construction_libre
 const ILLIMITE := 999999999
 var stock := {}      ## module -> nombre possédé, posé ou non
 var mechas := {}     ## fiche de machine (nom de fichier) -> nombre possédé

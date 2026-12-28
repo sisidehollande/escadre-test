@@ -33,6 +33,7 @@ var modele: LecteurVox.Modele
 
 # conduite directe par le joueur (touche V)
 var conduit := false
+var jumeau: JumeauSol        ## elle appartient à un autre joueur : ici, on montre son double (voir sol_partage.gd)
 var radar: RadarSol            ## radar du vaisseau, sonar des autres (voir radar_sol.gd)
 var manette := Vector2.ZERO  ## x = côté, y = avant
 var visee := 0.0             ## direction regardée, dans le monde
@@ -260,6 +261,9 @@ func utiliser_capacite() -> bool:
 func blesser(d: float, ou: Vector3) -> void:
 	if not vivant or arrivee:
 		return
+	if jumeau:
+		Reseau.sol.blesser_voisin(jumeau.peer, jumeau.n, SolPartage.Quoi.MACHINE, d, ou)
+		return
 	coque -= d
 	_eclat = minf(_eclat + d * 0.03, 0.8)
 	convoi.effets.etincelles(ou, Color("f5ad38"), int(clampf(d * 0.4, 1, 14)), 50.0, 0.5, 2.0)
@@ -276,11 +280,53 @@ func _mourir() -> void:
 		p.visible = false
 	perdue.emit(self)
 
+# ------------------------------------------------------------------ à plusieurs
+## Ce que les autres joueurs doivent savoir pour montrer cette machine.
+func etat_partage() -> Jumeau.Etat:
+	var e := Jumeau.Etat.new()
+	e.pos = position
+	e.vel = vitesse_reelle()
+	e.cap = cap
+	e.coque = coque / fiche.coque
+	e.tir = Vector3(-sin(cap), 0, -cos(cap))
+	if conduit:
+		e.drapeaux |= Jumeau.Drapeau.CONDUIT
+		e.tir = Vector3(-sin(visee) * cos(visee_haut), sin(visee_haut), -cos(visee) * cos(visee_haut))
+	elif arme_sol and is_instance_valid(arme_sol) and is_instance_valid(arme_sol.cible):
+		e.tir = -arme_sol.global_basis.orthonormalized().z
+	return e
+
+## Le double suit ce que son propriétaire envoie. Renvoie l'état à montrer, ou null.
+func _lire_jumeau() -> Jumeau.Etat:
+	var e := jumeau.maintenant()
+	visible = e != null and vivant
+	if e == null:
+		return null
+	position = e.pos
+	cap = e.cap
+	allure = _plat(e.vel).length()
+	coque = maxf(e.coque, 0.004) * fiche.coque
+	return e
+
+func _orienter_armes(dir: Vector3, delta: float) -> void:
+	if dir.length() < 0.5:
+		return
+	var b := Basis.looking_at(dir.normalized(), Vector3.UP if absf(dir.normalized().y) < 0.98 else Vector3.RIGHT)
+	for a in arsenal:
+		a.global_basis = a.global_basis.orthonormalized().slerp(b, 1.0 - exp(-14.0 * delta)).orthonormalized()
+
+func _suivre_de_loin(delta: float) -> void:
+	if _lire_jumeau():
+		_suivre_sol(delta)
+
 # ------------------------------------------------------------------ à chaque image
 func _process(delta: float) -> void:
 	if not vivant:
 		return
 	delta = minf(delta, 0.05)
+	if jumeau:
+		_suivre_de_loin(delta)
+		return
 	recharge = maxf(recharge - delta, 0.0)
 	protege = maxf(protege - delta, 0.0)
 	exposition = lerpf(exposition, convoi.relief.exposition(position), 1.0 - exp(-2.0 * delta))
@@ -360,7 +406,7 @@ func _rouler(delta: float) -> void:
 		suivant = position
 	position.x = suivant.x
 	position.z = suivant.z
-	for m in convoi.machines:
+	for m in convoi.toutes():
 		if m != self and not m.volant:
 			var d := _plat(position - m.position)
 			var mini_d := (demi_large + m.demi_large) * 1.05

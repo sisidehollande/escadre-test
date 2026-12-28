@@ -128,12 +128,19 @@ func _largage_aventure(v: Control) -> void:
 	for i in 2:
 		tetes[i].pressed.connect(montrer.bind(i))
 	for f in Jeu.charger_fiches(Jeu.DOSSIER_BATIMENTS):
-		_ligne(pages[0], f, "%s\nCourant %+d\nIl faut : %s" % [f.description, f.energie, _cout_en_matieres(f)])
+		_ligne(pages[0], f, "%s\nCourant %+d\nIl faut : %s" % [f.description, f.energie, "rien, c'est offert pour essayer" if Profil.sol_libre else _cout_en_matieres(f)])
 	var n := 0
 	for f in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
-		if f.genre != DonneesMachine.Genre.ROUES and int(Profil.mechas.get(Profil.id_mecha(f), 0)) + int(Profil.colonie(Profil.planete_id(surface().planete)).machines.get(Profil.id_mecha(f), 0)) > 0:
+		if f.genre != DonneesMachine.Genre.ROUES and (Profil.sol_libre or int(Profil.mechas.get(Profil.id_mecha(f), 0)) + int(Profil.colonie(Profil.planete_id(surface().planete)).machines.get(Profil.id_mecha(f), 0)) > 0):
 			_ligne(pages[1], f, f.description)
 			n += 1
+	if Profil.sol_libre:
+		var b := Button.new()
+		Touches.ecrire(b, "[{acheter}] Acheter")
+		b.tooltip_text = "Matières et armes, sans quitter la planète"
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(ouvrir_achats)
+		v.add_child(b)
 	if n == 0:
 		pages[1].add_child(_label("Aucune. Achète un speeder\nou un mécha dans un habitat.", Jeu.TEXTE_DOUX))
 	montrer.call(0 if n == 0 or Profil.colonie(Profil.planete_id(surface().planete)).active() or int(Profil.cale.get("1_fer", 0)) >= 18 else 1)
@@ -160,6 +167,22 @@ func _ligne(v: Control, f: Resource, aide: String) -> void:
 	l.offset_right = -4
 	v.add_child(b)
 	_boutons.append({"b": b, "l": l, "f": f})
+
+var _achats: PanneauAchats
+
+## Mode essai : tout s'achète sur place.
+func ouvrir_achats() -> void:
+	if is_instance_valid(_achats):
+		_achats.queue_free()
+		_achats = null
+		return
+	if surface().en_transit or not Profil.sol_libre:
+		return
+	Sons.jouer("clic")
+	ordres().rendre_commandes()
+	_achats = PanneauAchats.new()
+	_achats.surface = surface()
+	_racine.add_child(_achats)
 
 var _base: PanneauBase
 
@@ -255,11 +278,11 @@ func _process(delta: float) -> void:
 	for b in _boutons:
 		if Jeu.aventure:
 			if b.f is DonneesBatiment:
-				b.l.text = "+".join(b.f.materiaux.values().map(func(n: int) -> String: return str(n)))
+				b.l.text = "libre" if Profil.sol_libre else "+".join(b.f.materiaux.values().map(func(n: int) -> String: return str(n)))
 				b.b.disabled = surface().colonie.manque(b.f) != ""
 			else:
-				b.l.text = str(surface().a_bord(b.f))
-				b.b.disabled = surface().a_bord(b.f) <= 0 or surface().baies_libres() < b.f.encombrement
+				b.l.text = "libre" if Profil.sol_libre else str(surface().a_bord(b.f))
+				b.b.disabled = surface().a_bord(b.f) <= 0 or not Profil.sol_libre and surface().baies_libres() < b.f.encombrement
 		else:
 			b.b.disabled = surface().ferraille < b.f.cout
 		b.b.add_theme_color_override("font_color", Jeu.ACCENT if ordres().a_poser == b.f else Jeu.TEXTE)
@@ -303,6 +326,7 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 			_fleche(k.pos, Jeu.ENNEMI, "Camp %d" % int(k.pos.distance_to(m.position) / 10.0))
 	if surface().balise:
 		_vers_la_base(d, m)
+	_dessiner_voisins(d, m)
 	if Jeu.aventure:
 		_dessiner_drones(d, Vector2(172, d.size.y - 40))
 		_radar(d, m)
@@ -312,6 +336,50 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 	for t in _textes:
 		if not convoi.camera.is_position_behind(t.p):
 			_texte(d, t.s, (_ecran(t.p) - Vector2(8, t.t * 16.0)).round(), t.c)
+
+static func couleur_joueur(p: int) -> Color:
+	if Reseau.allie(p):
+		return Jeu.JOUEUR
+	return Jeu.ENNEMI if Reseau.joueurs.has(p) and Reseau.joueurs[p].hostile > Reseau.horloge() else Jeu.VERT
+
+## Ce que pilote chaque joueur posé ici : une machine, sinon son vaisseau.
+func _principales() -> Dictionary:
+	var l := {}
+	for v in surface().visiteurs:
+		if v.visible and v.vivant and (not l.has(v.jumeau.peer) or v.jumeau.pilotee()):
+			l[v.jumeau.peer] = v
+		elif v is Porteur and v.visible and v.vivant and not l[v.jumeau.peer].jumeau.pilotee():
+			l[v.jumeau.peer] = v
+	return l
+
+## Le nom des autres joueurs au-dessus de ce qu'ils pilotent, ou une flèche au bord de l'écran.
+func _dessiner_voisins(d: Control, m: Machine) -> void:
+	if surface().visiteurs.is_empty():
+		return
+	var ici := m.position if m else convoi.camera.centre
+	var l := _principales()
+	for p: int in l:
+		var v: Machine = l[p]
+		var c := couleur_joueur(p)
+		var haut := v.position + Vector3.UP * (v.modele.taille.y * 0.5 + 10.0 if v is Porteur else (62.0 if v is Mecha else 26.0))
+		var nom := "%s %d" % [Reseau.pseudo_de(p), int(v.position.distance_to(ici) / 10.0)]
+		var w := Jeu.police_texte.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		var derriere := convoi.camera.is_position_behind(haut)
+		var e := _ecran(haut)
+		if derriere or e.x < 20 or e.x > d.size.x - 20 or e.y < 26 or e.y > d.size.y - 80: # hors de vue
+			if m == null:
+				continue
+			var vers := v.position - m.position
+			var droite := angle_difference(m.visee + convoi.camera.regard.x, atan2(-vers.x, -vers.z)) < 0.0
+			var y := roundf(d.size.y * 0.42) + 16.0 + 12.0 * (l.keys().find(p) % 5)
+			var x := d.size.x - 12.0 if droite else 12.0
+			var s := 1.0 if droite else -1.0
+			d.draw_colored_polygon(PackedVector2Array([Vector2(x + s * 5, y), Vector2(x - s, y - 4), Vector2(x - s, y + 4)]), c)
+			_texte(d, nom, Vector2(x - 6 - w if droite else x + 6, y + 3), c)
+			continue
+		_texte(d, nom, (e - Vector2(w * 0.5, 8)).round(), c)
+		d.draw_rect(Rect2(e - Vector2(12, 4), Vector2(24, 3)), Color(Jeu.FOND, 0.85))
+		d.draw_rect(Rect2(e - Vector2(11, 3), Vector2(roundf(22.0 * clampf(v.coque / v.fiche.coque, 0.0, 1.0)), 1)), c)
 
 ## Où est ma base : une maison au-dessus d'elle, ou une flèche au bord de l'écran quand elle est hors de vue.
 func _vers_la_base(d: Control, m: Machine) -> void:
@@ -371,6 +439,9 @@ func _radar(d: Control, m: Machine) -> void:
 			points.append([k.pos, Jeu.VERT, 1])
 	if surface().porteur and surface().porteur != m:
 		points.append([surface().porteur.position, Jeu.JOUEUR, 2])
+	for v in surface().visiteurs:
+		if v.visible and v.vivant:
+			points.append([v.position, couleur_joueur(v.jumeau.peer), 3 if v.jumeau.pilotee() else 2])
 	for k in surface().camps:
 		if k.vu and k.reste > 0:
 			points.append([k.pos, Jeu.ENNEMI.darkened(0.2), 2])
@@ -432,6 +503,11 @@ func _dessiner_hostiles(d: Control) -> void:
 
 func _dessiner_lieux(c: Control, clignote: bool) -> void:
 	_lieux_colonie(c, clignote)
+	for b in surface().batiments_voisins:
+		c.draw_rect(Rect2(_sur_carte(b.position) - Vector2.ONE, Vector2(2, 2)), couleur_joueur(b.voisin).darkened(0.25))
+	for v in surface().visiteurs:
+		if v.visible and v.vivant:
+			c.draw_rect(Rect2(_sur_carte(v.position) - Vector2(1, 1), Vector2(4, 4) if v.jumeau.pilotee() or v is Porteur else Vector2(2, 2)), couleur_joueur(v.jumeau.peer))
 	for q in surface().postes:
 		var v := _sur_carte(q.centre)
 		var t: Color = q.couleur() if q.vu else Color("ffa088")
@@ -509,12 +585,13 @@ func _dessiner_etat(d: Control) -> void:
 		_bases_des_colons(d, false)
 		_suivi_contrats(d, 54.0)
 	_dessiner_hostiles(d)
+	_dessiner_voisins(d, null)
 	var o := ordres()
 	d.draw_rect(Rect2(4, 4, 112, 38), Color(Jeu.FOND, 0.9))
 	d.draw_rect(Rect2(4.5, 4.5, 111, 37), Jeu.BORD, false, 1.0)
 	if Jeu.aventure:
 		_texte(d, "Soute %d/%d" % [Profil.charge(), Profil.places()], Vector2(9, 15), Jeu.ENNEMI if Profil.charge() >= Profil.places() else Jeu.ACCENT)
-		_texte(d, "Places libres %d" % s.baies_libres(), Vector2(9, 26), Jeu.TEXTE_DOUX)
+		_texte(d, "Mode essai : tout est libre" if Profil.sol_libre else "Places libres %d" % s.baies_libres(), Vector2(9, 26), Jeu.TEXTE_DOUX)
 	else:
 		_texte(d, "Ferraille %d" % s.ferraille, Vector2(9, 15), Jeu.ACCENT)
 		_texte(d, "Énergie %d/%d" % [s.conso_reseau, s.production_reseau], Vector2(9, 26), Jeu.VERT if s.conso_reseau <= s.production_reseau else Jeu.ENNEMI)
@@ -586,7 +663,7 @@ func _dessiner_placement(o: CommandesSurface) -> void:
 	_dessin.draw_polyline(pts, c, 1.0)
 	_dessin.draw_line(_ecran(s.porteur.position), _ecran(o.point_pose), Color(c, 0.5), 1.0)
 	if Jeu.aventure and o.a_poser is DonneesBatiment:
-		var t := "%s : %s     courant %+d" % [o.a_poser.nom, _cout_en_matieres(o.a_poser), o.a_poser.energie]
+		var t := "%s : %s     courant %+d" % [o.a_poser.nom, "libre" if Profil.sol_libre else _cout_en_matieres(o.a_poser), o.a_poser.energie]
 		var w := Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		_dessin.draw_rect(Rect2(roundf(_dessin.size.x * 0.5 - w * 0.5) - 6, 34, w + 12, 14), Color(Jeu.FOND, 0.9))
 		_texte(_dessin, t, Vector2(roundf(_dessin.size.x * 0.5 - w * 0.5), 44), Jeu.ACCENT)

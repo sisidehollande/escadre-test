@@ -278,6 +278,32 @@ func _suivre_sol(delta: float) -> void:
 	_roulis = lerpf(_roulis, clampf(_virage * 0.62, -0.85, 0.85), 1.0 - exp(-8.0 * delta))
 	var nez := clampf(pente * 0.75, -0.45, 0.45) if not en_lair else clampf(vy / maxf(v, 60.0) * 0.6, -0.5, 0.5)
 	_tangage = lerpf(_tangage, nez + _pousse * 0.09, 1.0 - exp(-7.0 * delta))
+	_poser(delta, ici, v, sens)
+	if conduit:
+		Sons.moteur(0.35 + 0.65 * elan(), 0.65 + 1.25 * elan() + 0.25 * float(turbo_actif))
+
+func etat_partage() -> Jumeau.Etat:
+	var e := super()
+	e.vel = vit + Vector3.UP * vy
+	e.tangage = _tangage
+	e.roulis = _roulis
+	if turbo_actif:
+		e.drapeaux |= Jumeau.Drapeau.TURBO
+	return e
+
+func _suivre_de_loin(delta: float) -> void:
+	var e := _lire_jumeau()
+	if e == null:
+		return
+	vit = _plat(e.vel)
+	_tangage = e.tangage
+	_roulis = e.roulis
+	turbo_actif = e.drapeaux & Jumeau.Drapeau.TURBO != 0
+	_poser(delta, convoi.relief.hauteur(position.x, position.z), vit.length(), vit.normalized() if vit.length() > 1.0 else avant())
+	_orienter_armes(e.tir, delta)
+
+## Incline la moto, règle ses lueurs et soulève sa poussière.
+func _poser(delta: float, ici: float, v: float, sens: Vector3) -> void:
 	rotation = Vector3(0, cap, 0)
 	_corps.rotation = Vector3(_tangage, 0, _roulis)
 	_corps.position = Vector3(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3), 0) * float(turbo_actif) + Vector3.DOWN * _ecrase
@@ -289,8 +315,6 @@ func _suivre_sol(delta: float) -> void:
 	_matiere.set_shader_parameter("lueur", 1.5 if energie > 0.0 else 0.4)
 	for p in _phares:
 		p.light_energy = 40.0 if energie > 0.0 else 5.0
-	if conduit:
-		Sons.moteur(0.35 + 0.65 * elan(), 0.65 + 1.25 * elan() + 0.25 * float(turbo_actif))
 
 func _atterrir(force: float, sol: float) -> void:
 	_ecrase = minf(force * 0.035, 4.5)

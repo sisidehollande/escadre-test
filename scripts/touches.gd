@@ -57,12 +57,15 @@ const ACTIONS := {
 	"onde": [2, "Onde de choc (gros vaisseaux)", ESPACE, [KEY_B, 0]],
 	"payer": [3, "Payer les bandits, changer de camp", ESPACE, [KEY_P, 0]],
 	"base": [3, "Ouvrir ma base", VAISSEAU_AU_SOL | MACHINE | ENSEMBLE, [KEY_B, 0]],
+	"acheter": [3, "Acheter sur place (mode essai)", VAISSEAU_AU_SOL | MACHINE | ENSEMBLE, [KEY_P, 0]],
 	"haut": [4, "Monter", ENSEMBLE, [KEY_R, 0]],
 	"bas": [4, "Descendre", ENSEMBLE, [KEY_Q, 0]],
 	"stop": [4, "Arrêter", ENSEMBLE, [KEY_X, 0]],
 	"suivre": [4, "Suivre", ENSEMBLE, [KEY_F, 0]],
 	"tout": [4, "Tout sélectionner", ENSEMBLE, [KEY_TAB, 0]],
 	"pause": [4, "Pause tactique", ENSEMBLE, [KEY_SPACE, 0]],
+	"parler": [5, "Écrire aux autres joueurs", PARTOUT, [KEY_ENTER, KEY_KP_ENTER]],
+	"echanger": [5, "Échanger avec un joueur", PARTOUT, [KEY_F2, 0]],
 	"fiche": [5, "État du vaisseau", PARTOUT, [KEY_I, 0]],
 	"son": [5, "Couper le son", PARTOUT, [KEY_M, 0]],
 	"plein_ecran": [5, "Plein écran", PARTOUT, [KEY_F11, 0]],
@@ -79,6 +82,10 @@ const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: 
 
 ## Freiner tout seul, dans l'espace, dès que les gaz sont lâchés.
 var assistance := false
+## Vrai pendant qu'on écrit : le clavier ne pilote plus, la souris si.
+var muettes := false
+## Vrai quand une fenêtre occupe le joueur sans arrêter le jeu : plus rien ne pilote.
+var bloquees := false
 var _touches := {} ## action -> [touche, seconde touche]
 var _noms := {}
 
@@ -116,6 +123,8 @@ static func code(e: InputEvent) -> int:
 ## L'action que déclenche cet appui, parmi celles qui servent « ou ». Vide = aucune.
 func action(e: InputEvent, ou: int) -> String:
 	var c := code(e)
+	if muettes and c > 0:
+		return ""
 	if c != 0:
 		for id: String in _touches:
 			if ACTIONS[id][2] & ou and c in _touches[id]:
@@ -129,10 +138,12 @@ func chiffre(e: InputEvent) -> int:
 
 ## L'action est-elle tenue ? « clavier » : sans regarder la souris.
 func tenue(id: String, clavier := false) -> bool:
+	if bloquees or muettes and clavier:
+		return false
 	for c: int in _touches[id]:
-		if c > 0 and Input.is_physical_key_pressed(c) or c < 0 and not clavier and Input.is_mouse_button_pressed(-c):
+		if c > 0 and not muettes and Input.is_physical_key_pressed(c) or c < 0 and not clavier and Input.is_mouse_button_pressed(-c):
 			return true
-	return FLECHES.has(id) and Input.is_physical_key_pressed(FLECHES[id]) and libre(FLECHES[id])
+	return not muettes and FLECHES.has(id) and Input.is_physical_key_pressed(FLECHES[id]) and libre(FLECHES[id])
 
 ## Aucune action n'utilise cette touche.
 func libre(c: int) -> bool:

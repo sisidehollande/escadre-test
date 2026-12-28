@@ -23,6 +23,16 @@ var alerte := 0.0             ## secondes pendant lesquelles il voit plus loin
 var ionise := 0.0
 var feu := 0.0
 
+# à plusieurs (voir sol_partage.gd)
+var distant := false          ## il vit chez un autre joueur, ici on en montre une copie
+var n := 0                    ## son numéro, le même pour tous
+var lieu := -1                ## base de parias qu'il occupe
+var dernier := 0              ## qui l'a touché en dernier. 0 = nous
+var _vers := Vector3.ZERO     ## dernière place reçue, avec sa vitesse et son âge
+var _vers_vit := Vector3.ZERO
+var _vers_cap := 0.0
+var _age := 0.0
+
 var _feu_dps := 0.0
 var _recharge := 0.0
 var coupee := 0.0 ## secondes : une charge ionique ou magnétique a fait taire son arme
@@ -124,6 +134,13 @@ func craint(c: DonneesArme.Coupe) -> bool:
 func encaisser(d: float, arme: DonneesArme, ou: Vector3) -> void:
 	if not vivant:
 		return
+	if distant: # c'est son maître qui compte
+		Reseau.sol.frapper_hostile(self, d, arme, ou)
+		_eclat = minf(_eclat + 0.25 + d / fiche.coque, 1.0)
+		surface.effets.etincelles(ou, Color("f5ad38"), 3, 50.0)
+		surface.touche_confirmee = 0.18
+		return
+	dernier = Reseau.sol.frappeur
 	alerte = 12.0
 	surface.alerter(self)
 	coque -= d * arme.contre_coque
@@ -137,7 +154,8 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3) -> void:
 		feu = 3.0
 		_feu_dps = maxf(_feu_dps, arme.brulure)
 	surface.effets.etincelles(ou, Color("f5ad38"), 3, 50.0)
-	surface.touche_confirmee = 0.18
+	if dernier == 0:
+		surface.touche_confirmee = 0.18
 	if coque <= 0.0:
 		_mourir()
 
@@ -152,10 +170,80 @@ func _mourir() -> void:
 	surface.hostile_detruit(self)
 	queue_free()
 
+## Octets qui décrivent un ennemi à chaque battement.
+const OCTETS := 24
+
+func ecrire(f: StreamPeerBuffer) -> void:
+	f.put_u16(n)
+	for x in [position.x, position.y, position.z]:
+		f.put_float(x)
+	for x in [vit.x, vit.y, vit.z, cap]:
+		f.put_half(x)
+	f.put_u8(ceili(clampf(coque / fiche.coque, 0.0, 1.0) * 255.0))
+	f.put_u8(int(cible != null) | int(ionise > 0.0) << 1 | int(feu > 0.0) << 2 | int(coupee > 0.0) << 3 | int(_bond > 0.5) << 4 | int(alerte > 0.0) << 5)
+
+func lire_etat(e: int) -> void:
+	alerte = 1.0 if e & 33 else 0.0
+	ionise = 0.6 if e & 2 else 0.0
+	feu = 0.6 if e & 4 else 0.0
+	coupee = 0.6 if e & 8 else 0.0
+	if e & 16 and _bond <= 0.0:
+		_bond = 1.0
+
+func rejoindre(p: Vector3, v: Vector3, c: float) -> void:
+	if p.distance_to(_vers) > 400.0:
+		position = p
+	_vers = p
+	_vers_vit = v
+	_vers_cap = c
+	_age = 0.0
+
+## Son maître est parti : il vit maintenant ici, là où il en était.
+func prendre_la_main() -> void:
+	distant = false
+	dernier = 0
+	vit = _vers_vit
+	cap = _vers_cap
+	_reflexion = randf() * 0.4
+
+## La copie glisse vers la dernière place connue, et vise comme le ferait l'original.
+func _suivre_de_loin(delta: float) -> void:
+	_age += delta
+	var but := _vers + _vers_vit * minf(_age, 0.4)
+	position = position.lerp(but, 1.0 - exp(-14.0 * delta))
+	vit = _vers_vit if _age < 0.6 else Vector3.ZERO
+	var ecart := angle_difference(cap, _vers_cap)
+	cap = wrapf(cap + ecart * (1.0 - exp(-10.0 * delta)), -PI, PI)
+	visible = surface.camera.global_position.distance_to(position) < 2600.0
+	if not fixe():
+		rotation = Vector3(0, cap, 0)
+		var vole := fiche.comportement == DonneesHostile.Comportement.DRONE
+		_roulis = lerpf(_roulis, clampf(ecart * 0.9, -0.7, 0.7), 1.0 - exp(-6.0 * delta))
+		_corps.rotation = Vector3(-0.18 if vole and vit.length() > 30.0 else 0.0, 0, _roulis)
+		_matiere.set_shader_parameter("poussee", clampf(vit.length() / fiche.vitesse, 0.3, 1.2))
+		if not vole and visible and randf() < delta * vit.length() * 0.22:
+			surface.effets.cube(Vector3(position.x, surface.relief.hauteur(position.x, position.z) + 2.0, position.z) - vit.normalized() * 14.0, Vector3(randf() - 0.5, 0.7, randf() - 0.5) * 30.0, surface.trajet.sol_3, 0.8, randf_range(1.4, 3.2))
+	elif alerte > 0.0:
+		var c: Node3D = surface.cible_en_vol(position, fiche.capteurs * 1.4) if fiche.antiaerien else surface.cible_proche(position, fiche.capteurs * 2.2, false)
+		if c:
+			var d := (TirsSol.centre_de(c) - _canon.global_position).normalized()
+			_canon.global_basis = _canon.global_basis.orthonormalized().slerp(Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-3.0 * delta)).orthonormalized()
+	if feu > 0.0 and randf() < delta * 30.0:
+		surface.effets.cube(position + Effets._hasard() * rayon * 0.6, vit * 0.4 + Vector3.UP * 20.0, [Color("ffe795"), Color("f5ad38"), Color("d9731f")][randi() % 3], 0.6, 2.8)
+	if a_pattes():
+		_bond = maxf(_bond - delta * 3.5, 0.0)
+		_animer(delta)
+	_eclat = maxf(_eclat - delta * 4.0, 0.0)
+	_matiere.set_shader_parameter("eclat", _eclat)
+	_matiere.set_shader_parameter("degats", clampf(1.0 - coque / fiche.coque, 0.0, 1.0) * 0.8)
+
 func _process(delta: float) -> void:
-	if not vivant or surface.en_transit:
+	if not vivant or surface.en_transit and not Reseau.sol.partage():
 		return
 	delta = minf(delta, 0.05)
+	if distant:
+		_suivre_de_loin(delta)
+		return
 	_etats(delta)
 	if not vivant:
 		return

@@ -136,7 +136,9 @@ func _faisceau(delta: float, s: Surface, veut: bool) -> void:
 		var fin := s.bruler_au_rayon(bouche, dir, arme, _a_bruler * par_coup if coup else 0.0)
 		if coup:
 			_a_bruler = 0.0
-		s.effets.tenir_rayon(str(get_instance_id()), bouche, fin, arme.couleur, arme.epaisseur, minf(minf((arme.duree - tient) / 0.12 + 0.25, (tient + 0.05) / 0.25), 1.0))
+		var force := minf(minf((arme.duree - tient) / 0.12 + 0.25, (tient + 0.05) / 0.25), 1.0)
+		s.effets.tenir_rayon(str(get_instance_id()), bouche, fin, arme.couleur, arme.epaisseur, force)
+		Reseau.sol.faisceau_parti(2, bouche, fin, arme.couleur, arme.epaisseur, force, str(get_instance_id()))
 		if machine.conduit:
 			s.camera.secouer(arme.epaisseur * 0.05, machine.position)
 		tient = maxf(tient - delta, 0.0)
@@ -145,6 +147,7 @@ func _faisceau(delta: float, s: Surface, veut: bool) -> void:
 	elif _recharge <= 0.0:
 		part_charge = minf(part_charge + delta / maxf(arme.charge, 0.05), 1.0)
 		s.effets.charger_rayon(bouche, arme.couleur, arme.epaisseur, part_charge)
+		Reseau.sol.faisceau_parti(3, bouche, bouche + dir, arme.couleur, arme.epaisseur, part_charge, str(get_instance_id()))
 		if part_charge >= 1.0:
 			part_charge = 0.0
 			tient = arme.duree

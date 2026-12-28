@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "29"
+const VERSION := "31" ## à changer quand deux versions ne peuvent plus jouer ensemble
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -49,6 +49,9 @@ var port_ouvert := false
 var monde: Aventure           ## l'espace, quand on y est
 var rencontre: Rencontre      ## modes en équipe et en coopération (rencontre.gd)
 var pings: Pings              ## repères envoyés aux alliés (pings.gd)
+var sol := SolPartage.new()   ## les joueurs posés sur la même planète (sol_partage.gd)
+var causerie := Causerie.new()   ## discussion (causerie.gd)
+var echanges := Echanges.new()   ## échanges entre joueurs (echanges.gd)
 
 static var _reglages: DonneesReseau
 
@@ -90,8 +93,14 @@ func _ready() -> void:
 	pings = Pings.new()
 	pings.name = "Pings"
 	add_child(pings)
+	sol.name = "Sol"
+	add_child(sol)
+	echanges.name = "Echanges"
+	add_child(echanges)
+	causerie.name = "Causerie"
+	add_child(causerie)
 	multiplayer.connected_to_server.connect(_sur_connexion)
-	multiplayer.connection_failed.connect(func() -> void: _echouer("Personne ne répond à cette adresse"))
+	multiplayer.connection_failed.connect(func() -> void: _echouer(_sans_reponse()))
 	multiplayer.server_disconnected.connect(_sur_perte_hote)
 	multiplayer.peer_disconnected.connect(_sur_depart)
 
@@ -114,6 +123,7 @@ static func _propre(t: Variant) -> String:
 # ------------------------------------------------------------------ se connecter
 var _fil_box: Thread
 var _attente := 0.0
+var trouve := false ## l'hôte a décroché, on attend qu'il nous accueille
 var _ecart_hote := 0.0
 
 ## Ouvre une partie. « mode » : une fiche de donnees/modes/ pour jouer en équipes ou en coopération, avec la taille des vaisseaux.
@@ -183,6 +193,7 @@ func rejoindre(ou: String) -> String:
 	multiplayer.multiplayer_peer = p
 	hote = false
 	phase = Phase.APPEL
+	trouve = false
 	_attente = 10.0
 	adresse = ou
 	retenir()
@@ -199,8 +210,20 @@ func _regler_ligne(p: int) -> void:
 			l.throttle_configure(5000, ENetPacketPeer.PACKET_THROTTLE_SCALE, 0)
 
 func _sur_connexion() -> void:
+	trouve = true
+	_attente = 25.0 # l'hôte peut être en plein chargement
+	change.emit()
 	_regler_ligne(HOTE)
 	_bonjour.rpc_id(HOTE, {"version": VERSION, "pseudo": pseudo, "equipe": equipe})
+
+## Pourquoi personne n'a répondu. Une adresse de maison ne marche pas par internet : c'est l'erreur la plus courante.
+func _sans_reponse() -> String:
+	if trouve:
+		return "L'hôte est trouvé mais ne répond pas : son jeu est peut-être figé. Réessaie"
+	var a := adresse.get_slice(":", 0)
+	if a.begins_with("192.168.") or a.begins_with("10.") or (a.begins_with("172.") and a.get_slice(".", 1).to_int() in range(16, 32)):
+		return "Personne ne répond. Cette adresse ne marche que dans la maison de l'hôte : demande-lui celle marquée « Par internet »"
+	return "Personne ne répond à cette adresse. L'hôte a-t-il ouvert sa partie, et sa box le port %d ?" % reglages().port
 
 func _echouer(raison: String) -> void:
 	if phase != Phase.APPEL:
@@ -211,6 +234,9 @@ func _echouer(raison: String) -> void:
 func quitter() -> void:
 	if phase == Phase.HORS and not multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		return
+	echanges.tout_oublier()
+	causerie.vider()
+	sol.fermer()
 	_oublier_tous()
 	phase = Phase.HORS
 	rencontre.arreter()
@@ -243,7 +269,7 @@ func _oublier_tous() -> void:
 ## L'hôte est parti : on garde son vaisseau, sa soute et son argent, et on finit seul.
 func _sur_perte_hote() -> void:
 	if phase == Phase.APPEL:
-		_echouer("L'hôte a fermé la partie")
+		_echouer("L'hôte a répondu, puis a coupé. Vous n'avez sûrement pas la même version du jeu : la tienne est la %s" % VERSION)
 		return
 	var y_etait := rencontre.active()
 	quitter()
@@ -258,7 +284,9 @@ func _sur_depart(p: int) -> void:
 	var j: Joueur = joueurs[p]
 	for n: Jumeau in j.navires.values():
 		_effacer(n, Fin.DISPARU)
+	echanges.oublier(p)
 	joueurs.erase(p)
+	sol.oublier(p)
 	rencontre.desinscrire(p)
 	nouvelle.emit("%s est parti" % j.pseudo, Jeu.TEXTE_DOUX)
 	change.emit()
@@ -270,6 +298,7 @@ func _bonjour(infos: Dictionary) -> void:
 	if not hote or joueurs.has(p):
 		return
 	if str(infos.get("version", "")) != VERSION:
+		nouvelle.emit("%s n'a pas pu entrer : son jeu est en version %s, le tien en %s" % [_propre(infos.get("pseudo", "Pilote")), str(infos.get("version", "?")).left(8), VERSION], Jeu.ENNEMI)
 		_non.rpc_id(p, "Vos deux jeux n'ont pas la même version : l'hôte a la %s, toi la %s" % [VERSION, str(infos.get("version", "?")).left(8)])
 		get_tree().create_timer(0.5).timeout.connect(func() -> void:
 			if multiplayer.multiplayer_peer is ENetMultiplayerPeer and p in multiplayer.get_peers():
@@ -330,6 +359,7 @@ func _bienvenue(m: Dictionary) -> void:
 	if not m.rencontre.is_empty():
 		rencontre.lire(m.rencontre)
 	accepte.emit()
+	causerie.accueillir()
 	change.emit()
 
 @rpc("authority", "reliable")
@@ -343,6 +373,8 @@ func _arrivant(p: int, infos: Dictionary) -> void:
 
 ## Montre nos vaisseaux à quelqu'un qui vient d'arriver.
 func _se_presenter(p: int) -> void:
+	causerie.accueillir()
+	sol.se_presenter(p)
 	_ou.rpc_id(p, _lieu)
 	for i in _mes_armes.size():
 		_arme.rpc_id(p, i, _mes_armes[i])
@@ -367,7 +399,7 @@ func _process(delta: float) -> void:
 	if phase == Phase.APPEL:
 		_attente -= delta
 		if _attente <= 0.0:
-			_echouer("Personne ne répond à cette adresse")
+			_echouer(_sans_reponse())
 		return
 	if not actif():
 		return
@@ -375,6 +407,7 @@ func _process(delta: float) -> void:
 	var o: Variant = Jeu.orbite
 	monde = o as Aventure if is_instance_valid(o) and o is Aventure and o.is_inside_tree() and o.ouverte else null
 	_jouer_tirs()
+	sol.battre(delta)
 	_prochain -= delta
 	if _prochain > 0.0:
 		return
@@ -384,6 +417,7 @@ func _process(delta: float) -> void:
 	_suivre_lieu()
 	_construire_doubles()
 	_envoyer_etats()
+	sol.envoyer()
 	_envoyer_le_reste()
 
 func _suivre_lieu() -> void:
@@ -699,6 +733,9 @@ func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, allonge
 
 ## Rayon ou éclair, seulement pour l'image.
 func faisceau_parti(genre: int, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, duree: float, son: String) -> void:
+	if sol.surface: # au sol, seuls ceux de la même planète le voient
+		sol.faisceau_parti(genre, a, b, couleur, epaisseur, duree, son)
+		return
 	if actif() and not joueurs.is_empty() and _faisceaux.size() < 80:
 		_faisceaux.append([genre, a, b, couleur, epaisseur, duree, son])
 
@@ -792,10 +829,10 @@ enum Missile { PERDU, TROMPE, ABATTU }
 
 ## Ce vaisseau est-il simulé sur cet ordinateur ?
 func simule_ici(n: Node3D) -> bool:
-	return not (n is Vaisseau and n.jumeau)
+	return not ((n is Vaisseau or n is Machine) and n.jumeau)
 
 func missile_change(t: Projectiles.Tir, quoi: int) -> void:
-	if actif() and not joueurs.is_empty() and t.n > 0:
+	if actif() and not joueurs.is_empty() and t.n > 0 and monde:
 		_missile.rpc(t.fantome if t.fantome else multiplayer.get_unique_id(), t.n, quoi)
 
 @rpc("any_peer", "reliable")
