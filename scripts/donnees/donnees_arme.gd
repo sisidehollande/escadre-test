@@ -49,7 +49,7 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 @export var prix := 0
 
 @export_group("Comportement")
-## Vitesse de chute (lance-grenades). 0 = tout droit.
+## Poids du projectile (lance-grenades) : 1 = il tombe avec la pesanteur du monde. 0 = tout droit.
 @export var chute := 0.0
 ## Vitesse du projectile (inutile pour un rayon).
 @export var vitesse_projectile := 420.0

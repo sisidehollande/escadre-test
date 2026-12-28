@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Rétrofusées lourdes"
+description = "Arrêt presque net dans l'espace pour un navire moyen. Bien moins fort dans l'air."
+genre = 23
+valeur = 6200.0
+masse = 9.0
+prix = 980
+dessin = Array[String](["A**kAk**A", "+kk+S+kk+", "+kkASAkk+", "AkkkAkkkA"])
+hauteurs = Array[String](["233222332", "344222443", "344232443", "122222221"])

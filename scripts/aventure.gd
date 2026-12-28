@@ -11,7 +11,7 @@ const SECTEUR := "res://donnees/secteurs/aventure_01.tres"
 const NOMS_OUTILS := ["Foreuse", "Canons", "Grappin", "Drones"]
 
 ## Réserves consommées par seconde.
-const CARBURANT := 0.34
+const CARBURANT := 0.5
 const CARBURANT_TURBO := 1.1
 ## Forage : portée, et gain quand on vise la faille.
 const PORTEE_FORAGE := 430.0
@@ -79,6 +79,7 @@ func _ready() -> void:
 	add_child(recolte)
 	recolte.installer(self)
 	effets.camera = camera
+	Sons.milieu(false)
 	camera.rendu = rendu
 	camera.limite = secteur.taille * 0.5
 	terrain.generer(secteur)
@@ -182,6 +183,7 @@ func _garnir_asteroides() -> void:
 		if f.frequence > 0.0:
 			total += f.frequence
 			choix.append([id, total])
+	var cube := BoxMesh.new()
 	for i in terrain.rochers.size():
 		var r := terrain.rochers[i]
 		if r.rayon <= 0.0:
@@ -206,17 +208,18 @@ func _garnir_asteroides() -> void:
 		r.noeud.mesh = mod.maillage
 		r.noeud.scale = Vector3.ONE * r.rayon / ((mod.taille.x + mod.taille.z) * 0.25)
 		var mat := _matiere_de(r.matiere)
+		var pepites := SurfaceTool.new() # un seul maillage par astéroïde : la carte graphique ne reçoit qu'un ordre au lieu de sept
 		for k in rng.randi_range(5, 9) if r.pos.y > -300.0 else rng.randi_range(3, 5): # des pépites de couleur : on reconnaît le minerai à l'œil
-			var n := MeshInstance3D.new()
-			var b := BoxMesh.new()
-			b.size = Vector3.ONE * rng.randf_range(3.0, 6.5)
-			n.mesh = b
-			n.material_override = mat
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var cote := rng.randf_range(3.0, 6.5)
 			var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
-			n.position = d * r.rayon / r.noeud.scale.x * rng.randf_range(0.8, 0.98)
-			n.rotation = Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU
-			r.noeud.add_child(n)
+			var ou: Vector3 = d * r.rayon / r.noeud.scale.x * rng.randf_range(0.8, 0.98)
+			var tour := Basis.from_euler(Vector3(rng.randf(), rng.randf(), rng.randf()) * TAU)
+			pepites.append_from(cube, 0, Transform3D(tour.scaled_local(Vector3.ONE * cote), ou))
+		var n := MeshInstance3D.new()
+		n.mesh = pepites.commit()
+		n.material_override = mat
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.noeud.add_child(n)
 
 func _matiere_de(id: String) -> StandardMaterial3D:
 	if not _matieres.has(id):
@@ -423,8 +426,7 @@ func _tenir_arene(delta: float) -> void:
 		_observer(delta)
 		return
 	if r.etape == Rencontre.Etape.DEPART:
-		vaisseau.vel = Vector3.ZERO
-		vaisseau._vit_y = 0.0
+		vaisseau.figer()
 		vaisseau.gachette = false
 		vaisseau.position = _place_depart
 		vaisseau.hauteur = _place_depart.y
@@ -861,12 +863,13 @@ func _croiser(delta: float) -> void:
 	var libre := v.conduit and v.manette.y > 0.9 and v.boost <= 0.0 and not v.gachette and _bandits.is_empty() and v.armature.poussee() > 0.6 and Profil.carburant > 0.0
 	if libre:
 		var dir := (v.vel + Vector3.UP * v._vit_y).normalized()
+		var stop := maxf(v.vitesse().length_squared() - v.vitesse_max() * v.vitesse_max(), 0.0) / (2.0 * v.appoint(Physique.reglages().appoint_frein)) # il faut la place de ralentir
 		var a := terrain.monde_proche(v.position)
 		var vers_sol: float = maxf(-dir.dot((v.position - a.pos).normalized()), 0.0) if not a.is_empty() else 0.0
-		libre = a.is_empty() or Terrain.altitude_sur(a, v.position) > 500.0 + 1000.0 * vers_sol
-		libre = libre and comptoirs.all(func(c: Dictionary) -> bool: return c.pos.distance_to(v.position) > 750.0)
+		libre = a.is_empty() or Terrain.altitude_sur(a, v.position) > 500.0 + (1000.0 + stop) * vers_sol
+		libre = libre and comptoirs.all(func(c: Dictionary) -> bool: return c.pos.distance_to(v.position) > 750.0 + stop * maxf(dir.dot((c.pos - v.position).normalized()), 0.0))
 		libre = libre and plus_proche(v.position, Vaisseau.ENNEMI, 1500.0) == null
-		libre = libre and terrain.viser_rocher(v.position, dir, 1100.0, v.demi_large + 45.0).is_empty()
+		libre = libre and terrain.viser_rocher(v.position, dir, 1100.0 + stop, v.demi_large + 45.0).is_empty()
 	_droit = minf(_droit + delta, p.croisiere_delai) if libre else 0.0
 	var but: float = p.croisiere if _droit >= p.croisiere_delai else 1.0
 	v.croisiere = move_toward(v.croisiere, but, delta * (0.6 if but > v.croisiere else 2.6))
@@ -875,6 +878,7 @@ func _croiser(delta: float) -> void:
 			autre.croisiere = maxf(v.croisiere, 1.5 if autre.position.distance_to(v.position) > 900.0 else 1.0)
 
 var _droit := 0.0
+var _flotte_sans_gaz := 0.0
 
 func comptoir_proche() -> Dictionary:
 	for c in comptoirs:
@@ -883,7 +887,12 @@ func comptoir_proche() -> Dictionary:
 	return {}
 
 func _survivre(delta: float) -> void:
-	var pousse := maxf(vaisseau.manette.y, 0.0) if vaisseau.conduit else (1.0 if vaisseau.vel.length() > 12.0 else 0.0)
+	if is_instance_valid(principal):
+		principal.charge = Physique.part_chargee(float(reserves.masse), Profil.charge())
+	_flotte_sans_gaz = _flotte_sans_gaz + delta if vaisseau.conduit and vaisseau.manette.y == 0.0 and vaisseau.vitesse().length() > 90.0 else 0.0
+	if _flotte_sans_gaz > 2.5:
+		conseil("inertie", "Dans le vide, rien ne te freine : [{reculer}] ralentit, [{frein}] t'arrête net")
+	var pousse := vaisseau.effort # gaz coupés, on file sur son élan sans rien brûler
 	Profil.carburant = maxf(Profil.carburant - (CARBURANT * pousse * masse_relative() * float(reserves.conso) + (CARBURANT_TURBO if vaisseau.boost > 0.0 else 0.0)) * delta, 0.0)
 	# le support de vie est un organe comme un autre : tant qu'il marche, on ne manque de rien. Critique ou mort, on vit sur la réserve.
 	var reg := Armature.reglages()

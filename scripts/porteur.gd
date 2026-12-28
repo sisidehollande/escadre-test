@@ -33,6 +33,15 @@ var _taux := 0.0
 var _taux_pique := 0.0
 var _coup_de_gaz := 0.0     ## la molette pousse un peu vers le haut ou le bas
 var vitesse_air := 200.0
+var poussee_air := 100.0    ## accélération du moteur dans l'air, soute vide
+var frein_retro := 0.0      ## freinage des rétrofusées dans le vide, 0 = aucune
+var retro := 1.0            ## leur gaz, de 0 à 1
+var urgence := false        ## arrêt d'urgence en cours
+var g_subis := 0.0
+var voile_g := 0.0
+var masse_vide := 100.0
+var _charge := 1.0
+var _chute := 0.0           ## après un arrêt brutal, l'air ne porte plus : il tombe le temps que ses propulseurs reprennent
 var virage_air := 50.0
 
 func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: Vector3) -> void:
@@ -48,7 +57,10 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 	fiche.couleur = Color("d8e4e6")
 	coque = f.coque * coque_part
 	var reg := CameraTactique.pilotage()
-	vitesse_air = minf(reg.vitesse_base + reg.vitesse_part * f.vitesse, reg.vitesse_max)
+	vitesse_air = minf(reg.vitesse_base + reg.vitesse_part * f.vitesse, reg.vitesse_max) / sqrt(c.trajet.densite_air) # un air épais freine davantage
+	poussee_air = Physique.reglages().poussee_base + Physique.reglages().poussee_part * f.acceleration
+	frein_retro = f.frein
+	masse_vide = f.masse
 	virage_air = deg_to_rad(minf(reg.virage_base + reg.virage_part * f.virage, reg.virage_max))
 	energie = 100.0
 	modele = LecteurVox.charger(f.modele)
@@ -384,7 +396,7 @@ func _subir_le_vent(delta: float, lent: float) -> void:
 	var prise := lerpf(lerpf(0.25, 1.0, convoi.relief.exposition(position)), 1.0, clampf(hauteur_sol / 150.0, 0.0, 1.0))
 	if hauteur_sol < bas + 1.0 and allure_air < 25.0:
 		prise = 0.0
-	_souffle = _souffle.lerp(dir * force * prise * reg.vent_derive * (1.0 - reg.vent_tenue * lent), 1.0 - exp(-1.2 * delta))
+	_souffle = _souffle.lerp(dir * force * prise * reg.vent_derive * minf(sqrt(convoi.trajet.densite_air), 1.1) * (1.0 - reg.vent_tenue * lent), 1.0 - exp(-1.2 * delta))
 	var legerete := clampf(pow(28.0 / demi_long, 0.6), 0.3, 1.3)
 	var i := clampf(sqrt(force / 150.0), 0.0, 1.0) * prise * legerete * reg.vent_rafales
 	secousse_vent = i
@@ -416,6 +428,12 @@ func _voler(delta: float) -> void:
 	turbo_actif = veut
 	turbo = clampf(turbo + (-delta / reg.duree_turbo if turbo_actif else delta / reg.recharge_turbo), 0.0, 1.0)
 	var part := clampf(allure_air / vitesse_air, 0.0, 1.6)
+	if urgence and (manette.y > 0.0 and not _gaz_tenus or allure_air < 12.0):
+		urgence = false
+	if manette.y <= 0.0:
+		_gaz_tenus = false
+	if urgence:
+		gaz = 0.0
 	# cap : le nez court après le viseur
 	var taux := virage_air * lerpf(1.25, 0.85, minf(part, 1.0)) * armature.agilite()
 	var ecart := angle_difference(cap, visee)
@@ -439,10 +457,27 @@ func _voler(delta: float) -> void:
 	pique = clampf(pique + _taux_pique * delta, -1.45, 1.45)
 	var nez := CameraTactique._dir(cap, pique)
 	# vitesse : elle monte en piqué, elle baisse en chandelle
-	var vise := vitesse_air * force * gaz * (reg.turbo if turbo_actif else 1.0)
+	var ph := Physique.reglages()
+	var g := Physique.pesanteur(convoi.trajet)
+	var avant_v := vel
 	var avant_ := allure_air
-	allure_air = move_toward(allure_air, vise, reg.acceleration * maxf(force, 0.5) * (1.8 if turbo_actif else 1.0) * delta)
-	allure_air = clampf(allure_air - sin(pique) * reg.pesanteur * convoi.trajet.gravite * delta, 0.0, vitesse_air * reg.turbo * 1.15)
+	# la poussée fait avancer, l'air résiste avec le carré de la vitesse, le poids tire vers le bas : l'équilibre donne la vitesse
+	_t_charge -= delta
+	if _t_charge <= 0.0:
+		_t_charge = 0.5
+		_charge = Physique.part_chargee(masse_vide, Profil.charge()) if Jeu.aventure else 1.0
+	var moteur := poussee_air * _charge
+	var turbo_ := reg.turbo * reg.turbo if turbo_actif else 1.0
+	var allure_ := allure_air / vitesse_air
+	var air := poussee_air * allure_ * allure_
+	var freine := manette.y < 0.0 or urgence
+	if freine:
+		air = air * ph.aerofreins + poussee_air * 0.55
+	elif gaz < 0.05:
+		air += 14.0 # ses propulseurs finissent de l'arrêter
+	allure_air += (moteur * force * gaz * turbo_ - sin(pique) * g) * delta
+	allure_air = maxf(allure_air - air * delta, 0.0)
+	_freiner(delta, ph)
 	_pousse = lerpf(_pousse, clampf((allure_air - avant_) / maxf(delta, 0.001) / reg.acceleration, -1.0, 1.6), 1.0 - exp(-4.0 * delta))
 	var porte := nez * allure_air
 	_coup_de_gaz = move_toward(_coup_de_gaz, 0.0, delta * 1.4)
@@ -451,8 +486,13 @@ func _voler(delta: float) -> void:
 	porte += Vector3.UP * clampf(montee + _coup_de_gaz, -1.0, 1.0) * reg.montee_stationnaire * lerpf(0.5, 1.0, lent) + droite * manette.x * 45.0
 	if lent > 0.5 and porte.y < 0.0: # en stationnaire, il ralentit tout seul avant de toucher
 		porte.y = maxf(porte.y, -8.0 - maxf(hauteur_sol - modele.taille.y * 0.5 - 3.0, 0.0) * 0.8)
+	if _chute > 0.0:
+		porte.y -= g * _chute
+		_chute = maxf(_chute - delta * 0.7, 0.0)
 	_subir_le_vent(delta, lent)
-	vel = vel.lerp(porte + _souffle, 1.0 - exp(-reg.adherence * delta))
+	vel = vel.lerp(porte + _souffle, 1.0 - exp(-reg.adherence * lerpf(0.75, 1.0, _charge) * delta))
+	g_subis = lerpf(g_subis, ((vel - avant_v) / maxf(delta, 0.001) / ph.g + Vector3.UP * convoi.trajet.gravite).length(), 1.0 - exp(-6.0 * delta))
+	voile_g = Physique.voiler(voile_g, g_subis, delta)
 	_guetter_le_sol(delta)
 	position += vel * delta
 	position.x = clampf(position.x, -rel.demi.x + 60.0, rel.demi.x - 60.0)
@@ -477,6 +517,45 @@ func _voler(delta: float) -> void:
 	if turbo_actif:
 		for f in _flammes:
 			convoi.effets.cube(f.global_position, -nez * 40.0 + Effets._hasard() * 8.0, [Color("ffe795"), Color("f5ad38"), Color("46c8ee")][randi() % 3], 0.3, 2.6)
+
+var _gaz_tenus := false
+var _t_charge := 0.0
+
+## Rétrofusées, si l'arrêt d'urgence est demandé : l'air les étouffe, elles freinent bien moins que dans l'espace.
+func _freiner(delta: float, ph: DonneesPhysique) -> void:
+	if not urgence or not a_des_retrofusees() or retro <= 0.0:
+		retro = minf(retro + delta / ph.retro_recharge, 1.0)
+		return
+	var avant_ := allure_air
+	allure_air = maxf(allure_air - frein_retro * _charge * ph.retro_dans_l_air * delta, 0.0)
+	retro -= delta / ph.retro_duree
+	if avant_ > CameraTactique.pilotage().stationnaire and allure_air <= CameraTactique.pilotage().stationnaire: # plus de vitesse, plus de portance
+		_chute = 1.0
+	convoi.camera.secouer(1.6, position)
+	var u := vel.normalized()
+	if randf() < delta * 16.0:
+		Sons.jouer_ici("propulseur", position, 0.6)
+	for i in 4:
+		convoi.effets.cube(_corps.to_global(Vector3((0.7 if i % 2 else -0.7) * demi_large, 0, -demi_long * randf_range(0.2, 0.8))), vel + u * randf_range(80, 170) + Effets._hasard() * 26.0, [Color("ffffff"), Color("b4f7f5"), Color("ffe795")][randi() % 3], randf_range(0.15, 0.4), clampf(demi_large * 0.22, 1.6, 5.0))
+
+func a_des_retrofusees() -> bool:
+	return frein_retro > 0.0 and not armature.genre_mort(DonneesModule.Genre.FREIN)
+
+## Arrêt d'urgence : aérofreins sortis, et rétrofusées s'il en a.
+func freiner_d_urgence() -> bool:
+	if not vivant or not conduit or en_panne():
+		return false
+	if urgence:
+		urgence = false
+		return true
+	if allure_air < 40.0:
+		return false
+	urgence = true
+	_gaz_tenus = manette.y > 0.0
+	turbo_actif = false
+	convoi.camera.secouer(4.0, position)
+	Sons.jouer_ici("saut" if a_des_retrofusees() and retro > 0.2 else "propulseur", position, 0.6)
+	return true
 
 ## Moteur qui monte dans les tours, et sillage de poussière quand il passe bas et vite.
 func _effets_de_vitesse(delta: float) -> void:

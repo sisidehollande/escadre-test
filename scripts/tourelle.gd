@@ -72,7 +72,7 @@ func actualiser(delta: float) -> void:
 	var dist := ici.distance_to(cible.position)
 	var vise: Vector3 = cible.position
 	if arme.type == DonneesArme.Type.PROJECTILE:
-		vise += cible.vel * minf(dist / arme.vitesse_projectile, 1.5)
+		vise += cible.vel * minf(dist / Physique.vitesse_utile(arme, (vise - ici).normalized(), porteur.vitesse()), 1.5)
 	var voulu := _pointer(vise - ici, deg_to_rad(arme.vitesse_rotation) * delta)
 	if dist - cible.demi_long * 0.6 > portee():
 		return
@@ -154,7 +154,8 @@ func _tirer(ici: Vector3, vise: Vector3) -> void:
 			Reseau.faisceau_parti(0, bouche, touche, arme.couleur, arme.epaisseur, 0.14, arme.son)
 			cible.encaisser(arme.degats * puissance, arme, touche, dir)
 		_:
-			partie.projectiles.tirer(arme, bouche, (vise + Vector3.UP * 2.0 - bouche).normalized(), porteur.camp, puissance, cible, porteur.vel, 1.0, porteur)
+			partie.projectiles.tirer(arme, bouche, (vise + Vector3.UP * 2.0 - bouche).normalized(), porteur.camp, puissance, cible, porteur.vitesse(), 1.0, porteur)
+			porteur.reculer_du_tir(arme, dir)
 	partie.effets.etincelles(bouche, arme.couleur, 2, 26.0, 0.14, arme.epaisseur * 1.3)
 	if arme.degats >= 25.0:
 		partie.effets.eclair(bouche, arme.couleur, 2.2, 70.0, 0.1)
@@ -190,7 +191,7 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 	if is_instance_valid(porteur.cible_tir) and porteur.cible_tir.vivant: # il faut tirer devant une cible qui bouge
 		vise = porteur.cible_tir.position
 		if arme.vitesse_projectile > 0.0 and not arme.type in [DonneesArme.Type.RAYON, DonneesArme.Type.ARC]:
-			vise += (porteur.cible_tir.vel + Vector3.UP * porteur.cible_tir._vit_y) * minf(ici.distance_to(vise) / arme.vitesse_projectile, 2.5)
+			vise += (porteur.cible_tir.vel + Vector3.UP * porteur.cible_tir._vit_y) * minf(ici.distance_to(vise) / Physique.vitesse_utile(arme, (vise - ici).normalized(), porteur.vitesse()), 2.5)
 	var d := vise - ici
 	var voulu := _pointer(d, deg_to_rad(maxf(arme.vitesse_rotation, 25.0)) * p.vitesse_tourelles * delta)
 	if _coups > 0:
@@ -231,7 +232,7 @@ func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
 			partie.effets.arc(bouche, bouche + dir * portee_manuelle() * 0.6, arme.couleur, arme.epaisseur)
 			Reseau.faisceau_parti(1, bouche, bouche + dir * portee_manuelle() * 0.6, arme.couleur, arme.epaisseur, 0.1, arme.son)
 	else:
-		partie.projectiles.tirer(arme, bouche, dir, porteur.camp, puissance, _cible_a_la_main(), porteur.vel, CameraTactique.pilotage().portee_manuelle, porteur)
+		partie.projectiles.tirer(arme, bouche, dir, porteur.camp, puissance, _cible_a_la_main(), porteur.vitesse(), CameraTactique.pilotage().portee_manuelle, porteur)
 	partie.effets.etincelles(bouche, arme.couleur, 2, 26.0, 0.14, arme.epaisseur * 1.3)
 	Sons.jouer_ici(arme.son, ici, 0.5)
 

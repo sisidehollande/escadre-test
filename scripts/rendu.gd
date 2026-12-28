@@ -27,6 +27,7 @@ var _soleil: DirectionalLight3D
 var _env: Environment
 var _ciel: ShaderMaterial
 var _contours: ShaderMaterial
+var _traits: MeshInstance3D
 var _palette: ShaderMaterial
 
 func _ready() -> void:
@@ -41,6 +42,7 @@ func _ready() -> void:
 	soleil.shadow_normal_bias = 1.5
 	add_child(soleil)
 	_soleil = soleil
+	Video.change.connect(_regler)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -78,7 +80,7 @@ func _ready() -> void:
 	_contours.shader = preload("res://shaders/contours.gdshader")
 	_contours.render_priority = -50
 	_contours.set_shader_parameter("force_trait", contours)
-	_plein_ecran(_contours)
+	_traits = _plein_ecran(_contours)
 
 	var calque := CanvasLayer.new()
 	calque.layer = 0
@@ -94,8 +96,16 @@ func _ready() -> void:
 	_palette.set_shader_parameter("melange", force_palette)
 	rect.material = _palette
 	calque.add_child(rect)
+	_regler()
 
-func _plein_ecran(mat: ShaderMaterial) -> void:
+## Allège l'image selon les réglages vidéo.
+func _regler() -> void:
+	var n: Dictionary = Video.niveau()
+	_soleil.shadow_enabled = ombres_portees and n.ombres > 0
+	_env.glow_enabled = n.halo
+	_traits.visible = n.contours
+
+func _plein_ecran(mat: ShaderMaterial) -> MeshInstance3D:
 	var q := QuadMesh.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
@@ -104,6 +114,7 @@ func _plein_ecran(mat: ShaderMaterial) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.ignore_occlusion_culling = true
 	add_child(mi)
+	return mi
 
 ## Appelé par la caméra : fait défiler les étoiles.
 func suivre(pos: Vector3, lacet: float) -> void:

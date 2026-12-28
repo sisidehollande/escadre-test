@@ -19,7 +19,7 @@ void vertex() {
 	float cote = rayon * 2.0;
 	vec2 p = centre.xz + mod(h.xy * cote - centre.xz, cote) - rayon; // se replace devant quand on l'a dépassé
 	ivec2 c = ivec2(clamp((p + demi) / pas_grille, vec2(0.0), demi * 2.0 / pas_grille - 1.0));
-	float y = texelFetch(hauteurs, ivec2(c.y, c.x), 0).r;
+	float y = floor(texelFetch(hauteurs, ivec2(c.y, c.x), 0).r / 4.0 + 0.5) * 4.0;
 	float loin = length(p - centre.xz) / rayon;
 	float taille = grossir * mix(0.9, 3.4, h.z * h.z * h.z) * (1.0 - smoothstep(0.72, 1.0, loin));
 	float a = h.w * 6.28;

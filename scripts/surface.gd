@@ -709,11 +709,11 @@ func voit(a: Vector3, b: Vector3) -> bool:
 	return true
 
 ## Où tirer pour toucher une cible qui bouge.
-static func anticiper(de: Vector3, but: Vector3, vitesse: Vector3, arme: DonneesArme) -> Vector3:
+static func anticiper(de: Vector3, but: Vector3, vitesse: Vector3, arme: DonneesArme, tireur := Vector3.ZERO) -> Vector3:
 	if arme.type in [DonneesArme.Type.RAYON, DonneesArme.Type.ARC]:
 		return but
-	var t := de.distance_to(but) / arme.vitesse_projectile
-	return but + vitesse * t + Vector3.UP * 0.5 * arme.chute * t * t
+	var t := de.distance_to(but) / Physique.vitesse_utile(arme, (but - de).normalized(), tireur)
+	return but + vitesse * t + Vector3.UP * 0.5 * arme.chute * Physique.pesanteur(Physique.monde) * t * t
 
 ## Point visé par le joueur : l'hostile près du viseur, sinon le relief.
 func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
@@ -730,14 +730,14 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 	if m.arme_sol:
 		m.arme_sol.cible = mieux
 	if mieux:
-		return anticiper(de, TirsSol.centre_de(mieux), mieux.vit, arme)
+		return anticiper(de, TirsSol.centre_de(mieux), mieux.vit, arme, m.vitesse_reelle())
 	var p := oeil + dir * (arme.portee + devant)
 	for i in int(arme.portee / 8.0):
 		var q := oeil + dir * (devant + 10.0 + i * 8.0)
 		if q.y < relief.hauteur(q.x, q.z):
 			p = q
 			break
-	return anticiper(de, p, Vector3.ZERO, arme)
+	return anticiper(de, p, Vector3.ZERO, arme, m.vitesse_reelle())
 
 func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 	var fin := a + dir * arme.portee

@@ -88,14 +88,18 @@ func _allies(a: Aventure) -> void:
 		elif a.arene and p in Reseau.rencontre.dedans:
 			l.append({"nom": Reseau.pseudo_de(p), "part": 0.0, "id": "", "couleur": Color("5c6b83")})
 	if not l.is_empty():
-		RoueOrdres.liste(self, Vector2(6, 30 + (0 if a.arene else 15 * Profil.colonies.values().filter(func(c: Colonie) -> bool: return c.active()).size())), "Alliés   [%s] ping" % Touches.nom("ping"), l)
+		RoueOrdres.liste(self, Vector2(6, 30 + (0 if a.arene else 15 * Profil.colonies.values().filter(func(c: Colonie) -> bool: return c.active()).size())), "Alliés", l)
 
 ## L'air ne se montre que s'il manque : tant que le support de vie marche, il n'y a rien à surveiller.
 func _air_visible(a: Aventure) -> bool:
 	return Profil.oxygene < a.reserves.oxygene * 0.995 or a.vaisseau.armature.rendement("8_oxygene") < 0.7
 
 func _haut_jauges(a: Aventure) -> float:
-	return 69.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0)
+	return 69.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0) + (10.0 if _retros_visibles(a.vaisseau) else 0.0)
+
+## Les rétrofusées ne se montrent que le temps de se remplir.
+func _retros_visibles(v: Vaisseau) -> bool:
+	return v.retro < 0.98 and v.a_des_retrofusees()
 
 ## L'escadre du pont : qui est à bord, qui est dehors. Le triangle montre celui que la touche L lance ou rappelle.
 func _pont(a: Aventure) -> void:
@@ -123,7 +127,7 @@ func _pont(a: Aventure) -> void:
 func _jauges(a: Aventure) -> void:
 	var v := a.vaisseau
 	var haut := _haut_jauges(a) - 58.0
-	var y := size.y - 76.0 - haut
+	var y := size.y - 64.0 - haut
 	_panneau(Rect2(6, y, 150, 58 + haut), Jeu.JOUEUR.darkened(0.3))
 	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
 	var alt := "%+d m" % int(v.hauteur)
@@ -135,21 +139,31 @@ func _jauges(a: Aventure) -> void:
 	HudMissiles.reserve(self, v.reserve, Vector2(11, y + 64 + haut - 11))
 	if v.fiche.furtivite > 0.0:
 		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
+	if _retros_visibles(v):
+		l.append(["Rétrofusées", v.retro, Color("b4f7f5")])
 	var vit := kmh(v)
+	_ecrire(HudVol.texte_g(v.g_subis), Vector2(66, y + 21), HudVol.teinte_g(v.g_subis))
 	_ecrire("Vitesse", Vector2(11, y + 21), Jeu.TEXTE_DOUX)
 	_ecrire(vit, Vector2(150 - _largeur(vit), y + 21), Color.WHITE)
 	for i in l.size():
 		var o := y + 31 + i * 10
-		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif"]
+		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif", "Rétrofusées"]
 		_ecrire(l[i][0], Vector2(11, o), Jeu.ENNEMI if bas and fmod(a.temps, 0.7) < 0.4 else Jeu.TEXTE_DOUX)
 		draw_rect(Rect2(72, o - 5, 78, 4), Color("05060f"))
 		draw_rect(Rect2(72, o - 5, roundf(78 * clampf(l[i][1], 0, 1)), 4), Jeu.ENNEMI if bas else l[i][2])
+
+## Alertes de l'espace, puis les bandits qui réclament.
+func _alerter(v: Vaisseau) -> void:
+	super(v)
+	var a := aventure()
+	if a.raid_menace > 0.0 and Profil.charge() >= 6 and a.projectiles.menaces(v).is_empty() and v.choc_dans == INF and not v.armature.en_feu():
+		HudVol.consigne(self, 42, "payer", "payer les bandits (%d s)" % ceili(a.raid_menace), a.temps)
 
 ## Schéma des organes, au-dessus de la soute.
 func _etat(a: Aventure) -> void:
 	var v := a.vaisseau
 	var h := 24.0 + Profil.cale.size() * 9.0
-	Schema.dessiner(self, Vector2(size.x - 116.0, size.y - 22.0 - h - Schema.TAILLE.y), v.armature, v.modele, v.repare, a.peut_reparer(), a.temps)
+	Schema.dessiner(self, Vector2(size.x - 116.0, size.y - 10.0 - h - Schema.TAILLE.y), v.armature, v.modele, v.repare, a.peut_reparer(), a.temps)
 
 ## Les bases du joueur : stock, et compte à rebours quand des pillards arrivent.
 func _bases() -> void:
@@ -168,7 +182,7 @@ func _bases() -> void:
 		_ecrire(t, Vector2(17, y + 10), Jeu.ENNEMI if alerte else Jeu.TEXTE)
 		y += 15.0
 	# contrats en cours, au-dessus des jauges
-	y = size.y - 24.0 - _haut_jauges(partie as Aventure)
+	y = size.y - 12.0 - _haut_jauges(partie as Aventure)
 	for i in range(Profil.contrats.size() - 1, -1, -1):
 		var t := Contrats.suivi(Profil.contrats[i])
 		draw_rect(Rect2(6, y - 9, _largeur(t) + 14, 11), Color(Jeu.FOND, 0.75))
@@ -180,7 +194,7 @@ func _soute(a: Aventure) -> void:
 	var lignes: Array = Profil.cale.keys()
 	var h := 24.0 + lignes.size() * 9.0
 	var x := size.x - 116.0
-	var y := size.y - 18.0 - h
+	var y := size.y - 6.0 - h
 	_panneau(Rect2(x, y, 110, h), Jeu.BORD)
 	var n := Profil.charge()
 	var plein := n >= int(a.reserves.soute)
@@ -204,7 +218,7 @@ func _soute(a: Aventure) -> void:
 func _machines(a: Aventure) -> void:
 	if Reseau.actif() and not a.arene and Reseau.protege(a.vaisseau.position):
 		var z := "Zone protégée"
-		_ecrire(z, Vector2(roundf((size.x - _largeur(z)) * 0.5), size.y - 48), Color(Jeu.VERT, 0.85))
+		_ecrire(z, Vector2(roundf((size.x - _largeur(z)) * 0.5), size.y - 36), Color(Jeu.VERT, 0.85))
 	var l := a.postes()
 	var gauche := 162.0
 	var zone := size.x - gauche - 122.0
@@ -219,30 +233,11 @@ func _machines(a: Aventure) -> void:
 		var places := Jeu.ranger_postes(rangs[k], gauche, zone)
 		for q in places:
 			var foreuse: bool = l[i].outil == Aventure.Outil.FOREUSE
-			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 36 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
+			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 24 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
 				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT, restes[i])
 			i += 1
 	if a.vaisseau.escadrille:
-		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 32 - rangs.size() * 20))
-	# seulement ce qui ne se devine pas, et seulement si le vaisseau peut le faire
-	var aide := ["{turbo} turbo", "{regarder} regarder autour", "{monter}, {plonger} monter, descendre"]
-	if a.vaisseau.fiche.furtivite > 0.0:
-		aide.append("{furtif} furtif")
-	if a.vaisseau.escadrille:
-		aide.append("{drones} drones")
-	if a.vaisseau != a.principal:
-		aide.append("{lancer} apponter")
-	elif Profil.pont() > 0:
-		aide.append(("{lancer} rappeler" if a.en_vol.has(a.choix_du_pont()) else "{lancer} lancer") + (", {choix_pont} choisir" if a.escadre().size() > 1 else ""))
-	if a.en_vol.size() > 1 or not a.a_quai().is_empty():
-		aide.append("{ordres} ordres")
-	if a.en_vol.size() > 1:
-		aide.append("{changer} changer")
-	var ligne := Touches.texte("   ".join(aide))
-	while aide.size() > 1 and _largeur(ligne) > size.x - 12.0: # trop long : les plus évidents s'en vont
-		aide.remove_at(0)
-		ligne = Touches.texte("   ".join(aide))
-	_ecrire(ligne, Vector2(roundf((size.x - _largeur(ligne)) * 0.5), size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
+		a.vaisseau.escadrille.dessiner(self, Vector2(gauche, size.y - 20 - rangs.size() * 20))
 
 func _croix(c: Vector2, t: Color, e := 5) -> void:
 	for q in [Vector2(-e - 3, 0), Vector2(e, 0), Vector2(0, -e - 3), Vector2(0, e)]:
@@ -252,7 +247,9 @@ func _croix(c: Vector2, t: Color, e := 5) -> void:
 func _cockpit(_v: Vaisseau) -> void:
 	var a := aventure()
 	var c := _viseur()
+	HudVol.voile(self, a.vaisseau.voile_g)
 	_nez(a.vaisseau)
+	_alerter(a.vaisseau)
 	match a.outil:
 		Aventure.Outil.FOREUSE:
 			_croix(c, Jeu.VERT if a.sur_faille else (Jeu.ACCENT if not a.vise.is_empty() else Jeu.TEXTE), 3 if a.sur_faille else 5)

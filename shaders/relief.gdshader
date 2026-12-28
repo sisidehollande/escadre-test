@@ -31,6 +31,28 @@ void fragment() {
 	if (n_monde.y > 0.5) {
 		float onde = doux(vec2(monde.x * 0.012, monde.z * 0.075)) * 0.6 + doux(monde.xz * 0.05) * 0.4; // sillons creusés par le vent
 		base *= 0.78 + 0.34 * onde + 0.10 * (grain - 0.5);
+		if (UV.x > 0.1 && UV.x < 0.3) { // champ labouré : des sillons, dans le sens de la parcelle
+			float s = dot(floor(monde.xz / 1.0) + 0.5, vec2(cos(UV.y), sin(UV.y))) / 8.0;
+			float net = clamp(1.0 - fwidth(s) * 1.6, 0.0, 1.0); // de loin, ils se fondent
+			base *= mix(0.93, fract(s) < 0.45 ? 0.62 : 1.12, net);
+		} else if (UV.x > 0.3 && UV.x < 0.5) { // dalles craquelées par le sel ou par la lave
+			vec2 g = monde.xz / 46.0;
+			vec2 i = floor(g), f = fract(g);
+			float d1 = 9.0, d2 = 9.0;
+			for (int a = -1; a <= 1; a++) {
+				for (int b = -1; b <= 1; b++) {
+					vec2 o = vec2(float(a), float(b));
+					vec2 r = o + vec2(h(vec3(i + o, 5.0)), h(vec3(i + o, 11.0))) * 0.9 - f;
+					float d = dot(r, r);
+					if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+				}
+			}
+			float fente = smoothstep(0.03, 0.1, sqrt(d2) - sqrt(d1));
+			base *= mix(0.5, 1.0, fente);
+			if (lueur_lac > 1.0) {
+				EMISSION = vec3(0.9, 0.24, 0.04) * (1.0 - fente) * 0.55 * smoothstep(0.45, 0.75, doux(monde.xz * 0.006));
+			}
+		}
 		if (UV.x > 0.5) { // glace : veines plus claires
 			float veine = abs(doux(monde.xz * 0.03) - 0.5) + abs(doux(monde.xz * 0.09 + 9.0) - 0.5) * 0.4;
 			base = mix(base * 1.9, base, smoothstep(0.0, 0.07, veine));

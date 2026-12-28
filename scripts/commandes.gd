@@ -37,6 +37,7 @@ func souris() -> Vector2:
 
 ## Prendre soi-même les commandes d'un vaisseau (touche V ou bouton « Conduire »).
 func conduire(v: Vaisseau) -> void:
+	reprendre_le_temps()
 	rendre_commandes()
 	conduite = v
 	v.arreter()
@@ -48,6 +49,11 @@ func conduire(v: Vaisseau) -> void:
 	selectionner([v])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Sons.jouer("achat")
+
+## La pause tactique ne vaut que dans la vue d'ensemble : aux commandes, rien ne permettrait d'en sortir.
+func reprendre_le_temps() -> void:
+	if get_tree().paused and not is_instance_valid(partie.interface._menu):
+		get_tree().paused = false
 
 func rendre_commandes() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -107,9 +113,16 @@ func _piloter() -> void:
 	v.point_tir = t[0]
 	v.cible_tir = t[1]
 
+func piler() -> void:
+	if is_instance_valid(conduite) and not conduite.freiner_d_urgence():
+		Sons.jouer("refus", 0.4)
+
 func _entree_conduite(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
 		_souris += e.relative
+		return
+	if Touches.veut_piler(e, Touches.ESPACE):
+		piler()
 		return
 	match Touches.action(e, Touches.ESPACE):
 		"turbo":
@@ -162,7 +175,9 @@ func _process(_d: float) -> void:
 			conduite.montee = 0.0
 			conduite.gachette = false
 			_souris = Vector2.ZERO
-		elif not get_tree().paused:
+		elif get_tree().paused:
+			reprendre_le_temps()
+		else:
 			_piloter()
 		return
 	partie.camera.hauteur = altitude()

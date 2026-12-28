@@ -52,11 +52,15 @@ func _notification(quoi: int) -> void:
 
 func _ready() -> void:
 	trajet = _choisir_trajet()
+	Physique.monde = trajet
 	_repliques = load("res://donnees/repliques.json").data
 	if not relief.pret: # déjà calculé si l'on arrive de l'orbite
 		relief.preparer(trajet)
 	relief.monter()
 	effets.camera = camera
+	effets.air = 1.6 * trajet.densite_air
+	effets.pesanteur = Physique.pesanteur(trajet)
+	Sons.milieu(true)
 	camera.rendu = rendu
 	camera.relief = relief
 	camera.limite = relief.zone.x - (60.0 if relief.zone == relief.demi else 0.0)
@@ -178,7 +182,7 @@ func _process(delta: float) -> void:
 	relief.matiere.set_shader_parameter("givre", blizzard)
 	var pilotee := commandes.conduite
 	var au_volant := pilotee != null and is_instance_valid(pilotee)
-	_defilement.suivre(camera.global_position, pilotee.vitesse_reelle() if au_volant else Vector3.ZERO, au_volant, delta, pilotee.hauteur_sol if au_volant and pilotee.volant else 0.0)
+	_defilement.suivre(camera.global_position, pilotee.vitesse_reelle() if au_volant else Vector3.ZERO, au_volant, delta, pilotee.hauteur_sol if au_volant and pilotee.volant else 0.0, pilotee.position if au_volant else Vector3.INF, vent)
 	rendu.ambiance_sol(trajet, blizzard, magnetique, temps, camera.recul)
 
 func _faire_meteo(delta: float) -> void:

@@ -16,7 +16,8 @@ const GROUPES := ["Piloter", "Combattre", "Armes", "Voyager", "Ensemble", "Gén�
 ## Les touches sont celles d'un clavier anglais, à la même place : W est le Z d'un clavier français, Q le A.
 const ACTIONS := {
 	"avancer": [0, "Avancer", PARTOUT, [KEY_W, -2]],
-	"reculer": [0, "Reculer", PARTOUT, [KEY_S, 0]],
+	"reculer": [0, "Freiner, reculer", PARTOUT, [KEY_S, 0]],
+	"frein": [0, "Arrêt d'urgence (ou reculer deux fois)", CONDUITE, [KEY_J, -9]],
 	"gauche": [0, "Aller à gauche", PARTOUT, [KEY_A, 0]],
 	"droite": [0, "Aller à droite", PARTOUT, [KEY_D, 0]],
 	"monter": [0, "Vaisseau : monter", VOL, [KEY_SPACE, 0]],
@@ -58,6 +59,7 @@ const ACTIONS := {
 	"suivre": [4, "Suivre", ENSEMBLE, [KEY_F, 0]],
 	"tout": [4, "Tout sélectionner", ENSEMBLE, [KEY_TAB, 0]],
 	"pause": [4, "Pause tactique", ENSEMBLE, [KEY_SPACE, 0]],
+	"fiche": [5, "État du vaisseau", PARTOUT, [KEY_I, 0]],
 	"son": [5, "Couper le son", PARTOUT, [KEY_M, 0]],
 	"plein_ecran": [5, "Plein écran", PARTOUT, [KEY_F11, 0]],
 }
@@ -71,6 +73,8 @@ const FLECHES := {"avancer": KEY_UP, "reculer": KEY_DOWN, "gauche": KEY_LEFT, "d
 ## Place des lettres d'un clavier français, si le système ne sait pas nommer ses touches.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
 
+## Freiner tout seul, dans l'espace, dès que les gaz sont lâchés.
+var assistance := false
 var _touches := {} ## action -> [touche, seconde touche]
 var _noms := {}
 
@@ -80,6 +84,7 @@ func _ready() -> void:
 		_touches[id] = d_origine(id)
 	var f := ConfigFile.new()
 	if f.load(FICHIER) == OK:
+		assistance = bool(f.get_value("vol", "assistance", false))
 		for id: String in ACTIONS:
 			var v: Variant = f.get_value("touches", id, [])
 			if v is Array and v.size() == 2 and v[0] is int and v[1] is int:
@@ -230,10 +235,27 @@ func tout_remettre() -> void:
 		_touches[id] = d_origine(id)
 	_garder()
 
+func choisir_assistance(oui: bool) -> void:
+	assistance = oui
+	_garder()
+
 func _garder() -> void:
 	var f := ConfigFile.new()
+	f.set_value("vol", "assistance", assistance)
 	for id: String in _touches:
 		if changee(id):
 			f.set_value("touches", id, _touches[id])
 	f.save(FICHIER)
 	change.emit()
+
+## Arrêt d'urgence demandé : sa touche, ou deux appuis rapides pour reculer.
+func veut_piler(e: InputEvent, ou: int) -> bool:
+	var a := action(e, ou)
+	if a != "reculer":
+		return a == "frein"
+	var t := Time.get_ticks_msec()
+	var double := t - _dernier_recul < 280
+	_dernier_recul = -1000 if double else t
+	return double
+
+var _dernier_recul := -1000

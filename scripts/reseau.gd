@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "23"
+const VERSION := "25"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1

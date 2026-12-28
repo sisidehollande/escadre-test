@@ -76,7 +76,7 @@ func _process(delta: float) -> void:
 	for b in blocs:
 		if b.pris or b.pose:
 			continue
-		b.vit.y -= reg.gravite * convoi.trajet.gravite * delta
+		b.vit.y -= Physique.pesanteur(convoi.trajet) * delta
 		b.pos += b.vit * delta
 		var sol: float = rel.hauteur(b.pos.x, b.pos.z) + b.rayon * 0.7
 		if b.pos.y < sol:

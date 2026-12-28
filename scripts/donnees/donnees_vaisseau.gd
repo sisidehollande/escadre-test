@@ -24,6 +24,10 @@ var organes: Array = []
 @export_group("Mouvement")
 @export var vitesse := 75.0
 @export var acceleration := 45.0
+## Freinage des rétrofusées, en unités par seconde au carré. 0 = aucune : l'arrêt d'urgence se fait en se retournant.
+@export var frein := 0.0
+## Masse à vide.
+@export var masse := 100.0
 ## Vitesse de virage en degrés par seconde.
 @export var virage := 60.0
 

@@ -39,4 +39,4 @@ static func rayon(dir: Vector3, l: float, w: float, h: float, cap: float) -> flo
 static func gerbe(fx: Effets, ou: Vector3, force: float, vit: Vector3, couleurs: PackedColorArray) -> void:
 	fx.etincelles(ou, Color("ffe795"), int(clampf(force * 26.0, 5, 26)), 60.0 + 90.0 * force, 0.5, 2.0)
 	for i in int(clampf(force * 22.0, 3, 20)):
-		fx.cube(ou, vit * 0.25 + Effets._hasard() * (30.0 + 70.0 * force) + Vector3.UP * 20.0, couleurs[randi() % couleurs.size()] if couleurs.size() > 0 else Color("8393a8"), randf_range(0.6, 1.2), randf_range(1.4, 3.4))
+		fx.cube(ou, vit * 0.25 + Effets._hasard() * (30.0 + 70.0 * force) + Vector3.UP * 20.0, couleurs[randi() % couleurs.size()] if couleurs.size() > 0 else Color("8393a8"), randf_range(0.6, 1.2), randf_range(1.4, 3.4), 1.0)

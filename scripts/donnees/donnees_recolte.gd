@@ -25,7 +25,6 @@ extends Resource
 @export var decoupe_epave := 2.4
 
 @export_group("Au sol")
-@export var gravite := 95.0
 ## Taille des blocs arrachés par un mécha (en unités de minerai brut).
 @export var bloc_sol := 5.0
 @export var mecha_portee := 48.0

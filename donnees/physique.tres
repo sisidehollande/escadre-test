@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesPhysique" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_physique.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+g = 48.0
+g_orbite = 0.35
+portee_orbite = 2.6
+appoint_cote = 0.6
+appoint_frein = 0.33
+appoint_min = 14.0
+translation = 0.95
+translation_min = 45.0
+maintien = 9.0
+retro_duree = 2.2
+retro_recharge = 14.0
+retro_dans_l_air = 0.35
+g_tenus = 6.0
+voile_monte = 0.11
+voile_descend = 0.55
+masse_cargaison = 0.12
+recul = 40.0
+missile_moteur = 0.62
+missile_plane = 0.18
+poussee_base = 62.0
+poussee_part = 0.36
+aerofreins = 2.4
+son_vide = 2300.0
+son_air = 5200.0

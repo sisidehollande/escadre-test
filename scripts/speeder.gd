@@ -8,7 +8,7 @@ const MARCHE := 24.0          ## plus haute marche franchie d'un coup
 const MARCHE_BASE := 11.0
 const ADHERENCE := 3.4        ## plus c'est petit, plus il glisse dans les virages
 const ADHERENCE_TURBO := 1.7
-const GRAVITE := 215.0
+const PLAQUAGE := 160.0        ## ses propulseurs le collent au sol, en plus de la pesanteur du monde
 const TURBO := 1.65           ## vitesse multipliée pendant le turbo
 const DUREE_TURBO := 3.6      ## secondes de turbo avec la jauge pleine
 const RECHARGE_TURBO := 7.0
@@ -111,11 +111,30 @@ func _rouler(delta: float) -> void:
 	if en_lair:
 		force *= 0.4
 	var avant_long := long
+	if urgence: # ancres au sol : elles accrochent, mais pas en l'air
+		urgence = absf(long) > 12.0 and manette.y <= 0.0
+		if not en_lair:
+			but = 0.0
+			force = fiche.acceleration * 5.0
+			cote *= exp(-4.0 * delta)
+			convoi.camera.secouer(1.4, position)
+			for i in 3:
+				convoi.effets.cube(position + droite * randf_range(-1, 1) * demi_large + Vector3.DOWN * 4.0, vit * 0.6 + Vector3.UP * randf_range(10, 50) + Effets._hasard() * 20.0, [Color("ffe795"), Color("f5ad38"), convoi.trajet.sol_3][randi() % 3], randf_range(0.25, 0.6), randf_range(1.4, 3.0))
 	long = move_toward(long, but, force * delta)
 	_pousse = lerpf(_pousse, clampf((long - avant_long) / maxf(delta, 0.001) / fiche.acceleration, -1.0, 1.7), 1.0 - exp(-5.0 * delta))
 	vit = av * long + droite * cote
 	_avancer(delta)
 	allure = vit.length() * (1.0 if vit.dot(av) >= 0.0 else -1.0)
+
+var urgence := false
+
+## Arrêt d'urgence : il plante ses ancres.
+func freiner_d_urgence() -> bool:
+	if not vivant or not conduit or vit.length() < 50.0:
+		return false
+	urgence = not urgence
+	Sons.jouer_ici("propulseur", position, 0.8)
+	return true
 
 ## Avance par petits pas : à cette vitesse, un seul grand pas traverserait les parois.
 func _avancer(delta: float) -> void:
@@ -243,7 +262,7 @@ func _suivre_sol(delta: float) -> void:
 		en_lair = true # le sol se dérobe : il décolle
 		vy = clampf(vy, 0.0, 95.0)
 	if en_lair:
-		vy -= GRAVITE * lerpf(1.0, convoi.trajet.gravite, 0.7) * delta
+		vy -= (Physique.pesanteur(convoi.trajet) + (PLAQUAGE if energie > 0.0 else 0.0)) * delta
 		position.y += vy * delta
 		if position.y <= y:
 			en_lair = false

@@ -52,8 +52,6 @@ extends Resource
 @export var roulis_max := 68.0
 ## À quel point la trajectoire colle au nez. Petit = le vaisseau glisse dans les virages.
 @export var adherence := 3.2
-## Piquer fait gagner de la vitesse, cabrer en fait perdre.
-@export var pesanteur := 48.0
 ## Sous cette vitesse, il passe en vol stationnaire.
 @export var stationnaire := 34.0
 @export var montee_stationnaire := 60.0

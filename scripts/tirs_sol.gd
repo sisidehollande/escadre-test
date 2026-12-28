@@ -4,6 +4,9 @@ extends Projectiles
 
 var surface: Surface
 
+func _pesanteur() -> float:
+	return Physique.pesanteur(surface.trajet)
+
 func _fx() -> Effets:
 	return surface.effets
 

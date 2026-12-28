@@ -25,6 +25,7 @@ class Tir:
 	var visait := false     ## il est parti avec une cible
 	var essais := {}        ## salves de leurres déjà vues
 	var pv := 10.0
+	var moteur := INF       ## son moteur s'éteint à cet âge
 
 	func missile() -> bool:
 		return arme.type == DonneesArme.Type.MISSILE
@@ -72,6 +73,10 @@ func montrer(arme: DonneesArme, pos: Vector3, dir: Vector3, vit_tireur: Vector3,
 			tirs[-1].fantome = peer
 			tirs[-1].n = numero
 
+## Dans l'espace, un obus file tout droit. Redéfini au sol.
+func _pesanteur() -> float:
+	return 0.0
+
 ## Les effets de la scène. Redéfini au sol.
 func _fx() -> Effets:
 	return partie.effets
@@ -85,7 +90,7 @@ func _un_tir(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: fl
 	if arme.plombs > 1:
 		dir = (dir + Vector3.UP * randf_range(-ecart, ecart) * 0.7).normalized()
 	t.pos = pos
-	t.vit = dir * arme.vitesse_projectile
+	t.vit = dir * Physique.vitesse_utile(arme, dir, vit_tireur)
 	if arme.type == DonneesArme.Type.MISSILE:
 		t.vit = (dir + Vector3(randf() - 0.5, 0.7, randf() - 0.5)).normalized() * arme.vitesse_projectile * 0.4 + vit_tireur
 		if arme.agilite > 0.0: # éjecté par son tube, puis son moteur s'allume
@@ -96,6 +101,7 @@ func _un_tir(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: fl
 	t.vie = arme.portee * 1.25 * allonge / arme.vitesse_projectile
 	if arme.type == DonneesArme.Type.MISSILE:
 		t.vie *= 1.7
+	t.moteur = t.vie * Physique.reglages().missile_moteur
 	t.degats = arme.degats * bonus
 	t.camp = camp
 	t.arme = arme
@@ -118,7 +124,7 @@ func _process(delta: float) -> void:
 				tirs.pop_back()
 				continue
 		var avant := t.pos
-		t.vit.y -= t.arme.chute * delta
+		t.vit.y -= t.arme.chute * _pesanteur() * delta
 		t.pos += t.vit * delta
 		if t.vie <= 0.0 or _touche(t, avant, i):
 			if t.arme.zone > 0.0 and (t.vie > 0.0 or t.arme.type == DonneesArme.Type.MISSILE or t.arme.chute > 0.0):
@@ -221,15 +227,18 @@ func _piloter(t: Tir, delta: float) -> void:
 		if t.hors_vue >= r.temps_perdu:
 			perdre(t)
 			Reseau.missile_change(t, Reseau.Missile.PERDU)
+	var brule := t.age < t.moteur # moteur éteint, il plane : c'est le moment de l'esquiver
 	var vise := _but(t)
 	if vise != Vector3.INF and t.age > 0.16:
 		var veut := (vise - t.pos).normalized()
 		var a := nez.angle_to(veut)
 		var axe := nez.cross(veut)
 		if a > 0.002 and axe.length() > 0.0001:
-			nez = nez.rotated(axe.normalized(), minf(a, deg_to_rad(t.arme.agilite) * delta))
-	t.vit = nez * move_toward(t.vit.length(), vmax, vmax * 1.7 * delta)
-	if t.age > 0.12:
+			nez = nez.rotated(axe.normalized(), minf(a, deg_to_rad(t.arme.agilite) * (1.0 if brule else Physique.reglages().missile_plane) * delta))
+	t.vit = nez * (move_toward(t.vit.length(), vmax, vmax * 1.7 * delta) if brule else t.vit.length())
+	if not brule:
+		t.vit.y -= _pesanteur() * delta
+	elif t.age > 0.12:
 		_fx().cube(t.pos - nez * t.arme.longueur * 0.7, -nez * 40.0, Color("ffe795") if randf() < 0.5 else Color("f5ad38"), 0.12, 2.4)
 		_fx().cube(t.pos - nez * t.arme.longueur, Effets._hasard() * 4.0, Color("8393a8") if randf() < 0.7 else Color("5c6b83"), randf_range(0.6, 1.0), randf_range(1.6, 2.6))
 

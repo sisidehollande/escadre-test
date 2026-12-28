@@ -266,6 +266,17 @@ void fragment() { ALBEDO = vec3(0.10, 0.14, 0.22); }"""
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
 	add_child(n)
+	var regler := func() -> void:
+		mm.visible_instance_count = int(420 * maxf(Video.niveau().decor, 0.4))
+		var part: float = Video.niveau().distance
+		for r in rochers: # au loin, un astéroïde ne fait plus que quelques pixels
+			if is_instance_valid(r.noeud):
+				r.noeud.visibility_range_end = 0.0 if part >= 1.0 else 11000.0 * part
+	Video.change.connect(regler)
+	tree_exited.connect(func() -> void:
+		if is_queued_for_deletion() and Video.change.is_connected(regler):
+			Video.change.disconnect(regler))
+	regler.call()
 
 func suivre_camera(centre: Vector3) -> void:
 	_poussiere.set_shader_parameter("centre", centre)

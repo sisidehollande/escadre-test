@@ -52,6 +52,7 @@ func _ready() -> void:
 	solo = Jeu.mode_solo
 	projectiles.partie = self
 	effets.camera = camera
+	Sons.milieu(false)
 	camera.rendu = rendu
 	camera.limite = secteur.taille * 0.5
 	terrain.generer(secteur)
@@ -588,6 +589,7 @@ func heurter(v: Vaisseau) -> void:
 			vitesse += n * approche * (1.0 + reg.rebond) * poids
 			v.vel = Vector3(vitesse.x, 0, vitesse.z)
 			v._vit_y = vitesse.y
+			v._translation = Vector3.ZERO
 		if not fixe or o.n:
 			var a: Vaisseau = o.n
 			var rapproche: float = approche + a.vel.dot(n)

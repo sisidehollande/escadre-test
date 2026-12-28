@@ -77,25 +77,41 @@ static func kmh(v: Vaisseau) -> String:
 
 ## Tableau de bord du vaisseau que l'on conduit.
 func _cockpit(v: Vaisseau) -> void:
+	HudVol.voile(self, v.voile_g)
 	_nez(v)
+	_alerter(v)
 	_canons(v, _viseur())
 	_missiles(v, _viseur())
-	HudMissiles.reserve(self, v.reserve, Vector2(11, size.y - 69))
-	var y := size.y - 64.0
+	HudMissiles.reserve(self, v.reserve, Vector2(11, size.y - 57))
+	var y := size.y - 52.0
 	draw_rect(Rect2(6, y, 160, 46), Color(Jeu.FOND, 0.85))
 	draw_rect(Rect2(6.5, y + 0.5, 159, 45), Jeu.JOUEUR.darkened(0.3), false, 1.0)
 	_ecrire(v.fiche.nom, Vector2(11, y + 10), Jeu.JOUEUR)
 	var vit := kmh(v)
 	_ecrire(vit, Vector2(160 - HudMissiles._largeur(vit), y + 10), Color.WHITE)
+	_ecrire(HudVol.texte_g(v.g_subis), Vector2(84, y + 10), HudVol.teinte_g(v.g_subis))
 	var b := [["Coque", v.coque / v.coque_max, Jeu.VERT], ["Bouclier", v.bouclier / maxf(v.bouclier_max, 1.0), Jeu.JOUEUR], ["Capacité", 1.0 - v.recharge / v.fiche.recharge_capacite, Color.WHITE], ["Altitude", (v.hauteur + v.plafond()) / (v.plafond() * 2.0), Jeu.ACCENT]]
 	for i in 4:
 		var o := Vector2(11 + 77 * (i % 2), y + 20 + 13 * (i / 2))
 		_ecrire(b[i][0], o + Vector2(0, 2), Jeu.TEXTE_DOUX)
 		draw_rect(Rect2(o.x, o.y + 4, 70, 3), Color("05060f"))
 		draw_rect(Rect2(o.x, o.y + 4, roundf(70 * clampf(b[i][1], 0, 1)), 3), b[i][2])
-	Schema.dessiner(self, Vector2(size.x - 116, size.y - 18 - Schema.TAILLE.y), v.armature, v.modele, v.repare, (v.vel + Vector3.UP * v._vit_y).length() < Armature.reglages().vitesse_max or v.armature.en_feu(), partie.temps)
+	Schema.dessiner(self, Vector2(size.x - 116, size.y - 6 - Schema.TAILLE.y), v.armature, v.modele, v.repare, (v.vel + Vector3.UP * v._vit_y).length() < Armature.reglages().vitesse_max or v.armature.en_feu(), partie.temps)
 	Schema.parasites(self, size, 1.0 - v.armature.rendement("2_optique"))
-	_ecrire(Touches.texte("{turbo} capacité   {regarder} regarder autour   {monter}, {plonger} monter, descendre   {vue} sortir"), Vector2(8, size.y - 5), Color(Jeu.TEXTE_DOUX, 0.8))
+
+## Un danger, et la touche qui en sort. Un missile passe avant : son alerte est dessinée par _missiles().
+func _alerter(v: Vaisseau) -> void:
+	var o := v.position + Vector3.UP * v.vue().y
+	HudVol.elan(self, partie.camera, o, v.vitesse(), partie.camera.direction_visee())
+	if not partie.projectiles.menaces(v).is_empty() and not v.armature.hors_service("3_radar"):
+		return
+	var y := roundf(size.y * 0.5) - 84.0
+	if v.urgence == Vaisseau.Urgence.AUCUNE and v.choc_dans < INF:
+		HudVol.danger(self, "OBSTACLE", y, "frein", "arrêt d'urgence", partie.temps)
+	elif v.armature.en_feu() and not v.repare:
+		HudVol.danger(self, "FEU À BORD", y, "reparer", "éteindre", partie.temps)
+	elif v.armature.hors_service("5_moteur") and not v.repare:
+		HudVol.danger(self, "MOTEURS MORTS", y, "reparer", "réparer", partie.temps)
 
 ## Missiles : ceux qui arrivent, et la cible que l'arme en main accroche.
 func _missiles(v: Vaisseau, c: Vector2) -> void:

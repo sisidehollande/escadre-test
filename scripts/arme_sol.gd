@@ -94,7 +94,7 @@ func actualiser(delta: float) -> void:
 			_coups = 0
 			global_basis = global_basis.slerp(Basis.looking_at(machine.avant()), 1.0 - exp(-4.0 * delta)).orthonormalized()
 			return
-		point = Surface.anticiper(ici, TirsSol.centre_de(cible), cible.vit, arme)
+		point = Surface.anticiper(ici, TirsSol.centre_de(cible), cible.vit, arme, machine.vitesse_reelle())
 		gachette = true
 	if arme.verrouillage > 0.0:
 		_accrocher(delta, ici)

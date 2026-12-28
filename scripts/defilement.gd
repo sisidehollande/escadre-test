@@ -11,14 +11,15 @@ var _air := ShaderMaterial.new()
 var _trainees: MultiMeshInstance3D
 var _cailloux: MultiMeshInstance3D
 var _vit := Vector3.ZERO
+## Plantes autour de la caméra : autant de rangs que de colonnes.
+const COTE := 104
+var _pousses := ShaderMaterial.new()
+var _cultures: MultiMeshInstance3D
 
 func installer(r: Relief) -> void:
-	var img := Image.create_empty(r.nz, r.nx, false, Image.FORMAT_RH)
-	for x in r.nx:
-		for z in r.nz:
-			img.set_pixel(z, x, Color(snappedf(r._h[x * r.nz + z], Relief.PAS), 0, 0))
+	var haut := ImageTexture.create_from_image(Image.create_from_data(r.nz, r.nx, false, Image.FORMAT_RF, r._h.to_byte_array()))
 	_sol.shader = preload("res://shaders/cailloux.gdshader")
-	_sol.set_shader_parameter("hauteurs", ImageTexture.create_from_image(img))
+	_sol.set_shader_parameter("hauteurs", haut)
 	_sol.set_shader_parameter("demi", r.demi)
 	_sol.set_shader_parameter("pas_grille", Relief.CASE)
 	_sol.set_shader_parameter("teinte_1", r.trajet.roche_1)
@@ -28,6 +29,60 @@ func installer(r: Relief) -> void:
 	_air.shader = preload("res://shaders/trainees.gdshader")
 	_air.set_shader_parameter("teinte", r.trajet.flocons)
 	_trainees = _semer(TRAINEES, _air)
+	if not r.plaines.is_empty() and (r.trajet.champs > 0.0 or r.trajet.sauvage == DonneesTrajet.Sauvage.PRAIRIE):
+		_planter(r, haut)
+	Video.change.connect(_regler)
+	_regler()
+
+func _regler() -> void:
+	_cailloux.multimesh.visible_instance_count = int(CAILLOUX * Video.niveau().decor)
+	_trainees.multimesh.visible_instance_count = int(TRAINEES * maxf(Video.niveau().decor, 0.4))
+	if _cultures: # moins de décor : la même densité, moins loin
+		var n := int(COTE * sqrt(maxf(Video.niveau().decor, 0.12)))
+		if _cultures.multimesh.instance_count != n * n:
+			_cultures.multimesh.instance_count = n * n
+			for i in n * n:
+				_cultures.multimesh.set_instance_transform(i, Transform3D.IDENTITY)
+		_pousses.set_shader_parameter("cote", n)
+
+## Blés, lichens, herbes : deux feuilles croisées par plante, posées par la carte graphique là où le terrain dit qu'il y a un champ.
+func _planter(r: Relief, haut: Texture2D) -> void:
+	_pousses.shader = preload("res://shaders/cultures.gdshader")
+	_pousses.set_shader_parameter("hauteurs", haut)
+	_pousses.set_shader_parameter("champs", ImageTexture.create_from_image(Image.create_from_data(r.nz, r.nx, false, Image.FORMAT_R8, r._champs)))
+	_pousses.set_shader_parameter("demi", r.demi)
+	_pousses.set_shader_parameter("pas_grille", Relief.CASE)
+	_pousses.set_shader_parameter("marche", Relief.PAS)
+	var t := r.trajet
+	var c := PackedColorArray()
+	for i in 4:
+		c.append(t.cultures[i] if i < t.cultures.size() else t.chemin)
+	c.append(t.couleur_sauvage.lightened(0.12))
+	_pousses.set_shader_parameter("couleurs", c)
+	_pousses.set_shader_parameter("tailles", PackedFloat32Array([t.hauteur_cultures.x, t.hauteur_cultures.y, t.hauteur_cultures.z, t.hauteur_cultures.w, t.hauteur_herbe]))
+	var m := ArrayMesh.new()
+	var som := PackedVector3Array()
+	var ind := PackedInt32Array()
+	for k in 2:
+		var d := Vector3(0.2, 0, 0) if k == 0 else Vector3(0, 0, 0.2)
+		var n := som.size()
+		som.append_array([-d * 0.8, d * 0.8, d * 0.45 + Vector3.UP, -d * 0.45 + Vector3.UP])
+		ind.append_array([n, n + 1, n + 2, n, n + 2, n + 3])
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = som
+	tab[Mesh.ARRAY_INDEX] = ind
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = m
+	_cultures = MultiMeshInstance3D.new()
+	_cultures.multimesh = mm
+	_cultures.material_override = _pousses
+	_cultures.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cultures.custom_aabb = AABB(Vector3.ONE * -20000, Vector3.ONE * 40000)
+	_cultures.visible = false
+	add_child(_cultures)
 
 func _semer(n: int, mat: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
@@ -50,7 +105,13 @@ func _semer(n: int, mat: Material) -> MultiMeshInstance3D:
 	return mi
 
 ## À appeler à chaque image. « vit » est la vitesse de la machine conduite.
-func suivre(oeil: Vector3, vit: Vector3, actif: bool, delta: float, haut := 0.0) -> void:
+func suivre(oeil: Vector3, vit: Vector3, actif: bool, delta: float, haut := 0.0, passant := Vector3.INF, vent := Vector3.ZERO) -> void:
+	if _cultures:
+		_cultures.visible = haut < 260.0
+		_pousses.set_shader_parameter("centre", oeil)
+		_pousses.set_shader_parameter("passant", passant if passant != Vector3.INF else Vector3.ONE * 99999.0)
+		_pousses.set_shader_parameter("souffle", clampf(vent.length() / 110.0, 0.06, 1.0))
+		_pousses.set_shader_parameter("sens_vent", Vector2(vent.x, vent.z).normalized())
 	_vit = _vit.lerp(vit, 1.0 - exp(-7.0 * delta))
 	var v := _vit.length()
 	_cailloux.visible = actif

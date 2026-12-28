@@ -59,6 +59,21 @@ var armes_en_main := ""      ## armes tenues à la main : un nom, ou vide pour t
 var point_tir := Vector3.ZERO
 var cible_tir: Vaisseau     ## ennemi sous le viseur, ou null : chaque canon anticipe sa course
 var montee := 0.0           ## propulseurs verticaux, de -1 à 1
+
+# physique du vol (réglages : donnees/physique.tres)
+enum Urgence { AUCUNE, RETROFUSEES, RETOURNEMENT }
+var urgence := Urgence.AUCUNE ## arrêt d'urgence en cours
+var retro := 1.0              ## gaz des rétrofusées, de 0 à 1
+var charge := 1.0             ## 1 = soute vide ; plus elle est pleine, plus le vaisseau est lourd à pousser
+var effort := 0.0             ## ce que le moteur donne vraiment, de 0 à 1 : c'est lui qui brûle le carburant
+var g_subis := 0.0            ## accélération ressentie à bord, en g
+var voile_g := 0.0            ## vue voilée par les g, de 0 à 1
+var _translation := Vector3.ZERO ## vitesse donnée par les propulseurs de translation
+var _gaz_tenus := false       ## les gaz étaient déjà ouverts quand l'arrêt d'urgence a commencé
+var _long_trajet := false     ## ordre d'aller loin : à mi-chemin, il se retourne pour freiner avec son moteur
+var _retourne := false
+var choc_dans := INF          ## secondes avant de heurter un astéroïde, si rien ne change. INF = la route est libre
+var _guet := 0.0
 ## Ennemi qui menace sans tirer.
 var pacifique := false
 ## Effets laissés par certaines armes.
@@ -246,6 +261,33 @@ func vue() -> Vector3:
 func avant() -> Vector3:
 	return Vector3(-sin(cap), 0, -cos(cap))
 
+## Vitesse dans les trois dimensions.
+func vitesse() -> Vector3:
+	return Vector3(vel.x, _vit_y, vel.z)
+
+## Arrêt complet, sans physique : départ d'une manche, retour au quai.
+func figer() -> void:
+	vel = Vector3.ZERO
+	_vit_y = 0.0
+	_translation = Vector3.ZERO
+	urgence = Urgence.AUCUNE
+
+## Accélération du moteur principal : sa poussée, divisée par la masse de tout ce qu'il traîne.
+func accelere() -> float:
+	return fiche.acceleration * bonus_moteur * armature.poussee() * charge * (3.0 if boost > 0.0 else 1.0)
+
+## Accélération des propulseurs d'appoint. « part » : appoint_cote ou appoint_frein.
+func appoint(part: float) -> float:
+	var a := fiche.acceleration * charge * lerpf(0.35, 1.0, armature.rendement("6_commandes"))
+	return maxf(a * part, minf(Physique.reglages().appoint_min, a))
+
+## Des rétrofusées trop faibles pour cette masse ne valent pas un retournement.
+static func frein_utile(frein: float, moteur: float) -> bool:
+	return frein > moteur * 1.5
+
+func a_des_retrofusees() -> bool:
+	return frein_utile(fiche.frein, fiche.acceleration) and not armature.genre_mort(DonneesModule.Genre.FREIN)
+
 func vitesse_max() -> float:
 	return fiche.vitesse * bonus_moteur * armature.poussee() * (2.3 if boost > 0.0 else 1.0) * (0.45 if ionise > 0.0 else 1.0)
 
@@ -265,6 +307,9 @@ func aller(point: Vector3, orientation := INF) -> void:
 	allure_max = INF
 	cible = null
 	_riposte = false
+	var d := Vector2(point.x - position.x, point.z - position.z).length()
+	if not _retourne:
+		_long_trajet = d > 2.2 * _distance_retournement(vitesse_max() * croisiere) + 200.0
 
 func attaquer(v: Vaisseau, riposte := false) -> void:
 	if v == null or not v.vivant:
@@ -285,6 +330,7 @@ func percuter(force: float, n: Vector3, ou: Vector3, poids := 1.0) -> void:
 	if _repos_choc > 0.0 or force < 30.0 or not vivant:
 		return
 	_repos_choc = Chocs.reglages().repos
+	_translation = Vector3.ZERO
 	var d := minf(Chocs.part(force, true) * poids, 1.0)
 	partie.camera.secouer(clampf(force * 0.035 * poids, 1.0, 13.0), position)
 	Sons.jouer_ici("collision" if d >= 0.01 else "impact", position, clampf(0.4 + d * 1.5, 0.0, 1.0))
@@ -829,7 +875,7 @@ func _process(delta: float) -> void:
 		feu -= delta
 		coque -= _feu_dps * delta
 		if randf() < delta * 26.0:
-			partie.effets.cube(position + Effets._hasard() * demi_long * 0.6, vel * 0.4 + Vector3.UP * 14.0, [Color("ffe795"), Color("f5ad38"), Color("d9731f")][randi() % 3], 0.6, 3.0)
+			partie.effets.cube(position + Effets._hasard() * demi_long * 0.6, vel * 0.8 + Effets._hasard() * 14.0, [Color("ffe795"), Color("f5ad38"), Color("d9731f")][randi() % 3], 0.6, 3.0)
 		if feu <= 0.0:
 			_feu_dps = 0.0
 		if coque <= 0.0:
@@ -917,7 +963,21 @@ func _reflechir_ennemi() -> void:
 func _recul_tir(r: float, dy: float) -> float:
 	return maxf(sqrt(maxf(r * r - dy * dy, 0.0)), 40.0)
 
+## Vitesse dont les propulseurs avant peuvent venir à bout sur cette distance.
+func _freinable(dist: float) -> float:
+	return sqrt(1.5 * appoint(Physique.reglages().appoint_frein) * maxf(dist, 0.0))
+
+## Place qu'il faut pour se retourner, puis s'arrêter au moteur principal.
+func _distance_retournement(v: float) -> float:
+	return v * v / maxf(1.6 * accelere(), 1.0) + v * (PI / maxf(deg_to_rad(fiche.virage) * armature.agilite() * lerpf(0.55, 1.0, charge), 0.05) + 0.75)
+
 func _piloter(delta: float) -> void:
+	if conduit:
+		_voler_a_la_main(delta)
+		return
+	urgence = Urgence.AUCUNE
+	_translation = Vector3.ZERO
+	var ph := Physique.reglages()
 	var vmax := vitesse_max() * croisiere
 	var but := position
 	var allure := 0.0
@@ -926,8 +986,18 @@ func _piloter(delta: float) -> void:
 		Ordre.ALLER:
 			but = destination
 			var dist := Vector2(position.x - but.x, position.z - but.z).length()
-			allure = minf(minf(vmax, allure_max), sqrt(2.0 * fiche.acceleration * 0.7 * maxf(dist - 4.0, 0.0)) + 2.0)
-			if dist < 10.0 + demi_long * 0.12:
+			allure = minf(minf(vmax, allure_max), _freinable(dist - 4.0) + 2.0)
+			if _long_trajet or _retourne: # retournement : poussée à fond, puis le moteur face à la route pour freiner
+				var va := vel.length()
+				if not _retourne:
+					allure = minf(vmax, allure_max)
+					_retourne = va > vmax * 0.4 and dist <= _distance_retournement(va)
+					if not _retourne and va <= _freinable(dist - 4.0) * 0.9 and dist < _distance_retournement(vmax):
+						_long_trajet = false
+				elif va < 14.0 or va <= _freinable(dist - 4.0) * 0.8:
+					_retourne = false
+					_long_trajet = false
+			if dist < 10.0 + demi_long * 0.12 and vel.length() < 40.0:
 				ordre = Ordre.AUCUN
 		Ordre.ATTAQUER:
 			if is_instance_valid(cible) and cible.vivant:
@@ -958,7 +1028,7 @@ func _piloter(delta: float) -> void:
 						var r := _recul_tir(portee_combat * 0.72 + cible.demi_long * 0.4, dy)
 						if dist > r:
 							but = c
-							allure = minf(vmax, (dist - r) * 0.8 + 5.0)
+							allure = minf(vmax, _freinable(dist - r) + 5.0)
 						else:
 							regard = atan2(-(c.x - position.x), -(c.z - position.z)) + _sens * 0.6
 		_:
@@ -967,60 +1037,200 @@ func _piloter(delta: float) -> void:
 	var vers := but - position
 	vers.y = 0
 	var voulu := vers.normalized() * allure if vers.length() > 1.0 else Vector3.ZERO
-	var gaz := 0.0
-	if conduit: # il vole vers le point visé, dans les trois dimensions
-		gaz = maxf(manette.y, 0.0)
-		regard = visee
-		voulu = Vector3(-sin(visee), 0, -cos(visee)) * vmax * gaz * cos(visee_haut)
-	voulu += partie.terrain.evitement(self, voulu) * vmax * (Chocs.reglages().aide_pilotage if conduit else 1.0)
+	voulu += partie.terrain.evitement(self, voulu) * vmax
 	voulu += partie.ecartement(self) * vmax
 	if lance_charge > 0.0:
 		regard = atan2(-lance_dir.x, -lance_dir.z)
 		voulu = Vector3.ZERO
-	var virage := deg_to_rad(fiche.virage) * armature.agilite() * (1.3 if boost > 0.0 else 1.0) * (2.5 if lance_charge > 0.0 else 1.0)
 	var cap_vise := cap
-	if voulu.length() > 4.0:
+	if ordre != Ordre.ALLER:
+		_retourne = false
+	if _retourne and vel.length() > 2.0:
+		cap_vise = atan2(vel.x, vel.z)
+	elif voulu.length() > 4.0:
 		cap_vise = atan2(-voulu.x, -voulu.z)
 	elif regard != INF:
 		cap_vise = regard
-	var ecart := angle_difference(cap, cap_vise)
-	_rotation_v = move_toward(_rotation_v, clampf(ecart * 2.6, -virage, virage), virage * 3.0 * delta)
-	cap = wrapf(cap + _rotation_v * delta + deg_to_rad(Armature.reglages().embardee) * armature.desequilibre() * -clampf(_poussee, 0.0, 1.0) * delta, -PI, PI)
+	var ecart := _tourner(delta, cap_vise)
 	var aligne := maxf(cos(ecart), 0.0)
 	if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR:
 		aligne = maxf(aligne, 0.55)
 	var pousse := minf(voulu.length(), vmax) * aligne
-	vel = vel.move_toward(avant() * pousse, fiche.acceleration * bonus_moteur * armature.poussee() * (3.0 if boost > 0.0 else 1.0) * (1.0 + (croisiere - 1.0) * 1.5) * (3.0 if vel.length() > vmax * 1.15 else 1.0) * delta)
+	var avant_v := vitesse()
+	if _retourne: # le moteur face à la route : il freine de toute sa poussée
+		pousse = fiche.vitesse if aligne > 0.94 else 0.0
+		if aligne > 0.94:
+			vel = vel.move_toward(Vector3.ZERO, accelere() * delta)
+	else:
+		vel = Physique.pousser(vel, avant() * pousse, avant(), accelere(), appoint(ph.appoint_cote), appoint(ph.appoint_frein), delta)
 	position += vel * delta
 	partie.terrain.repousser(self)
 	var montee_auto := vitesse_max() * 0.55
-	if conduit:
-		_monter_a_la_main(delta, vmax * gaz * sin(visee_haut) * maxf(aligne, 0.35))
-	else:
-		_vit_y = move_toward(_vit_y, clampf((altitude - hauteur) * 0.9, -montee_auto, montee_auto), fiche.acceleration * 1.4 * delta)
+	_vit_y = move_toward(_vit_y, clampf((altitude - hauteur) * 0.9, -montee_auto, montee_auto), fiche.acceleration * delta)
 	hauteur += _vit_y * delta
-	_poussee = lerpf(_poussee, clampf(pousse / fiche.vitesse, 0.0, 2.2), 1.0 - exp(-5.0 * delta))
-	var amplitude := 6.0 if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR else 1.2
-	position.y = hauteur + sin(_phase * 0.9) * amplitude
-	var nez := clampf(_vit_y / maxf(fiche.vitesse, 1.0), -0.5, 0.5) * 0.9
-	if conduit: # le nez se lève et s'abaisse vraiment
-		nez = lerpf(0.0, visee_haut, clampf(_poussee * 1.6, 0.0, 1.0))
+	effort = clampf(pousse / maxf(fiche.vitesse, 1.0), 0.0, 1.0)
+	_ressentir(avant_v, delta)
+	_poussee = lerpf(_poussee, clampf(pousse / maxf(fiche.vitesse, 1.0), 0.0, 2.2), 1.0 - exp(-5.0 * delta))
+	position.y = hauteur + sin(_phase * 0.9) * 1.2
+	_pencher(delta, clampf(_vit_y / maxf(fiche.vitesse, 1.0), -0.5, 0.5) * 0.9)
+
+## Tourne le nez vers « cap_vise », à son rythme. Renvoie l'angle qu'il restait à faire.
+func _tourner(delta: float, cap_vise: float) -> float:
+	var virage := deg_to_rad(fiche.virage) * armature.agilite() * lerpf(0.55, 1.0, charge) * (1.3 if boost > 0.0 else 1.0) * (2.5 if lance_charge > 0.0 else 1.0)
+	var ecart := angle_difference(cap, cap_vise)
+	_rotation_v = move_toward(_rotation_v, clampf(ecart * 2.6, -virage, virage), virage * 3.0 * delta)
+	cap = wrapf(cap + _rotation_v * delta + deg_to_rad(Armature.reglages().embardee) * armature.desequilibre() * -clampf(_poussee, 0.0, 1.0) * delta, -PI, PI)
+	return ecart
+
+func _pencher(delta: float, nez: float) -> void:
 	_tangage = lerpf(_tangage, nez, 1.0 - exp(-clampf(deg_to_rad(fiche.virage) * 2.2, 0.8, 3.5) * delta))
 	_roulis = lerpf(_roulis, clampf(_rotation_v / maxf(deg_to_rad(90.0), 0.1), -1.0, 1.0) * 0.75, 1.0 - exp(-4.0 * delta))
-	if conduit:
-		partie.heurter(self)
 	rotation = Vector3(0, cap, 0)
 	_corps.rotation = Vector3(sin(_phase * 0.7) * 0.012 + _tangage, 0, _roulis)
 
-## Montée et descente au volant : le vaisseau suit le viseur, et ses propulseurs verticaux répondent même à l'arrêt.
-func _monter_a_la_main(delta: float, vers: float) -> void:
+## Ce que l'équipage encaisse, d'après le changement de vitesse.
+func _ressentir(avant_v: Vector3, delta: float) -> void:
+	var g := (vitesse() - avant_v).length() / maxf(delta, 0.001) / Physique.reglages().g
+	g_subis = lerpf(g_subis, g, 1.0 - exp(-7.0 * delta))
+	voile_g = Physique.voiler(voile_g, g_subis, delta) if conduit else 0.0
+
+## Au volant. Rien ne freine dans l'espace : gaz coupés, il garde sa vitesse et son nez tourne librement.
+## Avancer pousse vers le nez, reculer freine aux propulseurs avant, et la dérive se corrige sur les côtés.
+func _voler_a_la_main(delta: float) -> void:
+	var ph := Physique.reglages()
 	var p := CameraTactique.pilotage()
-	var vy := vers + montee * maxf(vitesse_max() * p.montee, p.montee_min)
+	var v := vitesse()
+	var avant_v := v
+	var gaz := maxf(manette.y, 0.0)
+	var freine := manette.y < 0.0
+	_retourne = false
+	_long_trajet = false
+	if gaz <= 0.0:
+		_gaz_tenus = false
+	if urgence != Urgence.AUCUNE:
+		if gaz > 0.0 and not _gaz_tenus or v.length() < 6.0 or urgence == Urgence.RETROFUSEES and (retro <= 0.0 or not a_des_retrofusees()):
+			urgence = Urgence.AUCUNE
+		else:
+			gaz = 0.0
+	var cap_vise := visee
+	var pique_vise := visee_haut
+	if lance_charge > 0.0:
+		cap_vise = atan2(-lance_dir.x, -lance_dir.z)
+		gaz = 0.0
+	elif urgence == Urgence.RETOURNEMENT:
+		cap_vise = atan2(v.x, v.z)
+		pique_vise = clampf(asin(clampf(-v.y / v.length(), -1.0, 1.0)), -1.45, 1.45)
+	_tourner(delta, cap_vise)
+	var nez := CameraTactique._dir(cap, _tangage)
+	var moteur := accelere()
+	# translation : ce que les propulseurs donnent, ils le reprennent quand on lâche la touche
+	var lat := maxf(vitesse_max() * p.montee, p.montee_min)
+	var veut := (Vector3(cos(cap), 0, -sin(cap)) * manette.x + Vector3.UP * montee) * lat if urgence == Urgence.AUCUNE else Vector3.ZERO
+	var t := _translation.move_toward(veut, maxf(appoint(ph.translation), ph.translation_min) * delta)
+	v += t - _translation
+	_translation = t
+	var fourni := 0.0
+	match urgence:
+		Urgence.RETROFUSEES:
+			v = v.move_toward(Vector3.ZERO, fiche.frein * charge * delta)
+			retro -= delta / ph.retro_duree
+			_translation = Vector3.ZERO
+			_cracher(delta)
+		Urgence.RETOURNEMENT:
+			_translation = Vector3.ZERO
+			if nez.dot(-v.normalized()) > 0.93:
+				v += nez * minf(moteur * delta, maxf(v.dot(-nez), 0.0))
+				fourni = 1.0
+			v = v.move_toward(Vector3.ZERO, appoint(ph.appoint_frein) * 0.5 * delta)
+		_:
+			if gaz > 0.0:
+				var voulu := nez * vitesse_max() * croisiere * gaz + _translation
+				fourni = gaz * clampf(0.35 + 0.65 * (voulu - v).dot(nez) / maxf(moteur * 0.25, 1.0), 0.35, 1.0)
+				v = Physique.pousser(v, voulu, nez, moteur, appoint(ph.appoint_cote), appoint(ph.appoint_frein), delta)
+				v += partie.terrain.evitement(self, v) * Chocs.reglages().aide_pilotage * appoint(ph.appoint_cote) * delta
+			elif freine or Touches.assistance: # l'assistance freine dès qu'on lâche les gaz (menu Options)
+				v = v.move_toward(_translation, appoint(ph.appoint_frein) * delta)
+			elif (v - _translation).length() < ph.maintien: # presque arrêté : il tient sa place
+				v = v.move_toward(_translation, appoint(ph.appoint_cote) * delta)
+			elif partie.secteur.mondes: # moteur coupé, les planètes l'attirent
+				v += Physique.attraction(position, partie.terrain.planetes) * delta
+	if urgence != Urgence.RETROFUSEES:
+		retro = minf(retro + delta / ph.retro_recharge, 1.0)
+	v += partie.ecartement(self) * maxf(appoint(ph.appoint_cote), 30.0) * 2.0 * delta
 	var reste := plafond() + partie.secteur.bordure_haute - absf(hauteur) # le vrai bout du monde, bien après la limite
-	if reste < 120.0 and signf(vy) == signf(hauteur):
-		vy *= clampf(reste / 120.0, 0.0, 1.0)
-	_vit_y = move_toward(_vit_y, vy, maxf(fiche.acceleration * 1.8, 45.0) * croisiere * (3.0 if absf(_vit_y) > absf(vy) * 1.15 else 1.0) * delta)
+	if signf(v.y) == signf(hauteur):
+		v.y = clampf(v.y, -maxf(reste, 0.0) * 1.5, maxf(reste, 0.0) * 1.5)
+	vel = Vector3(v.x, 0, v.z)
+	_vit_y = v.y
+	_ressentir(avant_v, delta)
+	position += vel * delta
+	partie.terrain.repousser(self)
+	hauteur += _vit_y * delta
 	altitude = clampf(hauteur, -plafond(), plafond())
+	effort = fourni
+	_poussee = lerpf(_poussee, fourni * (1.7 if boost > 0.0 else 1.0) * (1.0 + (croisiere - 1.0) * 0.3), 1.0 - exp(-7.0 * delta))
+	position.y = hauteur
+	_pencher(delta, pique_vise)
+	partie.heurter(self)
+	_guetter(delta)
+
+## Ce qui se trouve sur sa course, pas devant son nez : avec de l'élan, ce n'est pas la même chose.
+func _guetter(delta: float) -> void:
+	_guet -= delta
+	if _guet > 0.0:
+		return
+	_guet = 0.15
+	choc_dans = INF
+	var v := vitesse()
+	var l := v.length()
+	if l < Chocs.reglages().seuil_espace + 25.0:
+		return
+	var devant := partie.terrain.viser_rocher(position, v / l, l * 2.6, demi_large * 0.8)
+	if not devant.is_empty() and masse() < Chocs.reglages().broyer * 4.0 * pow(partie.terrain.rochers[devant.id].rayon, 3.0):
+		choc_dans = position.distance_to(devant.point) / l
+		Sons.jouer("alerte_missile", 0.5)
+
+## Arrêt d'urgence. Avec des rétrofusées, il pile. Sans elles, il se retourne et freine au moteur principal.
+func freiner_d_urgence() -> bool:
+	if not vivant or not conduit or lance_charge > 0.0:
+		return false
+	if urgence != Urgence.AUCUNE: # un second appui annule
+		urgence = Urgence.AUCUNE
+		return true
+	if vitesse().length() < 25.0:
+		return false
+	_gaz_tenus = manette.y > 0.0
+	if a_des_retrofusees() and retro > 0.2:
+		urgence = Urgence.RETROFUSEES
+		boost = 0.0
+		partie.camera.secouer(5.0, position)
+		Sons.jouer_ici("saut", position, 0.7)
+		var u := vitesse().normalized()
+		for i in 26:
+			partie.effets.cube(position + u * demi_long + Effets._hasard() * demi_large, vitesse() + u * randf_range(60, 190) + Effets._hasard() * 60.0, [Color("ffffff"), Color("b4f7f5"), Color("ffe795")][i % 3], randf_range(0.3, 0.7), randf_range(1.6, 3.4))
+	else:
+		urgence = Urgence.RETOURNEMENT
+		Sons.jouer("ordre", 0.6)
+	return true
+
+## Jets des rétrofusées, vers l'avant de la course.
+func _cracher(delta: float) -> void:
+	var u := vitesse().normalized()
+	partie.camera.secouer(1.6, position)
+	if randf() < delta * 16.0:
+		Sons.jouer_ici("propulseur", position, 0.6)
+	var cote := Vector3(-u.z, 0, u.x).normalized()
+	for i in 5:
+		var p := position + u * demi_long * randf_range(0.2, 0.8) + cote * demi_large * (0.7 if i % 2 else -0.7)
+		partie.effets.cube(p, vitesse() + u * randf_range(110, 230) + Effets._hasard() * 26.0, [Color("ffffff"), Color("b4f7f5"), Color("46c8ee"), Color("ffe795")][randi() % 4], randf_range(0.15, 0.4), clampf(demi_large * 0.22, 1.6, 6.0))
+
+## Le tir d'un obus repousse celui qui le tire.
+func reculer_du_tir(arme: DonneesArme, dir: Vector3) -> void:
+	if jumeau or not Physique.a_une_masse(arme) or fiche.conduite == DonneesVaisseau.Conduite.BASE:
+		return
+	var dv := dir * -minf(arme.degats * arme.plombs * Physique.reglages().recul / masse(), 9.0)
+	vel += Vector3(dv.x, 0, dv.z)
+	_vit_y += dv.y
 
 func _afficher(delta: float) -> void:
 	visible = repere or camp == JOUEUR or jumeau != null and not jumeau.pnj and not furtif
@@ -1038,7 +1248,7 @@ func _afficher(delta: float) -> void:
 			partie.effets.cube(position + (r.pos as Vector3).rotated(Vector3.UP, cap), vel * 0.15, COULEUR_MOTEUR[camp].darkened(0.25), 0.55, 1.5 if boost <= 0.0 else 2.4)
 	if coque < coque_max * 0.45 and randf() < delta * 14.0: # fumée et feu
 		var p := position + avant() * randf_range(-0.7, 0.6) * demi_long
-		partie.effets.cube(p, Vector3(randf() - 0.5, 0.6, randf() - 0.5) * 14.0 + vel * 0.3, [Color("433533"), Color("5c6b83"), Color("d9731f")][randi() % 3], 1.1, clampf(demi_large * 0.25, 1.6, 5.0))
+		partie.effets.cube(p, Effets._hasard() * 9.0 + vel * 0.75, [Color("433533"), Color("5c6b83"), Color("d9731f")][randi() % 3], 1.1, clampf(demi_large * 0.25, 1.6, 5.0))
 	if _bulle:
 		_flash_bouclier = maxf(_flash_bouclier - delta * 2.6, 0.0)
 		_bulle.visible = _flash_bouclier > 0.01
@@ -1063,7 +1273,7 @@ func _moteur_de(f: Node3D) -> float:
 func _fumer(delta: float) -> void:
 	for o in armature.organes:
 		if o.feu > 0.0 and randf() < delta * 22.0:
-			partie.effets.cube(_corps.to_global(o.centre + Vector3(randf_range(-1, 1) * o.demi.x, o.demi.y, randf_range(-1, 1) * o.demi.z)), vel * 0.35 + Vector3.UP * 16.0 + Effets._hasard() * 8.0,
+			partie.effets.cube(_corps.to_global(o.centre + Vector3(randf_range(-1, 1) * o.demi.x, o.demi.y, randf_range(-1, 1) * o.demi.z)), vel * 0.8 + Effets._hasard() * 17.0,
 				[Color("ffe795"), Color("f5ad38"), Color("d6731f"), Color("433533")][randi() % 4], 0.7, clampf(o.demi.x * 0.6, 1.4, 4.5))
 		elif o.etat() >= 2 and o.id in ["5_moteur", "4_coeur", "7_reservoir", "9_munitions"] and randf() < delta * 5.0:
-			partie.effets.cube(_corps.to_global(o.centre), vel * 0.3 + Vector3.UP * 9.0 + Effets._hasard() * 6.0, Color("433533") if randf() < 0.7 else Color("5c6b83"), 1.2, clampf(o.demi.x * 0.8, 1.6, 5.0))
+			partie.effets.cube(_corps.to_global(o.centre), vel * 0.8 + Effets._hasard() * 11.0, Color("433533") if randf() < 0.7 else Color("5c6b83"), 1.2, clampf(o.demi.x * 0.8, 1.6, 5.0))

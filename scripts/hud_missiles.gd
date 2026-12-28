@@ -50,7 +50,7 @@ static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projec
 	var approche := (proche.vit - Autodirecteur.vitesse_de(moi)).dot(-vers.normalized())
 	var dans := ", impact dans %d s" % maxi(ceili(loin / approche), 1) if approche > 40.0 else ""
 	_au_centre(d, "%s %s%s" % [Autodirecteur.NOMS[genre], _cote(vers, moi.avant()), dans], c.y - 82, Color.WHITE)
-	_au_centre(d, _parade(moi, genre), c.y - 71, Jeu.ACCENT)
+	_parer(d, moi, proche, c.y - 66, temps)
 	_biper(temps, clampf(loin / 1400.0, 0.11, 0.5), 0.55)
 	for t in menaces.slice(0, 6):
 		var v: Vector3 = cam.global_basis.inverse() * (t.pos - moi.global_position)
@@ -68,15 +68,17 @@ static func alerte(d: Control, cam: Camera3D, moi: Node3D, menaces: Array[Projec
 			if Rect2(Vector2.ZERO, d.size).has_point(e):
 				d.draw_polyline(PackedVector2Array([e + Vector2(0, -5), e + Vector2(5, 0), e + Vector2(0, 5), e + Vector2(-5, 0), e + Vector2(0, -5)]), Autodirecteur.COULEURS[t.arme.guidage], 1.0)
 
-## Quoi faire : lâcher les bons leurres s'il en reste, sinon virer.
-static func _parade(moi: Node3D, genre: int) -> String:
-	var t: String = Autodirecteur.PARADES[genre]
+## La touche à presser : les bons leurres s'il en reste, sinon virer. Moteur éteint, le missile ne suit presque plus.
+static func _parer(d: Control, moi: Node3D, t: Projectiles.Tir, y: float, temps: float) -> void:
+	var p: Array = Autodirecteur.PARADES[t.arme.guidage]
 	var r: Leurres.Reserve = moi.reserve if "reserve" in moi else null
-	for g in 2:
-		var nom: String = ["leurres", "paillettes"][g]
-		if t.contains("{%s}" % nom) and (r == null or r.stock[g] <= 0):
-			return "Vire" if r == null or r.plein[g] <= 0 else "Plus de %s : vire" % nom
-	return Touches.texte(t)
+	var g := ["leurres", "paillettes"].find(p[0])
+	if t.age > t.moteur:
+		HudVol.consigne(d, y, "", "Son moteur est éteint : vire", temps)
+	elif g >= 0 and (r == null or r.stock[g] <= 0):
+		HudVol.consigne(d, y, "", "Vire !" if r == null or r.plein[g] <= 0 else "Plus de %s : vire" % p[0], temps)
+	else:
+		HudVol.consigne(d, y, p[0], p[1], temps)
 
 static func _biper(temps: float, pas: float, force: float) -> void:
 	if temps < _bip and _bip - temps < 1.0:

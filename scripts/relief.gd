@@ -20,6 +20,9 @@ var crevasses: Array[Dictionary] = []  ## {pos, rayon, angle, vue, noeud}
 var _h := PackedFloat32Array()
 var _expo := PackedFloat32Array()
 var _glace := PackedByteArray()
+## Champs et plaines : 0 = rien, sinon 1 + sol + 7 x direction des sillons. Sol : 0 à 3 cultures, 4 chemin, 5 dalles, 6 prairie.
+var _champs := PackedByteArray()
+var plaines: Array[Dictionary] = [] ## {c (en cases), r (en cases), y, champs, angle, graine}
 ## Côté d'une case de la grille des chemins, en cases de terrain : 2 ou 3 sur les grandes cartes, pour rester léger.
 var _maille := 1
 var _grille := AStarGrid2D.new()
@@ -171,6 +174,7 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 	_sc = {"ondul": _bruit(g, 0.011), "mont": _bruit(g + 1, 0.010, 4), "sinueux": _bruit(g + 2, 0.007 / grand, 2), "large": _bruit(g + 3, 0.0021, 2), "grand": grand}
 	_h.clear()
 	_glace.clear()
+	_champs.clear()
 	depart = Vector3(-demi.x + 260.0, 0, demi.y * 0.12)
 	arrivee = Vector3(demi.x - 260.0, 0, -demi.y * 0.1)
 	if trajet is DonneesSurface: # une colonie commence au milieu de sa région
@@ -190,6 +194,7 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 		for i in 3:
 			lacs.append([[0.17, 0.80, 0.42][i] + rng.randf_range(-0.05, 0.05), [0.30, 0.34, 0.12][i] + rng.randf_range(-0.04, 0.04), rng.randf_range(0.05, 0.085), rng.randf_range(0.045, 0.075)])
 	_sc["lacs"] = lacs
+	_choisir_plaines(g)
 	_colonnes.resize(nx)
 	_ensemble(_sculpter_colonne, nx)
 	if annule:
@@ -197,9 +202,70 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 	for c in _colonnes:
 		_h.append_array(c[0])
 		_glace.append_array(c[1])
+		_champs.append_array(c[2])
 	_colonnes.clear()
 	depart.y = hauteur(depart.x, depart.z)
 	arrivee.y = hauteur(arrivee.x, arrivee.z)
+
+## Choisit les plaines : près de l'arrivée et des bases d'abord, puis au hasard, loin des lacs et des volcans.
+func _choisir_plaines(g: int) -> void:
+	plaines.clear()
+	if trajet.plaines <= 0:
+		return
+	var rng := RandomNumberGenerator.new() # le sien : le reste du monde ne change pas de place
+	rng.seed = g + 77
+	var ancres := [depart]
+	for q in postes():
+		ancres.append(q[1])
+	for essai in trajet.plaines * 60:
+		if plaines.size() >= trajet.plaines:
+			break
+		var r := rng.randf_range(trajet.taille_plaine.x, trajet.taille_plaine.y) / CASE
+		var c := Vector2(rng.randf_range(0.07, 0.93) * nx, rng.randf_range(0.07, 0.93) * nz)
+		var pres := plaines.size() < ancres.size() and essai < trajet.plaines * 30
+		if pres:
+			var a: Vector3 = ancres[plaines.size()]
+			c = Vector2(a.x + demi.x, a.z + demi.y) / CASE + Vector2.from_angle(rng.randf() * TAU) * r * rng.randf_range(0.35, 0.8)
+		var u := c / Vector2(nx, nz)
+		var libre := c.x > r * 0.7 and c.y > r * 0.7 and c.x < nx - r * 0.7 and c.y < nz - r * 0.7
+		for l: Array in _sc.lacs:
+			libre = libre and Vector2((u.x - l[0]) / (l[2] + r / nx * 0.8), (u.y - l[1]) / (l[3] + r / nz * 0.8)).length() > 1.0
+		for v: Array in _sc.cones:
+			libre = libre and c.distance_to(v[0]) > (r + v[1]) * 0.95
+		for p in plaines:
+			libre = libre and c.distance_to(p.c) > (r + p.r) * 1.15
+		if not libre:
+			continue
+		var region: float = _sc.large.get_noise_2d(c.x, c.y) if _sc.grand > 1.5 else 0.0
+		var y := 52.0 + region * 46.0 + trajet.hauteur_plateau * smoothstep(0.46, 0.26, u.y + region * 0.55)
+		plaines.append({"c": c, "r": r, "y": snappedf(34.0 if pres else clampf(y, 30.0, 150.0), PAS), "champs": rng.randf() < trajet.champs, "dir": rng.randi() % 16, "graine": rng.randi() % 10000})
+	if trajet.champs > 0.0 and not plaines.is_empty(): # il y en a toujours autour de l'arrivée
+		plaines[0].champs = true
+
+## Ce qui couvre la case (x, z) de cette plaine.
+func _sol_de_plaine(p: Dictionary, x: int, z: int) -> int:
+	var sauvage: int = [0, 1 + 5, 1 + 6][trajet.sauvage]
+	if not p.champs:
+		return sauvage
+	var q: Vector2 = (Vector2(x, z) - p.c).rotated(-p.dir * PI / 16.0)
+	var rond := trajet.forme_champs == DonneesTrajet.Forme.CERCLES
+	var taille := Vector2(34, 34) if rond else Vector2(38, 21)
+	var j := floori(q.y / taille.y)
+	q.x += (hash(j * 31 + p.graine) % 100) * 0.01 * taille.x if not rond else 0.0
+	var i := floori(q.x / taille.x)
+	var tirage := hash(i * 7919 + j * 104729 + p.graine)
+	var culture := tirage % 5 # une parcelle sur cinq est en friche
+	var ici := Vector2(q.x - i * taille.x, q.y - j * taille.y)
+	if rond:
+		var d := ici.distance_to(taille * 0.5)
+		if d > 15.5 or culture == 4:
+			return sauvage
+		return 1 + (4 if d < 1.0 else culture) + 7 * ((tirage >> 8) % 16)
+	if ici.x < 1.5 or ici.y < 1.5:
+		return 1 + 4 + 7 * p.dir
+	if culture == 4:
+		return sauvage
+	return 1 + culture + 7 * ((p.dir + (8 if (tirage >> 8) % 2 == 0 else 0)) % 16)
 
 var _sc := {}        ## bruits et formes utilisés par la sculpture
 var _colonnes := []  ## [hauteurs, glace] de chaque colonne, calculées en parallèle
@@ -216,6 +282,8 @@ func _sculpter_colonne(x: int) -> void:
 	haut.resize(nz)
 	var gel := PackedByteArray()
 	gel.resize(nz)
+	var sol := PackedByteArray()
+	sol.resize(nz)
 	var u := float(x) / nx
 	# le fond du canyon serpente d'un bout à l'autre : il est abrité, mais long
 	var bord := smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.88, u)
@@ -224,6 +292,7 @@ func _sculpter_colonne(x: int) -> void:
 	# on ne garde que ce qui touche cette colonne : le reste ne changerait rien au résultat
 	var lacs: Array = _sc.lacs.filter(func(l: Array) -> bool: return absf((u - l[0]) / l[2]) < 2.0)
 	var cones: Array = _sc.cones.filter(func(c: Array) -> bool: return absf(x - c[0].x) < c[1] + 1.0)
+	var etendues := plaines.filter(func(p: Dictionary) -> bool: return absf(x - p.c.x) < p.r * 1.6)
 	var px := x * CASE - demi.x
 	var plats: Array = _sc.plats.filter(func(p: Array) -> bool: return absf(px - p[0].x) < p[1] * 1.9 + 1.0)
 	var haut_plateau := trajet.hauteur_plateau
@@ -264,19 +333,32 @@ func _sculpter_colonne(x: int) -> void:
 				h += c[2] * (pow(1.0 - q, 1.6) if q > 0.2 else pow(0.8, 1.6) - (0.2 - q) * 2.2)
 				if q < 0.12:
 					gel[z] = 1
+		for p in etendues:
+			var q: float = Vector2(x - p.c.x, z - p.c.y).length() / p.r
+			if q > 1.6:
+				continue
+			q += ondul.get_noise_2d(x * 0.55 + p.graine, z * 0.55) * 0.45 # un bord irrégulier, comme une vraie plaine
+			if q < 1.25 and lac > 1.3:
+				var k: float = smoothstep(1.25, 0.86, q) * smoothstep(1.3, 1.9, lac)
+				h = lerpf(h, p.y + (0.0 if p.champs else onduleux * 5.0), k)
+				if k > 0.985:
+					sol[z] = _sol_de_plaine(p, x, z)
 		var d := absf(z - zc)
 		if d < 25.0: # plus loin, le bruit ne peut pas ramener la case dans le canyon
 			d += ondul.get_noise_2d(x * 3, z * 3) * 3.0
 		if d < 21.0:
 			h = lerpf(26.0 + sinueux.get_noise_2d(x * 2, 90) * 16.0, h, smoothstep(7.5, 20.0, d))
+			sol[z] = 0
 		for p in plats:
 			var q := Vector2(x * CASE - demi.x - p[0].x, z * CASE - demi.y - p[0].z).length()
 			if q < p[1] * 1.9:
 				h = lerpf(32.0, h, smoothstep(p[1], p[1] * 1.9, q))
 				if q < p[1] * 1.4:
 					gel[z] = 0
+				if q < p[1] * 1.05: # ni labours ni herbes entre les bâtiments
+					sol[z] = 0
 		haut[z] = maxf(h, 4.0)
-	_colonnes[x] = [haut, gel]
+	_colonnes[x] = [haut, gel, sol]
 
 ## Compare chaque case à la hauteur moyenne autour d'elle : un creux est abrité, une crête est exposée.
 func _calculer_exposition() -> void:
@@ -497,7 +579,7 @@ func _placer_rochers(rng: RandomNumberGenerator) -> void:
 		var p := Vector3(rng.randf_range(-demi.x, demi.x) * 0.98, 0, rng.randf_range(-demi.y, demi.y) * 0.96)
 		if dans_un_poste(p, 30.0) or p.distance_to(depart) < 330.0 or p.distance_to(arrivee) < 300.0:
 			continue
-		if not praticable(p, 2):
+		if not praticable(p, 2) or champ(p) > 0 and (sol_cultive(p) or rng.randf() < 0.8): # une plaine est dégagée
 			continue
 		var pris := false
 		for g in gisements:
@@ -606,6 +688,8 @@ func _afficher_maillage() -> void:
 			_monter_bloc(num, 2, _tableaux[num][1])
 		if _tableaux[num][0]:
 			_monter_bloc(num, 0, _tableaux[num][0])
+	if _progressif:
+		_grouper_le_loin()
 	_tableaux.clear()
 	if not _horizon.is_empty():
 		var m := ArrayMesh.new()
@@ -629,12 +713,70 @@ func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
 	_blocs[num].noeuds[finesse] = n
 	_montrer(num, finesse)
 
+## Au loin, seize blocs sont dessinés d'un seul coup : la carte graphique reçoit bien moins d'ordres, pour la même image.
+## Dès qu'un bloc du groupe s'affiche plus finement, le groupe laisse la place à ses blocs.
+const GROUPE := 4
+var _groupes := {}             ## numéro du groupe -> {noeud, blocs, fins}
+
+func _groupe(num: int) -> int:
+	return (num / _bz / GROUPE) * 1000 + (num % _bz) / GROUPE
+
+func _grouper_le_loin() -> void:
+	for num in _tableaux.size():
+		_groupes.get_or_add(_groupe(num), {"noeud": null, "blocs": [], "fins": 0}).blocs.append(num)
+	for g: Dictionary in _groupes.values():
+		var tab := []
+		tab.resize(Mesh.ARRAY_MAX)
+		var som := PackedVector3Array()
+		var nor := PackedVector3Array()
+		var cou := PackedColorArray()
+		var uvs := PackedVector2Array()
+		var ind := PackedInt32Array()
+		for num: int in g.blocs:
+			var t: Array = _tableaux[num][2]
+			var k := som.size()
+			som.append_array(t[Mesh.ARRAY_VERTEX])
+			nor.append_array(t[Mesh.ARRAY_NORMAL])
+			cou.append_array(t[Mesh.ARRAY_COLOR])
+			uvs.append_array(t[Mesh.ARRAY_TEX_UV])
+			for i: int in t[Mesh.ARRAY_INDEX]:
+				ind.append(i + k)
+			if _blocs[num].montre != LOIN:
+				g.fins += 1
+		tab[Mesh.ARRAY_VERTEX] = som
+		tab[Mesh.ARRAY_NORMAL] = nor
+		tab[Mesh.ARRAY_COLOR] = cou
+		tab[Mesh.ARRAY_TEX_UV] = uvs
+		tab[Mesh.ARRAY_INDEX] = ind
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+		var n := MeshInstance3D.new()
+		n.mesh = m
+		n.material_override = matiere
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+		g.noeud = n
+		_accorder(g)
+
+func _accorder(g: Dictionary) -> void:
+	g.noeud.visible = g.fins == 0
+	for num: int in g.blocs:
+		if _blocs[num].montre == LOIN and _blocs[num].noeuds[LOIN]:
+			_blocs[num].noeuds[LOIN].visible = g.fins > 0
+
 ## Un seul niveau visible à la fois.
 func _montrer(num: int, finesse: int) -> void:
 	var b := _blocs[num]
+	var g: Variant = _groupes.get(_groupe(num))
+	if g:
+		var fins: int = g.fins
+		g.fins += int(finesse != LOIN) - int(b.montre != LOIN)
+		b.montre = finesse
+		if (fins == 0) != (g.fins == 0):
+			_accorder(g)
 	for k in FINESSES.size():
 		if b.noeuds[k]:
-			b.noeuds[k].visible = k == finesse
+			b.noeuds[k].visible = k == finesse and (k != LOIN or g == null or g.fins > 0)
 	b.montre = finesse
 	if finesse == LOIN:
 		_fins.erase(num)
@@ -669,9 +811,13 @@ func _process(delta: float) -> void:
 
 func _choisir_finesses(oeil: Vector3) -> void:
 	var attente := []
+	var part: float = Video.niveau().distance # réglages vidéo : le détail s'arrête plus près
+	var detail := distance_detail * part
+	var moyenne := distance_moyenne * part
+	var grossiere := distance_grossiere * part
 	var haut := maxf(oeil.y - 300.0, 0.0)
 	var cote := BLOC * CASE
-	var tour := ceili((distance_grossiere + 200.0) / cote) + 1
+	var tour := ceili((grossiere + 200.0) / cote) + 1
 	var cx := floori((oeil.x + demi.x) / cote)
 	var cz := floori((oeil.z + demi.y) / cote)
 	var autour := {} # seulement les blocs proches, et ceux qu'il faut encore rendre grossiers
@@ -679,11 +825,11 @@ func _choisir_finesses(oeil: Vector3) -> void:
 		for z in range(maxi(cz - tour, 0), mini(cz + tour + 1, _bz)):
 			autour[x * _bz + z] = true
 	autour.merge(_fins)
-	var seuils := [distance_detail, distance_moyenne, distance_grossiere]
+	var seuils := [detail, moyenne, grossiere]
 	for num: int in autour:
 		var b := _blocs[num]
 		var d := Vector3(oeil.x - b.centre.x, haut, oeil.z - b.centre.z).length()
-		var f := 0 if d < distance_detail else (1 if d < distance_moyenne else (2 if d < distance_grossiere else LOIN))
+		var f := 0 if d < detail else (1 if d < moyenne else (2 if d < grossiere else LOIN))
 		if b.montre == f - 1 and d < seuils[f - 1] + 200.0:
 			f = b.montre # on ne change pas d'avis pour quelques mètres
 		b.veut = f
@@ -732,6 +878,7 @@ func _tailler(num: int, finesse: int) -> Array:
 	var uvs := PackedVector2Array()
 	var ind := PackedInt32Array()
 	var neige := [trajet.sol_1, trajet.sol_2, trajet.sol_3]
+	var labours := _couleurs_plaine()
 	var c0 := pas / 2 # la case du milieu donne la hauteur de la grosse case
 	for x in range(x0, x1, pas):
 		for z in range(z0, z1, pas):
@@ -744,6 +891,11 @@ func _tailler(num: int, finesse: int) -> Array:
 				snappedf(_h[i + pas], PAS) if z + c0 + pas < nz else 0.0, snappedf(_h[i - pas], PAS) if z + c0 - pas >= 0 else 0.0]
 			var glace := _glace[i] == 1
 			var teinte: Color = trajet.lac if glace else neige[clampi(int(_expo[i] * 3.0), 0, 2)]
+			var genre := Vector2(1.0 if glace else 0.0, 0.0)
+			if _champs[i] > 0 and not glace:
+				var sorte := (_champs[i] - 1) % 7
+				teinte = labours[sorte]
+				genre = Vector2([0.2, 0.2, 0.2, 0.2, 0.0, 0.35, 0.0][sorte], ((_champs[i] - 1) / 7) * PI / 16.0)
 			for v in voisins: # le pied des parois est dans l'ombre
 				if v > y:
 					teinte = teinte.darkened(minf((v - y) * 0.012 / pas, 0.16))
@@ -752,7 +904,7 @@ func _tailler(num: int, finesse: int) -> Array:
 			for j in 4:
 				nor.append(Vector3.UP)
 				cou.append(teinte)
-				uvs.append(Vector2(1.0 if glace else 0.0, 0.0))
+				uvs.append(genre)
 			ind.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
 			for c in 4:
 				var bas: float = voisins[c]
@@ -869,6 +1021,24 @@ func hauteur(x: float, z: float) -> float:
 ## 0 = à l'abri au fond d'un creux, 1 = en plein vent sur une crête.
 func exposition(p: Vector3) -> float:
 	return _expo[_case(p)]
+
+## Ce qui pousse ici (voir _champs). 0 = rien.
+func champ(p: Vector3) -> int:
+	return _champs[_case(p)]
+
+func sol_cultive(p: Vector3) -> bool:
+	var c := _champs[_case(p)]
+	return c > 0 and (c - 1) % 7 < 5
+
+## Couleur du sol sous chaque culture, puis chemin, dalles et prairie.
+func _couleurs_plaine() -> Array[Color]:
+	var l: Array[Color] = []
+	for i in 4: # entre les plants, on voit la terre
+		l.append(trajet.chemin.lerp(trajet.cultures[i], 0.45) if i < trajet.cultures.size() else trajet.chemin)
+	l.append(trajet.chemin)
+	l.append(trajet.couleur_sauvage)
+	l.append(trajet.couleur_sauvage)
+	return l
 
 func sur_glace(p: Vector3) -> bool:
 	return _glace[_case(p)] == 1

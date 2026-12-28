@@ -47,6 +47,8 @@ extends Resource
 @export var nom_orage := "Orage magnétique"
 ## 1 = pesanteur terrestre. Change les sauts des méchas.
 @export var gravite := 1.0
+## 1 = air terrestre. Plus épais, il freine les vaisseaux et le vent pousse plus fort. Plus fin, ils vont plus vite.
+@export var densite_air := 1.0
 
 @export_group("Relief particulier")
 ## Hauteur des paliers (0 = pentes douces). Donne des mesas.
@@ -57,6 +59,25 @@ extends Resource
 @export var volcans := 0
 ## Peut-on rouler sur le lac ? (oui pour de la glace, non pour de la lave)
 @export var lac_praticable := true
+
+@export_group("Plaines")
+enum Sauvage { NUE, DALLES, PRAIRIE }
+enum Forme { PARCELLES, CERCLES }
+## Nombre de grandes étendues plates. Les premières entourent l'arrivée et les bases.
+@export var plaines := 0
+## Rayon, en unités (minimum, maximum).
+@export var taille_plaine := Vector2(560, 1200)
+## Ce qui couvre une plaine que personne n'a cultivée : rien, des dalles craquelées, ou de l'herbe.
+@export var sauvage := Sauvage.NUE
+@export var couleur_sauvage := Color("c0ced6")
+## Part des plaines couvertes de champs, de 0 à 1. Parcelles à sillons, ou cercles d'arrosage.
+@export var champs := 0.0
+@export var forme_champs := Forme.PARCELLES
+## Quatre cultures : la couleur des plantes, puis leur hauteur.
+@export var cultures: Array[Color] = []
+@export var hauteur_cultures := Vector4(6, 9, 5, 12)
+@export var hauteur_herbe := 6.0
+@export var chemin := Color("8c7a5f")
 
 @export_group("Couleurs du sol")
 ## Sol abrité, normal, puis exposé au vent.

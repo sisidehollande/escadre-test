@@ -40,6 +40,7 @@ func _ready() -> void:
 	_musique.stream = m
 	_musique.bus = "Musique"
 	_musique.play()
+	_musique.stream_paused = muet
 	_vent.bus = "Bruitages"
 	_moteur.bus = "Bruitages"
 	add_child(_vent)
@@ -84,7 +85,14 @@ func _preparer_mixage() -> void:
 	if f.load(FICHIER) == OK:
 		for k in curseurs:
 			curseurs[k] = clampf(float(f.get_value("volume", k, curseurs[k])), 0.0, 1.0)
+		muet = bool(f.get_value("volume", "muet", false))
+		AudioServer.set_bus_mute(0, muet)
 	appliquer_volumes()
+
+## Dans le vide, les bruits n'arrivent que par la coque : plus sourds. Dans l'air, ils sont clairs.
+func milieu(air: bool) -> void:
+	var doux: AudioEffectLowPassFilter = AudioServer.get_bus_effect(AudioServer.get_bus_index("Bruitages"), 0)
+	doux.cutoff_hz = Physique.reglages().son_air if air else Physique.reglages().son_vide
 
 func appliquer_volumes() -> void:
 	var base := {"General": 1.0, "Bruitages": mixage.bruitages, "Interface": mixage.interface, "Musique": mixage.musique}
@@ -96,7 +104,11 @@ func appliquer_volumes() -> void:
 func regler(famille: String, valeur: float) -> void:
 	curseurs[famille] = clampf(valeur, 0.0, 1.0)
 	appliquer_volumes()
+	retenir()
+
+func retenir() -> void:
 	var f := ConfigFile.new()
+	f.set_value("volume", "muet", muet)
 	for k in curseurs:
 		f.set_value("volume", k, curseurs[k])
 	f.save(FICHIER)
@@ -155,8 +167,13 @@ func jouer_ici(nom: String, pos: Vector3, force := 1.0) -> void:
 		jouer(nom, force * a * clampf(500.0 / portee_oreille, 0.35, 1.0), 0.08)
 
 func basculer() -> void:
-	muet = not muet
+	couper(not muet)
+
+func couper(oui: bool) -> void:
+	muet = oui
+	AudioServer.set_bus_mute(0, muet)
 	_musique.stream_paused = muet
+	retenir()
 
 ## Le jeu se ferme : on coupe les sons, et on laisse à la carte son le temps de lâcher ses fichiers.
 func _exit_tree() -> void:

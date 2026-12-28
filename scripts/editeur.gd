@@ -357,7 +357,7 @@ func _vedette() -> String:
 	var i := plan.module_en(_survol.x, _survol.y) if _survol.x >= 0 and outil == Outil.MODULE else -1
 	return plan.modules[i].id if i >= 0 else ""
 
-const UNITES := {0: "Poussée %d", 2: "Forage %.1f", 3: "Portée %d", 4: "Soute +%d", 5: "Bouclier +%d", 6: "Carburant +%d", 7: "Oxygène +%d", 8: "Places au sol %d", 9: "Portée %d", 10: "Places de pont %d", 11: "Oxygène +%d", 13: "Manœuvre +%d %%", 14: "Poussée %d", 15: "Poussée x%.2f", 17: "Refroidit %.1f", 19: "Furtif %d s", 20: "Drones : %d", 21: "Leurres +%d", 22: "Paillettes +%d"}
+const UNITES := {0: "Poussée %d", 2: "Forage %.1f", 3: "Portée %d", 4: "Soute +%d", 5: "Bouclier +%d", 6: "Carburant +%d", 7: "Oxygène +%d", 8: "Places au sol %d", 9: "Portée %d", 10: "Places de pont %d", 11: "Oxygène +%d", 13: "Manœuvre +%d %%", 14: "Poussée %d", 15: "Poussée x%.2f", 17: "Refroidit %.1f", 19: "Furtif %d s", 20: "Drones : %d", 23: "Freinage %d", 21: "Leurres +%d", 22: "Paillettes +%d"}
 
 func _dessiner_fiche() -> void:
 	_fiche.draw_rect(Rect2(Vector2.ZERO, _fiche.size), Color(Jeu.FOND_CLAIR, 0.8))

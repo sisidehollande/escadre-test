@@ -321,7 +321,7 @@ func _deplacer(veut: Vector3, delta: float) -> void:
 	elif au_sol:
 		carburant = minf(carburant + delta * 0.22, 1.0)
 	if not au_sol:
-		_vy -= 52.0 * convoi.trajet.gravite * delta
+		_vy -= Physique.pesanteur(convoi.trajet) * delta
 		position.y += _vy * delta
 		if position.y <= sol:
 			position.y = sol

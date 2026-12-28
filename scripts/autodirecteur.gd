@@ -5,7 +5,8 @@ extends RefCounted
 const G := DonneesArme.Guidage
 ## Nom affiché dans l'alerte, et ce qu'il faut faire, dans l'ordre des guidages.
 const NOMS := ["Missile", "Missile à chaleur", "Missile infrarouge", "Missile radar", "Missile lourd", "Missile filoguidé"]
-const PARADES := ["Esquive", "[{leurres}] leurres", "Cache-toi", "[{paillettes}] paillettes", "[{paillettes}] paillettes", "Esquive"]
+## Pour chaque guidage : la touche qui sauve (vide = aucune), et quoi faire.
+const PARADES := [["", "Vire !"], ["leurres", "leurres"], ["", "Cache-toi derrière un obstacle"], ["paillettes", "paillettes"], ["paillettes", "paillettes"], ["", "Vire !"]]
 const COULEURS := [Color("ffa088"), Color("f5ad38"), Color("f2564b"), Color("46c8ee"), Color("9d78f2"), Color("68c258")]
 
 static func vitesse_de(n: Node3D) -> Vector3:

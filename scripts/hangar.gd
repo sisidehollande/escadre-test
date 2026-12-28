@@ -162,6 +162,8 @@ func _montrer_organes() -> void:
 
 func _process(delta: float) -> void:
 	_temps += delta
+	if not _a_evaluer.is_empty():
+		_avancer_garage()
 	if not _glisse:
 		_tourne += delta * (0.22 if page == Page.ATELIER else 0.12)
 	_souffle = lerpf(_souffle, 1.0 if _parti else 0.0, delta * 2.0)
@@ -711,6 +713,13 @@ func _article(l: Control, image: Texture2D, nom: String, texte: String, prix: in
 	b.disabled = Profil.credits < prix
 
 # ------------------------------------------------------------------ garage
+static var _icones := {}
+
+static func _icone_module(id: String) -> ImageTexture:
+	if not _icones.has(id):
+		_icones[id] = Editeur.dessiner_module(id)
+	return _icones[id]
+
 var _au_garage := 0      ## numéro du vaisseau sur lequel on travaille
 var _defile_garage := 0
 var _dernier_achat := "" ## il passe en tête de liste
@@ -730,11 +739,13 @@ func _apres_achat(id: String) -> void:
 	var nom := Plan.module(id).nom
 	if e.refus != "":
 		_dernier_achat = id
+		_rayon = _rayon_de(id)
 		_message(nom, "%s.\nElle reste en stockage." % _compatible(e, plan), "Compris")
 		return
 	if is_instance_valid(_fenetre):
 		_fenetre.queue_free()
 	_dernier_achat = id
+	_rayon = _rayon_de(id)
 	var texte := "Installer sur %s ?" % plan.nom
 	if e.retire >= 0:
 		texte = "Plus de place libre sur %s.\nElle prendrait celle de : %s." % [plan.nom, Plan.module(plan.modules[e.retire].id).nom]
@@ -788,20 +799,28 @@ func _garage() -> void:
 	l.add_theme_constant_override("separation", 3)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.add_child(l)
+	var rang := HBoxContainer.new()
+	rang.add_theme_constant_override("separation", 3)
+	l.add_child(rang)
+	for k in RAYONS.size():
+		var b := _bouton(rang, RAYONS[k][0], "", func() -> void:
+			_rayon = k
+			_defile_garage = 0
+			ouvrir(Page.GARAGE), 100)
+		b.add_theme_color_override("font_color", Jeu.ACCENT if k == _rayon else Jeu.TEXTE_DOUX)
 	l.add_child(_label("En stockage", Jeu.ACCENT))
-	var ranges := Profil.stock.keys().filter(func(id: String) -> bool: return Garage.en_stock(id) > 0)
-	ranges.sort_custom(func(a: String, b: String) -> bool:
-		var ea: bool = Garage.essayer(plan, a).refus == ""
-		if a == _dernier_achat or b == _dernier_achat:
-			return a == _dernier_achat and a != b
-		if ea != (Garage.essayer(plan, b).refus == ""):
-			return ea
-		var ca := Plan.module(a).genre == DonneesModule.Genre.CANON # les armes d'abord
-		return ca if ca != (Plan.module(b).genre == DonneesModule.Genre.CANON) else a < b)
+	_a_evaluer.clear()
+	var ranges := Profil.stock.keys().filter(func(id: String) -> bool: return _du_rayon(id) and Garage.en_stock(id) > 0)
+	var classement := {}
 	for id: String in ranges:
-		var e := Garage.essayer(plan, id)
-		_ligne_garage(l, id, Garage.en_stock(id), _compatible(e, plan) + ("" if e.refus == "" else ". Reste en stockage"), Jeu.VERT if e.refus == "" else Jeu.ENNEMI,
-			"Stockage" if e.refus != "" else ("Installer" if e.retire < 0 else "Remplacer"), _installer.bind(_au_garage, id), e.refus == "")
+		classement[id] = ("0" if id == _dernier_achat else ("2" if Garage.trop_grosse(plan, id) else "1")) + id
+	ranges.sort_custom(func(a: String, b: String) -> bool: return classement[a] < classement[b])
+	for id: String in ranges:
+		var li := _ligne_garage(l, id, Garage.en_stock(id), "...", Jeu.TEXTE_DOUX, "Installer", _installer.bind(_au_garage, id), false)
+		if Garage.connu(plan, id):
+			_evaluer(li, plan, id)
+		else:
+			_a_evaluer.append([li, plan, id])
 	if ranges.is_empty():
 		l.add_child(_label("Rien. Achète des pièces à l'armurerie ou chez le marchand.", Jeu.TEXTE_DOUX))
 	l.add_child(_label("Monté sur %s" % plan.nom, Jeu.ACCENT))
@@ -813,18 +832,48 @@ func _garage() -> void:
 		var ca := Plan.module(a).genre == DonneesModule.Genre.CANON
 		return ca if ca != (Plan.module(b).genre == DonneesModule.Genre.CANON) else a < b)
 	for id: String in ids:
-		if not Plan.module(id).porteuse: # le fuselage et les ailes se changent à l'atelier
+		if _du_rayon(id) and not Plan.module(id).porteuse: # le fuselage et les ailes se changent à l'atelier
 			_ligne_garage(l, id, montes[id], Plan.module(id).description, Jeu.TEXTE_DOUX, "Retirer", _demonter.bind(_au_garage, id), true)
 	d.set_deferred("scroll_vertical", _defile_garage)
 	d.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _defile_garage = int(x))
 
-func _ligne_garage(l: Control, id: String, n: int, texte: String, c: Color, bouton: String, action: Callable, actif: bool) -> void:
+## Rayons du garage : nom, genres de pièces.
+const RAYONS := [["Armes", [DonneesModule.Genre.CANON, DonneesModule.Genre.LEURRES, DonneesModule.Genre.PAILLETTES, DonneesModule.Genre.DRONES]],
+	["Moteurs", [DonneesModule.Genre.MOTEUR, DonneesModule.Genre.CHAMBRE, DonneesModule.Genre.TUYERE, DonneesModule.Genre.POMPE, DonneesModule.Genre.RADIATEUR, DonneesModule.Genre.RESERVOIR, DonneesModule.Genre.FREIN]], ["Équipement", []]]
+var _rayon := 0
+var _a_evaluer: Array = []  ## lignes qui attendent leur calcul : [ligne, plan, pièce]
+
+func _rayon_de(id: String) -> int:
+	var g := Plan.module(id).genre
+	return 0 if g in RAYONS[0][1] else (1 if g in RAYONS[1][1] else 2)
+
+func _du_rayon(id: String) -> bool:
+	return _rayon_de(id) == _rayon
+
+## Une ligne par image : sur un géant, tout calculer d'un coup figeait l'écran.
+func _avancer_garage() -> void:
+	var t := Time.get_ticks_usec()
+	while not _a_evaluer.is_empty() and Time.get_ticks_usec() - t < 5000:
+		var x: Array = _a_evaluer.pop_front()
+		if is_instance_valid(x[0]):
+			_evaluer(x[0], x[1], x[2])
+
+func _evaluer(li: HBoxContainer, plan: Plan, id: String) -> void:
+	var e := Garage.essayer(plan, id)
+	var t: Label = li.get_child(1).get_child(1)
+	var b: Button = li.get_child(2)
+	t.text = _compatible(e, plan) + ("" if e.refus == "" else ". Reste en stockage")
+	t.add_theme_color_override("font_color", Jeu.VERT if e.refus == "" else Jeu.ENNEMI)
+	b.text = "Stockage" if e.refus != "" else ("Installer" if e.retire < 0 else "Remplacer")
+	b.disabled = e.refus != ""
+
+func _ligne_garage(l: Control, id: String, n: int, texte: String, c: Color, bouton: String, action: Callable, actif: bool) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	l.add_child(h)
 	var t := TextureRect.new()
 	t.custom_minimum_size = Vector2(24, 24)
-	t.texture = Editeur.dessiner_module(id)
+	t.texture = _icone_module(id)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(t)
@@ -837,6 +886,7 @@ func _ligne_garage(l: Control, id: String, n: int, texte: String, c: Color, bout
 	var b := _bouton(h, bouton, "", action, 62)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	b.disabled = not actif
+	return h
 
 # ------------------------------------------------------------------ armurerie
 var _arme_vue := "sol_impulsion"

@@ -192,7 +192,45 @@ func _texte_objectif() -> String:
 		return "Base opérationnelle  -  %d ferraille par minute" % int(s.revenu())
 	return "%s : foreuses %d/%d, plateforme %d/1" % [s.planete.nom, s.compter(DonneesBatiment.Role.FOREUSE), s.region().objectif_foreuses, s.compter(DonneesBatiment.Role.PLATEFORME)]
 
+## Touche « fiche » : l'état du vaisseau ou de la machine que l'on conduit.
+func basculer_fiche() -> void:
+	if _menu:
+		if _menu is FicheVaisseau:
+			_fermer_fiche()
+		return
+	_fiche_de = ordres().conduite if ordres().conduite else (ordres().selection[0] if ordres().selection.size() > 0 else surface().porteur)
+	if _relever().is_empty():
+		return
+	var f := FicheVaisseau.new()
+	f.releve = _relever
+	f.fermer = _fermer_fiche
+	if _fiche_de is Porteur:
+		f.reparer = _fiche_de.basculer_reparation
+	_menu = f
+	_racine.add_child(f)
+	Jeu.suspendre(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sons.jouer("clic")
+
+var _fiche_de: Variant
+
+func _fermer_fiche() -> void:
+	_fermer()
+	if ordres().conduite:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _relever() -> Dictionary:
+	if not is_instance_valid(_fiche_de) or not _fiche_de.vivant:
+		return {}
+	return FicheVaisseau.d_un_porteur(_fiche_de, Profil.plan) if _fiche_de is Porteur else FicheVaisseau.d_une_machine(_fiche_de)
+
 func _unhandled_input(e: InputEvent) -> void:
+	if convoi and not surface().en_transit and Jeu.aventure and Touches.action(e, Touches.PARTOUT) == "fiche":
+		basculer_fiche()
+		return
+	if _menu is FicheVaisseau and e.is_action_pressed("ui_cancel"):
+		_fermer_fiche()
+		return
 	if convoi and not surface().en_transit: # pas de menu pendant l'arrivée ou le départ
 		super(e)
 
@@ -250,7 +288,7 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 	_dessiner_hostiles(d)
 	HudMissiles.alerte(d, convoi.camera, m, surface().tirs.menaces(m), false, convoi.temps, m is Porteur and m.armature.hors_service("3_radar"))
 	if m is Porteur:
-		HudMissiles.reserve(d, m.reserve, Vector2(11, d.size.y - 69))
+		HudMissiles.reserve(d, m.reserve, Vector2(11, d.size.y - 57))
 	d.draw_rect(Rect2(4, 4, 92, 16), Color(Jeu.FOND, 0.75))
 	_texte(d, ("Soute %d/%d" % [Profil.charge(), Profil.places()]) if Jeu.aventure else "Ferraille %d" % surface().ferraille, Vector2(9, 15), Jeu.ACCENT)
 	var dep := surface().depot_proche(m.position)
@@ -266,7 +304,7 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 	if surface().balise:
 		_vers_la_base(d, m)
 	if Jeu.aventure:
-		_dessiner_drones(d, Vector2(172, d.size.y - 52))
+		_dessiner_drones(d, Vector2(172, d.size.y - 40))
 		_radar(d, m)
 		_equipe(d, m)
 		_bases_des_colons(d, true)
@@ -424,7 +462,7 @@ func _bases_des_colons(d: Control, conduite: bool) -> void:
 		_fleche(proche.centre, proche.couleur() if proche.vu else Color("ffa088"), "%s %d" % [proche.fiche.nom if proche.vu else "Signal inconnu", int(ou.distance_to(proche.centre) / 10.0)])
 	if m and surface().poste_habite(m.position):
 		var t := Touches.texte("[{accoster}] Parler aux habitants de %s") % surface().poste_habite(m.position).fiche.nom
-		_texte(d, t, Vector2(roundf((d.size.x - Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) * 0.5), d.size.y - 46.0), Jeu.VERT)
+		_texte(d, t, Vector2(roundf((d.size.x - Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x) * 0.5), d.size.y - 34.0), Jeu.VERT)
 	for p in surface().postes:
 		if not p.vu:
 			continue

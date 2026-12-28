@@ -26,7 +26,11 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 | Commande | Effet |
 |---|---|
 | Souris | viser |
-| Clic droit maintenu, ou ZQSD | avancer vers le viseur, y compris vers le haut ou le bas |
+| Clic droit maintenu, ou Z | pousser vers le viseur, y compris vers le haut ou le bas. Gaz lâchés, l'élan reste |
+| S | freiner |
+| J, ou S deux fois | arrêt d'urgence |
+| Q / D | glisser de côté |
+| I | état complet du vaisseau : pièces, armes, munitions, soute |
 | Espace / Ctrl | monter / descendre à la verticale, même à l'arrêt |
 | C maintenu | regarder autour du vaisseau : le cap et le viseur ne bougent pas |
 | Clic gauche maintenu | utiliser la machine choisie |
@@ -53,7 +57,31 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 - Le petit cercle bleu montre où pointe le nez du vaisseau.
 
 **Les planètes** sont de vrais mondes, de tailles différentes : Ventôse est la plus petite, Frimaire la plus grande. On en fait le tour, et si tu continues vers le sol tu entres dans l'atmosphère et tu descends. Un vaisseau trop gros pour se poser glisse autour, sans dégât.
-**Croisière :** file tout droit, loin de tout, et le vaisseau va 2,6 fois plus vite. Il ralentit de lui-même à l'approche d'une planète, d'un habitat, d'un rocher ou d'un ennemi.
+**Croisière :** file tout droit, loin de tout, et le vaisseau va 3,4 fois plus vite. Gaz ouverts, il ralentit de lui-même à l'approche d'une planète, d'un habitat, d'un rocher ou d'un ennemi. Gaz coupés, c'est à toi de freiner.
+
+### Voler : une seule physique partout
+
+Tout ce qui bouge suit les mêmes règles, dans l'espace comme sur les mondes. Les chiffres sont dans `donnees/physique.tres`.
+
+**Dans l'espace, rien ne freine**
+- Gaz lâchés, le vaisseau garde sa vitesse et ne brûle plus de carburant. Son nez tourne librement : tu peux fuir en tirant derrière toi.
+- Le rond vert montre où l'élan t'emporte, quand ce n'est pas là où tu regardes. La croix orange montre l'opposé.
+- **S** freine aux petits propulseurs avant : trois fois moins fort que le moteur.
+- **J** arrête d'urgence. Avec des **rétrofusées**, le vaisseau pile. Sans elles, il se retourne et freine au moteur principal : c'est plus long, prévois la place.
+- Les vaisseaux à qui tu donnes un ordre lointain font pareil : poussée, retournement à mi-chemin, freinage.
+- Moteur coupé, les planètes t'attirent. À la bonne vitesse, tu restes en orbite.
+
+**Les rétrofusées** équipent la Guêpe, le Cyclone, la Luciole, le Faucon, la Harpie, le Requin, le Lynx, la Fouine, la Sagaie, l'Estafette, la Murène, l'Enclume et le Sextant. Elles se vendent en deux tailles, se montent au garage, et se remplissent en 14 secondes. Sur un monde, l'air les étouffe : elles freinent trois fois moins.
+
+**La masse compte :** une soute pleine alourdit le vaisseau, qui pousse, tourne et freine moins bien. Les obus gardent l'élan du tireur, et les gros canons repoussent les petits vaisseaux.
+
+**Les g :** au-delà de 6 g, la vue se voile. Un arrêt brutal ou un long turbo suffisent.
+
+**Sur un monde,** l'air freine et le poids tire. Lâcher les gaz ralentit tout de suite, piquer accélère. L'air épais de Thermidor bride la vitesse, l'air mince de Ventôse la libère. La pesanteur change les sauts, les chutes et les tirs en cloche.
+
+**Trop dur ?** Options, Touches, Piloter : « Freiner tout seul sans les gaz ».
+
+**Les alertes** disent quelle touche presser : leurres ou paillettes contre un missile, arrêt d'urgence devant un astéroïde, réparation pour un feu, monter près du sol. Un missile brûle son moteur les deux premiers tiers de son vol ; ensuite, il ne vire presque plus.
 
 **Limite de la zone :** quand tu en sors, au sol ou dans l'espace, tu as 15 secondes pour revenir. La flèche montre le chemin. Ensuite, ton vaisseau est détruit dans l'espace, une machine au sol est perdue, et un vaisseau en vol au-dessus d'une planète est ramené en orbite.
 
@@ -372,6 +400,12 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 
 **Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 80 secondes pour revenir. Sinon, chaque tourelle arrête deux pillards, et les autres volent une partie du stock.
 
+### Réglages vidéo et son
+- Menu **Options** (écran titre, ou Échap en jeu), pages **Vidéo**, **Son** et **Touches**.
+- **Qualité automatique :** le jeu mesure sa vitesse et s'allège tout seul s'il ralentit. Tu peux aussi choisir Minimale, Basse, Moyenne ou Haute, et limiter les images par seconde.
+- **Couper tout le son :** page Son, ou touche **M**.
+- Pour changer ce que fait chaque niveau : `NIVEAUX`, en haut de `scripts/video.gd`.
+
 ### Garage
 - Toute arme achetée propose de s'installer tout de suite. Le jeu trouve la place, et la suivante se met en face.
 - S'il n'y a plus de place, il propose de remplacer une pièce du même genre.
@@ -412,6 +446,8 @@ Il faut une **rampe** (un speeder) ou une **baie** (un mécha, ou deux speeders)
 | E maintenu | turbo |
 | Espace / Ctrl | monter / descendre. À l'arrêt, il tient en l'air tout seul |
 | Q / D | glisser sur le côté |
+| J, ou S deux fois | arrêt d'urgence : aérofreins, et rétrofusées si tu en as |
+| I | état du vaisseau |
 | C maintenu | regarder autour |
 | G | remonter en orbite |
 
@@ -431,6 +467,8 @@ Un piqué fait gagner de la vitesse, une chandelle en fait perdre. Le vaisseau r
 - **Speeder :** il a de l'élan. Il dérape dans les virages, décolle sur les bosses, et le turbo se recharge quand tu le lâches.
 - **Camps de bandits :** quatre à six par planète, gardés par des tourelles, des drones et des motards. En raser un rapporte des crédits, de la ferraille, et parfois une arme.
 - **Motards :** ils attaquent de temps en temps. Les canons de ton vaisseau protègent les machines proches de lui, et les machines armées se défendent seules.
+
+**Plaines :** chaque monde a de grandes étendues plates, surtout près de l'arrivée et des bases : champs en parcelles sur Floréal et Frimaire, cercles d'arrosage et salines sur Ventôse, dalles de basalte sur Thermidor. C'est là qu'on bâtit et qu'on roule le mieux.
 
 Chaque planète a sa matière : glace, soufre, spores ou silice. Les filons violets donnent du cristal, le plus cher.
 
@@ -588,6 +626,7 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | `donnees/organes/` | pièces vitales : solidité, feu, explosion, durée et prix de réparation |
 | `donnees/essai.tres` | aides pour tester : `credits_illimites` (mets `false` pour jouer normalement) |
 | `donnees/pilotage.tres` | sensibilité, aide à la visée, portée des tirs, vol dans l'espace et dans l'air, vent (`vent_derive`, `vent_rafales`), km/h affichés (`kmh`) et force des effets de vitesse (`vitesse_pleine`) |
+| `donnees/physique.tres` | les lois du jeu : pesanteur, propulseurs, rétrofusées, masse de la cargaison, recul, g supportés, moteur des missiles |
 | `donnees/reseau.tres` | à plusieurs : port, nombre de joueurs, combat entre joueurs, zones protégées, équipes, part de la soute perdue |
 | `donnees/recolte.tres` | récolte : bras, harpon, treuil, masse des épaves, benne |
 | `donnees/sons.tres` | volume de chaque bruitage, et sons étouffés quand ils se répètent |
@@ -612,7 +651,7 @@ Duplique une fiche de pièce, de gabarit, de matière ou de comptoir : elle appa
 3. Lance le jeu : elle apparaît toute seule en orbite et dans le menu.
 
 La faune, la toxicité et les bases des colons se règlent dans le groupe **Vie et ruines**. Une base est une fiche de `donnees/postes/` : son plan se dessine avec des lettres, comme une pièce de vaisseau.
-Les volcans, terrasses et dunes se règlent dans le groupe **Relief particulier**.
+Les volcans, terrasses et dunes se règlent dans le groupe **Relief particulier**, les plaines et les champs dans le groupe **Plaines** (nombre, taille, part cultivée, forme, couleurs et hauteur des cultures). L'épaisseur de l'air est `densite_air`, dans **Climat**.
 
 ### Ajouter un mécha
 
@@ -667,13 +706,15 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `hangar.gd`, `editeur.gd` | comptoirs, marché, boutique, armurerie, flotte, conception du vaisseau |
 | `armurerie.gd` | munitions et améliorations appliquées aux armes |
 | `arme_sol.gd`, `tirs_sol.gd`, `hostile.gd` | armes des machines, tirs au sol, bandits |
-| `defilement.gd` | cailloux et traits d'air qui donnent la vitesse |
+| `defilement.gd` | cailloux, cultures et traits d'air qui donnent la vitesse |
 | `plan.gd` | un vaisseau dessiné : pièces, pixels, moteurs montés, modèle 3D et caractéristiques |
 | `profil.gd` | tout ce que possède le joueur, et la sauvegarde |
 | `partie.gd` | mission en orbite : flottes, assauts, boss, achats, victoire |
 | `vaisseau.gd` | déplacement, ordres, intelligence des ennemis, capacités, dégâts |
 | `touches.gd`, `options.gd` | les touches (liste ACTIONS) et la fenêtre Options |
 | `tourelle.gd`, `projectiles.gd` | visée et tirs |
+| `physique.gd` | les calculs communs à tout ce qui bouge |
+| `hud_vol.gd`, `fiche_vaisseau.gd` | touche à presser, élan et voile des g ; état complet du vaisseau |
 | `rencontre.gd`, `panneau_rencontre.gd` | modes en équipe et coop : salon, manches, vagues, score |
 | `pings.gd` | repères envoyés aux alliés |
 | `garage.gd`, `chargeurs.gd` | où se monte une pièce achetée, et les munitions |

@@ -181,12 +181,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		Sons.basculer()
 	if t == "plein_ecran":
 		var plein := DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN
-		plein_ecran(plein)
-		var f := ConfigFile.new()
-		f.set_value("fenetre", "plein_ecran", plein)
-		f.save(FICHIER_AFFICHAGE)
+		choisir_plein_ecran(plein)
 
 const FICHIER_AFFICHAGE := "user://affichage.cfg"
+
+func choisir_plein_ecran(oui: bool) -> void:
+	plein_ecran(oui)
+	var f := ConfigFile.new()
+	f.set_value("fenetre", "plein_ecran", oui)
+	f.save(FICHIER_AFFICHAGE)
 
 func plein_ecran(oui: bool) -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if oui else DisplayServer.WINDOW_MODE_WINDOWED)

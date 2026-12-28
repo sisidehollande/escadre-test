@@ -1,4 +1,4 @@
-## Contenu de la fenêtre Options : le son et les touches.
+## Contenu de la fenêtre Options : la vidéo, le son et les touches.
 class_name Options
 extends VBoxContainer
 
@@ -10,7 +10,7 @@ var _case: Button
 var _message: Label
 
 ## Ouvre la fenêtre par-dessus « racine ».
-static func ouvrir(racine: Control, page := 0) -> Options:
+static func ouvrir(racine: Control, page := 2) -> Options:
 	var o := Options.new()
 	var f: Array[Control] = []
 	f.append(Interface.fenetre(racine, "Options", Jeu.TEXTE, [["Fermer", func() -> void: f[0].queue_free()]], o))
@@ -24,9 +24,10 @@ func _init() -> void:
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(h)
-	for i in 2:
-		_onglets.append(_bouton(["Son", "Touches"][i], 90, montrer.bind(i)))
-		h.add_child(_onglets[-1])
+	for i in 3:
+		_onglets.append(_bouton(["Son", "Touches", "Vidéo"][i], 90, montrer.bind(i)))
+	for i in [2, 0, 1]:
+		h.add_child(_onglets[i])
 	_pages = VBoxContainer.new()
 	_pages.add_theme_constant_override("separation", 5)
 	add_child(_pages)
@@ -49,13 +50,14 @@ func montrer(page: int) -> void:
 		n.queue_free()
 	for i in _onglets.size():
 		_onglets[i].add_theme_color_override("font_color", Jeu.ACCENT if i == page else Jeu.TEXTE_DOUX)
-	if page == 0:
-		_page_son()
-	else:
-		_page_touches()
+	match page:
+		0: _page_son()
+		1: _page_touches()
+		_: _page_video()
 
 # ------------------------------------------------------------------ son
 func _page_son() -> void:
+	_case_a_cocher(_pages, "Couper tout le son", Sons.muet, Sons.couper, "ou touche %s" % Touches.nom("son"))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -83,6 +85,73 @@ func _page_son() -> void:
 				Sons.jouer("clic" if k == "Interface" else "explosion"))
 		g.add_child(c)
 		g.add_child(valeur)
+
+# ------------------------------------------------------------------ vidéo
+const DETAILS := ["Pour les machines très modestes : image 3D réduite, sans ombres ni contours.", "Sans ombres ni halos, moins d'étincelles, décor allégé.", "Ombres simples, un peu moins de détail au loin.", "Tout est affiché."]
+
+func _page_video() -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 6)
+	_pages.add_child(g)
+	var noms := ["Automatique"]
+	for n in Video.NIVEAUX:
+		noms.append(n.nom)
+	_liste(g, "Qualité", noms, Video.qualite, func(i: int) -> void:
+		Video.regler("qualite", i)
+		montrer(2))
+	_liste(g, "Images par seconde", Video.LIMITES.map(func(n: int) -> String: return "Comme l'écran" if n == 0 else "%d au plus" % n), maxi(Video.LIMITES.find(Video.limite), 0), func(i: int) -> void:
+		Video.regler("limite", Video.LIMITES[i]))
+	var d := Label.new()
+	d.text = ("Le jeu s'allège tout seul s'il ralentit. En ce moment : %s." % str(Video.niveau().nom).to_lower()) if Video.qualite == Video.AUTO else DETAILS[Video.numero()]
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.add_theme_color_override("font_color", Jeu.TEXTE_DOUX)
+	_pages.add_child(d)
+	_case_a_cocher(_pages, "Plein écran", DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN, Jeu.choisir_plein_ecran, "ou touche %s" % Touches.nom("plein_ecran"))
+	_case_a_cocher(_pages, "Synchronisation verticale", Video.synchro, func(oui: bool) -> void: Video.regler("synchro", oui), "évite l'image déchirée")
+	_case_a_cocher(_pages, "Compteur d'images", Video.compteur, func(oui: bool) -> void: Video.regler("compteur", oui), "")
+
+func _liste(g: Control, t: String, choix: Array, i: int, f: Callable) -> void:
+	var l := Label.new()
+	l.text = t
+	g.add_child(l)
+	var o := OptionButton.new()
+	for c: String in choix:
+		o.add_item(c)
+	o.select(i)
+	o.focus_mode = Control.FOCUS_NONE
+	o.custom_minimum_size = Vector2(150, 16)
+	o.item_selected.connect(func(n: int) -> void:
+		Sons.jouer("clic")
+		f.call(n))
+	g.add_child(o)
+
+func _case_a_cocher(v: Control, t: String, oui: bool, f: Callable, note: String) -> void:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 8)
+	v.add_child(h)
+	var etat := [oui]
+	var l := Label.new()
+	l.text = t
+	l.custom_minimum_size.x = 150
+	h.add_child(l)
+	var c := [null] # une fonction garde la valeur d'une variable au moment où on l'écrit : le bouton n'existe pas encore
+	var b := _bouton("Oui" if oui else "Non", 50, func() -> void:
+		etat[0] = not etat[0]
+		f.call(etat[0])
+		c[0].text = "Oui" if etat[0] else "Non"
+		c[0].add_theme_color_override("font_color", Jeu.VERT if etat[0] else Jeu.TEXTE_DOUX))
+	c[0] = b
+	b.add_theme_color_override("font_color", Jeu.VERT if oui else Jeu.TEXTE_DOUX)
+	h.add_child(b)
+	var n := Label.new()
+	n.text = note
+	n.custom_minimum_size.x = 130
+	n.add_theme_color_override("font_color", Jeu.TEXTE_DOUX)
+	h.add_child(n)
 
 # ------------------------------------------------------------------ touches
 func _page_touches() -> void:
@@ -122,6 +191,8 @@ func _page_touches() -> void:
 			g.add_child(b)
 	var bas := HBoxContainer.new()
 	bas.alignment = BoxContainer.ALIGNMENT_CENTER
+	if _groupe == 0:
+		_case_a_cocher(_pages, "Freiner tout seul sans les gaz", Touches.assistance, Touches.choisir_assistance, "dans l'espace")
 	_message = Label.new()
 	_message.custom_minimum_size = Vector2(286, 0)
 	_message.add_theme_color_override("font_color", Jeu.TEXTE_DOUX)

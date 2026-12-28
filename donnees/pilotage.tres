@@ -30,7 +30,6 @@ virage_part = 0.45
 virage_max = 80.0
 roulis_max = 68.0
 adherence = 3.2
-pesanteur = 48.0
 stationnaire = 34.0
 montee_stationnaire = 60.0
 plafond = 620.0

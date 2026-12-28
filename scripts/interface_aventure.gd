@@ -83,13 +83,13 @@ func _process(_d: float) -> void:
 		return
 	_credits.text = Profil.texte_credits()
 	_carte.modulate = Color(1, 1, 1, randf_range(0.05, 0.35)) if a.evenement == Aventure.Evenement.IONIQUE else Color.WHITE
-	_etat.text = Touches.texte("Vue d'ensemble : clique un vaisseau, puis {vue} pour le piloter") if a.commandes.conduite == null and not a.fini else ""
-	_alerte.text = ""
+	_etat.text = ""
+	_alerte.text = Touches.texte("Pause   [{pause}] reprendre") if get_tree().paused and not _menu else ""
 	if a.fini:
 		_invite.text = ""
 		return
 	if a.raid_menace > 0.0 and Profil.charge() >= 6:
-		_alerte.text = Touches.texte("Bandits : {payer} pour payer   %d s") % ceili(a.raid_menace)
+		_alerte.text = "Bandits" if a.commandes.conduite else Touches.texte("Bandits : [{payer}] payer   %d s") % ceili(a.raid_menace)
 	elif a.alerte_eruption > 0.0:
 		_alerte.text = "Éruption solaire dans %d s" % ceili(a.alerte_eruption)
 	elif a.evenement == Aventure.Evenement.ERUPTION:
@@ -172,6 +172,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif Touches.action(e, Touches.ESPACE) in ["changer", "tirer"]:
 			a.observer_suivant()
 			return
+	if partie and Touches.action(e, Touches.PARTOUT) == "fiche":
+		basculer_fiche()
+		return
 	if e.is_action_pressed("ui_cancel") and partie and (not partie.fini or a.arene) and not partie.en_descente and not _resultat:
 		if _menu:
 			_fermer_menu()
@@ -184,6 +187,36 @@ func _unhandled_input(e: InputEvent) -> void:
 				return
 			_menu = fenetre(_racine, "Pause", Jeu.TEXTE, [["Reprendre", _fermer_menu], ["Menu principal (reprise au dernier habitat)", Jeu.retour_menu]], MenuPrincipal.tableau_aide(MenuPrincipal.AIDE_AVENTURE))
 			Jeu.bouton_options(_menu)
+
+## Touche « fiche » : l'état complet du vaisseau que l'on pilote. Le jeu s'arrête, sauf à plusieurs.
+func basculer_fiche() -> void:
+	if _menu:
+		if _menu is FicheVaisseau:
+			_fermer_menu()
+		return
+	var a := aventure()
+	if a.fini or a.en_descente or not is_instance_valid(a.vaisseau) or not a.vaisseau.vivant or _resultat:
+		return
+	var f := FicheVaisseau.new()
+	f.releve = _relever
+	f.fermer = _fermer_menu
+	f.reparer = a.basculer_reparation
+	_menu = f
+	_racine.add_child(f)
+	Jeu.suspendre(true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sons.jouer("clic")
+
+func _relever() -> Dictionary:
+	var a := aventure()
+	if not is_instance_valid(a.vaisseau) or not a.vaisseau.vivant:
+		return {}
+	var d := FicheVaisseau.d_un_vaisseau(a.vaisseau, Profil.flotte[a.vaisseau.get_meta("numero")].plan, a.vaisseau == a.principal)
+	if a.vaisseau == a.principal:
+		for i in a.escadre():
+			var dehors: bool = a.en_vol.has(i)
+			d.a_bord.append([Profil.flotte[i].plan.nom, "en vol" if dehors else "à quai", Jeu.JOUEUR if dehors else Jeu.TEXTE_DOUX])
+	return d
 
 func _montrer_aide() -> void:
 	_menu.queue_free()

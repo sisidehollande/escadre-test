@@ -14,15 +14,64 @@ const TOUJOURS := 25
 static var _vus := {}
 static var _plan_vu := ""
 
-## {"poses": [pièce à monter], "retire": n° de la pièce remplacée ou -1, "refus": ""}
+## Où monter cette pièce : {"pose": la pièce placée, "retire": n° de la pièce remplacée ou -1, "refus": pourquoi c'est impossible}.
+## Toutes les marques d'une pièce ont la même forme : un seul calcul sert pour toutes.
 static func essayer(plan: Plan, id: String) -> Dictionary:
-	var cle := "%s %d %d" % [plan.nom, plan.get_instance_id(), hash([plan.modules, plan.couleur])]
+	_oublier_si_change(plan)
+	var piece := id.get_slice("@", 0)
+	if not _vus.has(piece):
+		_vus[piece] = _essayer(plan, piece)
+	var e: Dictionary = _vus[piece]
+	if e.pose.is_empty() or piece == id:
+		return e
+	var r := e.duplicate()
+	r.pose = e.pose.duplicate()
+	r.pose.id = id
+	return r
+
+## Déjà calculé ? La page du garage ne calcule qu'une pièce par image, pour ne jamais figer l'écran.
+static func connu(plan: Plan, id: String) -> bool:
+	_oublier_si_change(plan)
+	return _vus.has(id.get_slice("@", 0))
+
+static func _oublier_si_change(plan: Plan) -> void:
+	var cle := "%d %d" % [plan.get_instance_id(), hash([plan.modules, plan.couleur])]
 	if cle != _plan_vu:
 		_vus.clear()
+		_releve.clear()
 		_plan_vu = cle
-	if not _vus.has(id):
-		_vus[id] = _essayer(plan, id)
-	return _vus[id]
+
+## Ce que l'on relève sur le plan une fois pour toutes les pièces : matière, places prises, tuyères, chambres.
+static var _releve := {}
+
+static func _relever(plan: Plan) -> Dictionary:
+	var w := plan.large
+	var solide := plan.matiere()
+	var prises := PackedByteArray()
+	prises.resize(w * plan.long)
+	var r := {"solide": solide, "surface": solide.size() - solide.count(0), "bouches": [] as Array[Rect2i], "chambres": [], "genres": {}, "miroirs": {}}
+	for m in plan.modules:
+		var g := Plan.module(m.id)
+		var q := Plan.rect(m)
+		if not g.porteuse:
+			for y in range(maxi(q.position.y, 0), mini(q.end.y, plan.long)):
+				for x in range(maxi(q.position.x, 0), mini(q.end.x, w)):
+					prises[x + y * w] = 1
+		if g.genre in [G.MOTEUR, G.TUYERE]:
+			r.bouches.append(Rect2i(q.position.x, q.end.y, q.size.x, 4))
+		if g.genre == G.CHAMBRE:
+			r.chambres.append(q)
+		r.genres.get_or_add(g.genre, []).append(q)
+		r.miroirs.get_or_add(str(m.id).get_slice("@", 0), {})[Vector2i(w - q.end.x, q.position.y)] = true
+	r["plein"] = _somme(solide, w, plan.long)
+	r["occupe"] = _somme(prises, w, plan.long)
+	return r
+
+static func _du_plan(plan: Plan) -> Dictionary:
+	_oublier_si_change(plan)
+	if _releve.is_empty():
+		_releve = _relever(plan)
+	return _releve
 
 ## Vrai si le vaisseau est trop petit pour cette pièce.
 static func trop_grosse(plan: Plan, id: String) -> bool:
@@ -30,26 +79,28 @@ static func trop_grosse(plan: Plan, id: String) -> bool:
 	var t := f.taille()
 	if f.porteuse or t.x * t.y <= TOUJOURS or f.genre in [G.TUYERE, G.POMPE, G.CHAMBRE]:
 		return false
-	var m := plan.matiere()
-	return t.x * t.y > (m.size() - m.count(0)) * (PART_ARME if f.genre == G.CANON else PART_PIECE)
+	return t.x * t.y > _du_plan(plan).surface * (PART_ARME if f.genre == G.CANON else PART_PIECE)
 
 static func _essayer(plan: Plan, id: String) -> Dictionary:
 	var f := Plan.module(id)
 	if trop_grosse(plan, id):
 		return {"pose": {}, "retire": -1, "refus": "trop grosse"}
-	var p := _place(plan, id, Rect2i())
+	if f.genre == G.FREIN and not Vaisseau.frein_utile(35.7 * f.valeur / plan.bilan().masse, plan.bilan().vitesse * 0.85):
+		return {"pose": {}, "retire": -1, "refus": "trop faible pour lui"}
+	var p := _place(plan, id, Rect2i(), _du_plan(plan))
 	if not p.is_empty():
 		return {"pose": p, "retire": -1, "refus": ""}
 	# plus de place libre : à la place d'une pièce du même genre, la moins chère d'abord
-	var l := range(plan.modules.size()).filter(func(i: int) -> bool: return Plan.module(plan.modules[i].id).genre == f.genre and plan.modules[i].id != id)
+	var l := range(plan.modules.size()).filter(func(i: int) -> bool: return Plan.module(plan.modules[i].id).genre == f.genre and str(plan.modules[i].id).get_slice("@", 0) != id)
 	l.sort_custom(func(a: int, b: int) -> bool: return Plan.module(plan.modules[a].id).prix < Plan.module(plan.modules[b].id).prix)
 	var deja := {}
 	for i: int in l:
-		if deja.get(plan.modules[i].id, 0) >= 2: # la même pièce ailleurs donnera le même résultat
+		var sorte := str(plan.modules[i].id).get_slice("@", 0)
+		if deja.get(sorte, 0) >= 2 or Plan.rect(plan.modules[i]).get_area() * 3 < f.taille().x * f.taille().y: # la même ailleurs donnera le même résultat ; une bien plus petite ne libère pas assez
 			continue
-		deja[plan.modules[i].id] = deja.get(plan.modules[i].id, 0) + 1
+		deja[sorte] = deja.get(sorte, 0) + 1
 		var essai := _sans(plan, i)
-		p = _place(essai, id, Plan.rect(plan.modules[i]))
+		p = _place(essai, id, Plan.rect(plan.modules[i]), _relever(essai))
 		if not p.is_empty():
 			return {"pose": p, "retire": i, "refus": ""}
 	var pourquoi := "plus de place"
@@ -68,96 +119,109 @@ static func _sans(plan: Plan, i: int) -> Plan:
 		p.modules.remove_at(i)
 	return p
 
-## Meilleur emplacement libre. « pres » : seulement là où était la pièce que l'on remplace.
-static func _place(plan: Plan, id: String, pres: Rect2i) -> Dictionary:
+## Meilleur emplacement libre. « pres » : seulement là où était la pièce que l'on remplace. « r » : le relevé du plan.
+static func _place(plan: Plan, id: String, pres: Rect2i, r: Dictionary, fin := false) -> Dictionary:
 	var f := Plan.module(id)
 	var t := f.taille()
 	var w := plan.large
 	if t.x > w or t.y > plan.long:
 		return {}
-	var solide := plan.matiere()
-	var plein := _somme(solide, w, plan.long)
-	var prises := PackedByteArray()
-	prises.resize(w * plan.long)
-	var bouches: Array[Rect2i] = []
-	var chambres := []
-	var pareilles: Array[Rect2i] = []
-	var miroirs := {}
-	for m in plan.modules:
-		var g := Plan.module(m.id)
-		var r := Plan.rect(m)
-		if not g.porteuse:
-			for y in range(maxi(r.position.y, 0), mini(r.end.y, plan.long)):
-				for x in range(maxi(r.position.x, 0), mini(r.end.x, w)):
-					prises[x + y * w] = 1
-		if g.genre in [G.MOTEUR, G.TUYERE]:
-			bouches.append(Rect2i(r.position.x, r.end.y, r.size.x, 4))
-		if g.genre == G.CHAMBRE:
-			chambres.append(r)
-		if g.genre == f.genre:
-			pareilles.append(r)
-			if m.id == id:
-				miroirs[Vector2i(w - r.end.x, r.position.y)] = true
-	var occupe := _somme(prises, w, plan.long)
+	var solide: PackedByteArray = r.solide
+	var plein: PackedInt32Array = r.plein
+	var occupe: PackedInt32Array = r.occupe
+	var pareilles: Array = r.genres.get(f.genre, [])
+	var miroirs: Dictionary = r.miroirs.get(id, {})
 	var milieu := (w - t.x) * 0.5
-	var l := []
-	for y in range(0, plan.long - t.y + 1):
-		for x in range(0, w - t.x + 1):
-			var r := Rect2i(x, y, t.x, t.y)
-			if pres.size != Vector2i.ZERO and not r.intersects(pres):
+	var genre := f.genre
+	var chaude := genre in [G.MOTEUR, G.CHAMBRE]
+	var suite := genre in [G.TUYERE, G.POMPE]
+	var porteur := genre in [G.AILE, G.COQUE, G.POSTE]
+	var aire := float(t.x * t.y)
+	var pas := 1
+	if not fin and w * plan.long > 6000 and not suite and pres.size == Vector2i.ZERO: # une grande grille se parcourt une case sur deux, ou sur quatre
+		pas = 4 if pareilles.size() > 8 else 2
+	var x0 := 0
+	var x1 := w - t.x
+	var y0 := 0
+	var y1 := plan.long - t.y
+	if pres.size != Vector2i.ZERO:
+		x0 = maxi(pres.position.x - t.x + 1, 0)
+		x1 = mini(pres.end.x - 1, x1)
+		y0 = maxi(pres.position.y - t.y + 1, 0)
+		y1 = mini(pres.end.y - 1, y1)
+	var k := w + 1
+	var centre := floori(milieu)
+	var notes := PackedInt64Array() # note et place dans un seul nombre : le tri est alors immédiat
+	for y in range(y0, y1 + 1, pas):
+		var haut := y * k
+		var bas := (y + t.y) * k
+		var x := x0
+		while x <= x1:
+			var ici := x
+			x += pas
+			if ici < centre and x > centre: # sans jamais sauter l'axe du vaisseau
+				x = centre
+			if not f.porteuse and occupe[bas + ici + t.x] - occupe[haut + ici + t.x] - occupe[bas + ici] + occupe[haut + ici] > 0:
 				continue
-			if not f.porteuse and _dans(occupe, w, r) > 0:
-				continue
-			var part := _dans(plein, w, r) / float(t.x * t.y)
-			var au_milieu := absf(x - milieu) < 0.6
+			var part := (plein[bas + ici + t.x] - plein[haut + ici + t.x] - plein[bas + ici] + plein[haut + ici]) / aire
 			var note := 0.0
-			match f.genre:
-				G.TUYERE, G.POMPE:
-					if not chambres.any(func(c: Rect2i) -> bool: return Plan._sous(c, r) if f.genre == G.TUYERE else Plan._colles(c, r)):
-						continue
-				G.MOTEUR, G.CHAMBRE:
-					if part < 0.15 or not plan._tuyere_libre(r, solide):
-						continue
-					note = y * 4.0 + part * 8.0 - absf(x - milieu) * 0.5
-				G.AILE, G.COQUE, G.POSTE:
-					if part <= 0.0 or part > 0.6:
-						continue
-					note = absf(x - milieu) if f.genre == G.AILE else -absf(x - milieu) * 3.0
-				_:
-					if part < APPUI:
-						continue
-					var loin := 14.0
-					for q in pareilles:
-						loin = minf(loin, Vector2(q.get_center() - r.get_center()).length())
-					note = part * 40.0 + loin - y * 0.12
-			if au_milieu:
+			var ecart := absf(ici - milieu)
+			if suite:
+				var q := Rect2i(ici, y, t.x, t.y)
+				if not r.chambres.any(func(c: Rect2i) -> bool: return Plan._sous(c, q) if genre == G.TUYERE else Plan._colles(c, q)):
+					continue
+			elif chaude:
+				if part < 0.15 or not plan._tuyere_libre(Rect2i(ici, y, t.x, t.y), solide):
+					continue
+				note = y * 4.0 + part * 8.0 - ecart * 0.5
+			elif porteur:
+				if part <= 0.0 or part > 0.6:
+					continue
+				note = ecart if genre == G.AILE else -ecart * 3.0
+			else:
+				if part < APPUI:
+					continue
+				var loin := 14.0
+				var cx := ici + t.x * 0.5
+				var cy := y + t.y * 0.5
+				for q: Rect2i in pareilles:
+					loin = minf(loin, maxf(absf(q.position.x + q.size.x * 0.5 - cx), absf(q.position.y + q.size.y * 0.5 - cy)))
+				note = part * 40.0 + loin - y * 0.12
+			if ecart < 0.6:
 				note += 5.0
-			if miroirs.has(Vector2i(x, y)): # en face de sa jumelle
+			if not miroirs.is_empty() and miroirs.has(Vector2i(ici, y)): # en face de sa jumelle
 				note += 60.0
-			l.append([note, x, y])
-	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+			notes.append((int((note + 4000.0) * 64.0) << 24) | (y << 12) | ici)
+	for m: Vector2i in miroirs: # la place d'en face, même si le parcours l'a sautée
+		if pas > 1 and m.x >= x0 and m.x <= x1 and m.y >= y0 and m.y <= y1:
+			notes.append((int(4100.0 * 64.0) << 24) | (m.y << 12) | m.x)
+	notes.sort()
 	var avant := -1
 	var essais := 0
-	for c in l.slice(0, 60):
-		var r := Rect2i(c[1], c[2], t.x, t.y)
-		var retourne := r.position.x + t.x * 0.5 > w * 0.5 and not _symetrique(f)
-		if bouches.any(func(b: Rect2i) -> bool: return b.intersects(r)) and not f.genre in [G.TUYERE, G.POMPE]:
+	for n in range(notes.size() - 1, maxi(notes.size() - 81, -1), -1):
+		var x := notes[n] & 4095
+		var y := (notes[n] >> 12) & 4095
+		var q := Rect2i(x, y, t.x, t.y)
+		var retourne := x + t.x * 0.5 > w * 0.5 and not _symetrique(f)
+		if not suite and r.bouches.any(func(b: Rect2i) -> bool: return b.intersects(q)):
 			continue
-		if plan.refus_module(id, c[1], c[2], -1, solide, retourne) != "":
+		if plan.refus_module(id, x, y, -1, solide, retourne) != "":
 			continue
-		var m := {"id": id, "x": c[1], "y": c[2]}
+		var m := {"id": id, "x": x, "y": y}
 		if retourne:
 			m["m"] = true
+		if pres.size == Vector2i.ZERO: # posée sur une place libre, elle ne peut rien gêner
+			return m
 		if avant < 0:
 			avant = plan.problemes(99999).size()
 		var essai := _sans(plan, -1)
 		essai.modules.append(m)
-		if essai.problemes(99999).size() <= avant or f.genre == G.CHAMBRE: # une chambre attend sa tuyère
+		if essai.problemes(99999).size() <= avant or genre == G.CHAMBRE: # une chambre attend sa tuyère
 			return m
 		essais += 1
-		if essais > 4:
+		if essais > 2:
 			break
-	return {}
+	return _place(plan, id, pres, r, true) if pas > 1 else {} # rien en parcourant large : on regarde partout
 
 static func _symetrique(f: DonneesModule) -> bool:
 	return f.dessin.all(func(l: String) -> bool: return l == l.reverse())

@@ -27,6 +27,7 @@ func souris() -> Vector2:
 # ------------------------------------------------------------------ conduite directe
 ## Prendre soi-même les commandes d'une machine, ou les rendre (touche V ou bouton « Conduire »).
 func conduire(m: Machine) -> void:
+	reprendre_le_temps()
 	rendre_commandes()
 	conduite = m
 	m.arreter()
@@ -38,6 +39,11 @@ func conduire(m: Machine) -> void:
 	selectionner([m])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Sons.jouer("achat")
+
+## La pause tactique ne vaut que dans la vue d'ensemble : aux commandes, rien ne permettrait d'en sortir.
+func reprendre_le_temps() -> void:
+	if get_tree().paused and not is_instance_valid(convoi.interface._menu):
+		get_tree().paused = false
 
 func rendre_commandes() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -88,6 +94,10 @@ func _entree_conduite(e: InputEvent) -> void:
 	if Touches.chiffre(e) > 0:
 		conduite.choisir_poste(Touches.chiffre(e) - 1)
 		return
+	if Touches.veut_piler(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE):
+		if conduite.has_method("freiner_d_urgence") and not conduite.freiner_d_urgence():
+			Sons.jouer("refus", 0.4)
+		return
 	match Touches.action(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE):
 		"tirer":
 			if conduite.outil == Machine.Outil.DRONES:
@@ -106,7 +116,9 @@ func _process(_d: float) -> void:
 	if convoi == null:
 		return
 	if conduite:
-		if not get_tree().paused:
+		if get_tree().paused:
+			reprendre_le_temps()
+		else:
 			_piloter()
 		return
 	var n := selection.size()

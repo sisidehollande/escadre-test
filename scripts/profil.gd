@@ -6,7 +6,7 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 6
+const VERSION := 7
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
 ## Navire et pièces de la version 17 : missiles et leurres.
@@ -266,6 +266,8 @@ func charger() -> bool:
 		colonies[k] = Colonie.lire(k, d.colonies[k])
 	if int(d.get("version", 1)) < 6:
 		_adapter()
+	elif int(d.get("version", 1)) < 7: # le relief des mondes a gagné ses plaines : les bases cherchent une nouvelle place
+		_replacer_les_bases()
 	if libre and int(d.get("version", 1)) < 3 and not flotte.any(func(v: Dictionary) -> bool: return v.plan.nom == "Percheron"):
 		_offrir("d_percheron")
 	if libre and int(d.get("version", 1)) < 4:
@@ -278,6 +280,8 @@ func charger() -> bool:
 			stock[id] = maxi(int(stock.get(id, 0)), 12)
 		for id: String in Armurerie.armes_sol():
 			armes_sol[id] = true
+	if libre and int(d.get("version", 1)) < 7:
+		_monter_les_retros()
 	completer_escadres()
 	return true
 
@@ -288,12 +292,28 @@ func _adapter() -> void:
 	amarre = -1
 	camps = {}
 	equipement = {}
+	_replacer_les_bases()
+	oxygene = plan.bilan().oxygene
+	carburant = plan.bilan().carburant
+
+func _replacer_les_bases() -> void:
+	camps = {}
 	for c: Colonie in colonies.values():
 		c.a_replacer = c.active()
 		c.gisements = {}
 		c.vus = {}
-	oxygene = plan.bilan().oxygene
-	carburant = plan.bilan().carburant
+
+## Version 25 : les rétrofusées se montent toutes seules sur les vaisseaux d'origine qui en ont maintenant.
+const RETROS := {"2i_retrofusees": ["Guêpe", "Cyclone", "Harpie", "Requin", "Lynx", "Fouine", "Luciole", "Faucon"], "2j_retrofusees_lourdes": ["Sagaie", "Estafette", "Murène", "Enclume", "Sextant"]}
+
+func _monter_les_retros() -> void:
+	for id: String in RETROS:
+		stock[id] = maxi(int(stock.get(id, 0)), 12)
+		for v: Dictionary in flotte:
+			if v.plan.nom in RETROS[id] and v.plan.bilan().frein <= 0.0:
+				var e := Garage.essayer(v.plan, id)
+				if e.refus == "" and e.retire < 0:
+					v.plan.modules.append(e.pose.duplicate())
 
 func _colonies_ecrites() -> Dictionary:
 	var r := {}

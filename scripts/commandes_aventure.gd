@@ -81,6 +81,9 @@ func _touche_aventure(e: InputEvent, ou: int) -> void:
 	if Touches.chiffre(e) > 0:
 		a.choisir_poste(Touches.chiffre(e) - 1)
 		return
+	if conduite and Touches.veut_piler(e, ou):
+		piler()
+		return
 	match Touches.action(e, ou):
 		"precedente": a.outil_suivant(-1)
 		"suivante": a.outil_suivant(1)

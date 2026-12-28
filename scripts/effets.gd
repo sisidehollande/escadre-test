@@ -14,6 +14,7 @@ var _cou := PackedColorArray()
 var _vie := PackedFloat32Array()
 var _duree := PackedFloat32Array()
 var _taille := PackedFloat32Array()
+var _poids := PackedFloat32Array()
 var _mm := MultiMesh.new()
 var _tampon := PackedFloat32Array()
 
@@ -24,10 +25,12 @@ var _reserve_rayons: Array[MeshInstance3D] = []
 var _ondes: Array[Dictionary] = []
 
 func _ready() -> void:
+	Video.change.connect(_regler)
+	_regler()
 	for t in [_pos, _vit]:
 		t.resize(MAX)
 	_pos.resize(MAX); _vit.resize(MAX); _cou.resize(MAX)
-	_vie.resize(MAX); _duree.resize(MAX); _taille.resize(MAX)
+	_vie.resize(MAX); _duree.resize(MAX); _taille.resize(MAX); _poids.resize(MAX)
 	var cube := BoxMesh.new()
 	cube.size = Vector3.ONE
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -60,7 +63,21 @@ static func matiere_lumineuse(ajout := false) -> StandardMaterial3D:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
-func cube(pos: Vector3, vit: Vector3, couleur: Color, duree: float, taille: float) -> void:
+var _part := 1.0 ## réglages vidéo : part des cubes que l'on montre
+var _nb_lampes := NB_LAMPES
+
+func _regler() -> void:
+	_part = Video.niveau().effets
+	_nb_lampes = Video.niveau().lampes
+
+## Pesanteur du lieu, et freinage de l'air. Dans le vide, rien ne retombe et les débris filent.
+var pesanteur := 0.0
+var air := 0.45
+
+## « poids » : 0 pour la fumée et les flammes, 1 pour un débris qui retombe.
+func cube(pos: Vector3, vit: Vector3, couleur: Color, duree: float, taille: float, poids := 0.0) -> void:
+	if _part < 1.0 and randf() > _part:
+		return
 	var i := _n
 	if _n < MAX:
 		_n += 1
@@ -72,10 +89,11 @@ func cube(pos: Vector3, vit: Vector3, couleur: Color, duree: float, taille: floa
 	_vie[i] = duree
 	_duree[i] = duree
 	_taille[i] = taille
+	_poids[i] = poids
 
 func etincelles(pos: Vector3, couleur: Color, nombre := 5, vitesse := 45.0, duree := 0.35, taille := 1.6) -> void:
 	for i in nombre:
-		cube(pos, _hasard() * vitesse * randf_range(0.4, 1.0), couleur, duree * randf_range(0.6, 1.2), taille)
+		cube(pos, _hasard() * vitesse * randf_range(0.4, 1.0), couleur, duree * randf_range(0.6, 1.2), taille, 0.6)
 
 static func _hasard() -> Vector3:
 	return Vector3(randf() * 2.0 - 1.0, randf() * 2.0 - 1.0, randf() * 2.0 - 1.0).normalized()
@@ -90,7 +108,7 @@ func explosion(pos: Vector3, rayon: float, couleurs: PackedColorArray, vitesse :
 		cube(pos + d * rayon * 0.25, vitesse * 0.5 + d * rayon * lerpf(0.5, 2.4, k), feu[mini(int(k * 3.0 + randf() * 3.0), 5)], randf_range(0.35, 1.1), clampf(rayon * 0.16, 1.5, 8.0) * randf_range(0.5, 1.2))
 	for i in int(clampf(rayon * 1.3, 6, 90)):
 		var c := couleurs[randi() % couleurs.size()] if couleurs.size() > 0 else Color.GRAY
-		cube(pos + _hasard() * rayon * 0.5, vitesse * 0.8 + _hasard() * rayon * randf_range(0.2, 1.1), c, randf_range(1.0, 2.6), randf_range(1.2, 3.6))
+		cube(pos + _hasard() * rayon * 0.5, vitesse * 0.8 + _hasard() * rayon * randf_range(0.2, 1.1), c, randf_range(1.0, 2.6), randf_range(1.2, 3.6), 1.0)
 	eclair(pos, Color("ffc46b"), 5.0, rayon * 5.0, 0.5)
 	onde(pos, rayon * 2.6, Color("f5ad38"))
 	if camera:
@@ -98,8 +116,8 @@ func explosion(pos: Vector3, rayon: float, couleurs: PackedColorArray, vitesse :
 	Sons.jouer_ici("explosion_grosse" if rayon > 28.0 else "explosion", pos, 1.0)
 
 func eclair(pos: Vector3, couleur: Color, energie: float, portee: float, duree := 0.15) -> void:
-	var l := _lampes[_prochaine_lampe]
-	_prochaine_lampe = (_prochaine_lampe + 1) % NB_LAMPES
+	var l := _lampes[_prochaine_lampe % _nb_lampes]
+	_prochaine_lampe = (_prochaine_lampe + 1) % _nb_lampes
 	l.position = pos + Vector3.UP * 12.0
 	l.light_color = couleur
 	l.omni_range = portee
@@ -162,16 +180,19 @@ func onde(pos: Vector3, taille: float, couleur: Color) -> void:
 
 func _process(delta: float) -> void:
 	var i := 0
-	var frein := exp(-1.6 * delta)
+	var frein := exp(-air * delta)
+	var tombe := pesanteur * delta
 	while i < _n:
 		_vie[i] -= delta
 		if _vie[i] <= 0.0:
 			_n -= 1
 			_pos[i] = _pos[_n]; _vit[i] = _vit[_n]; _cou[i] = _cou[_n]
-			_vie[i] = _vie[_n]; _duree[i] = _duree[_n]; _taille[i] = _taille[_n]
+			_vie[i] = _vie[_n]; _duree[i] = _duree[_n]; _taille[i] = _taille[_n]; _poids[i] = _poids[_n]
 			continue
-		_vit[i] *= frein
-		var p := _pos[i] + _vit[i] * delta
+		var v := _vit[i] * frein
+		v.y -= tombe * _poids[i]
+		_vit[i] = v
+		var p := _pos[i] + v * delta
 		_pos[i] = p
 		var s := _taille[i] * minf(1.0, 1.6 * _vie[i] / _duree[i])
 		var c := _cou[i]
