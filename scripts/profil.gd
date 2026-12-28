@@ -6,7 +6,7 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 7
+const VERSION := 8
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
 ## Navire et pièces de la version 17 : missiles et leurres.
@@ -290,6 +290,8 @@ func charger() -> bool:
 			armes_sol[id] = true
 	if libre and int(d.get("version", 1)) < 7:
 		_monter_les_retros()
+	if libre and int(d.get("version", 1)) < 8:
+		_monter_les_ondes()
 	completer_escadres()
 	return true
 
@@ -313,6 +315,18 @@ func _replacer_les_bases() -> void:
 
 ## Version 25 : les rétrofusées se montent toutes seules sur les vaisseaux d'origine qui en ont maintenant.
 const RETROS := {"2i_retrofusees": ["Guêpe", "Cyclone", "Harpie", "Requin", "Lynx", "Fouine", "Luciole", "Faucon"], "2j_retrofusees_lourdes": ["Sagaie", "Estafette", "Murène", "Enclume", "Sextant"]}
+
+## Version 29 : les plus gros vaisseaux d'origine reçoivent leur générateur d'onde.
+const ONDES := ["Colosse", "Bastion", "Albatros", "Souverain", "Enclume"]
+
+func _monter_les_ondes() -> void:
+	var id := "2q_generateur_onde"
+	stock[id] = maxi(int(stock.get(id, 0)), 12)
+	for v: Dictionary in flotte:
+		if v.plan.nom in ONDES and v.plan.bilan().onde <= 0.0:
+			var e := Garage.essayer(v.plan, id)
+			if e.refus == "" and e.retire < 0:
+				v.plan.modules.append(e.pose.duplicate())
 
 func _monter_les_retros() -> void:
 	for id: String in RETROS:

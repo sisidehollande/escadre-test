@@ -225,7 +225,7 @@ const RAYONS := [
 	["Moteurs", "Moteurs complets, ou à monter : chambre + tuyère, pompes, radiateurs", [0, 14, 15, 16, 17]],
 	["Cuves", "Réservoirs et soutes", [6, 4]],
 	["Armes", "Canons et boucliers", [1, 5]],
-	["Outils", "Foreuses, grappins, camouflage et leurres", [2, 3, 19, 21, 22]],
+	["Outils", "Foreuses, grappins, camouflage, leurres et onde de choc", [2, 3, 19, 21, 22, 26]],
 	["Baies", "Méchas, speeders, vaisseaux et drones transportés", [8, 10, 20]],
 ]
 

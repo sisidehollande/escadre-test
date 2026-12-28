@@ -3,16 +3,18 @@
 class_name DonneesModule
 extends Resource
 
-enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN, RADAR, ECOUTE }
+enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN, RADAR, ECOUTE, REPULSEUR }
 
 @export var nom := "Module"
 @export_multiline var description := ""
 @export var genre := Genre.MOTEUR
 ## Selon le genre : poussée, puissance de forage, places de soute, bouclier, carburant, oxygène, places au sol (mécha 2, speeder 1), portée, places de pont.
-## Poste : oxygène. Aile : manœuvre en %. Chambre : poussée. Tuyère : multiplicateur de poussée. Pompe : part de poussée en plus. Radiateur : chaleur évacuée. Frein : poussée des rétrofusées. Radar : portée en plus. Écoute : portée de l'écoute, en % de plus.
+## Poste : oxygène. Aile : manœuvre en %. Chambre : poussée. Tuyère : multiplicateur de poussée. Pompe : part de poussée en plus. Radiateur : chaleur évacuée. Frein : poussée des rétrofusées. Radar : portée en plus. Écoute : portée de l'écoute, en % de plus. Répulseur : portée de l'onde de choc.
 @export var valeur := 100.0
 @export var masse := 5.0
 @export var prix := 100
+## Masse minimale du vaisseau qui peut la porter. 0 : tous.
+@export var masse_min := 0.0
 ## Pour les canons.
 @export var arme: DonneesArme
 ## Pour les baies à drones : une fiche de donnees/drones/.

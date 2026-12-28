@@ -42,6 +42,7 @@ niveaux = Dictionary[String, float]({
 "missile": 0.75,
 "morsure": 0.70,
 "pas": 0.55,
+"onde": 0.50,
 "plasma": 0.60,
 "prise": 0.80,
 "propulseur": 0.90,

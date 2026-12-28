@@ -26,6 +26,8 @@ var organes: Array = []
 @export var acceleration := 45.0
 ## Freinage des rétrofusées, en unités par seconde au carré. 0 = aucune : l'arrêt d'urgence se fait en se retournant.
 @export var frein := 0.0
+## Portée de l'onde de choc. 0 : pas de générateur.
+@export var onde := 0.0
 ## Masse à vide.
 @export var masse := 100.0
 ## Vitesse de virage en degrés par seconde.

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Générateur d'onde"
+description = "Repousse tout ce qui entoure un gros vaisseau. Il boit toute l'énergie du réacteur : moteurs à l'arrêt, ou loin de leur pleine puissance."
+genre = 26
+valeur = 460.0
+masse = 22.0
+prix = 2600
+masse_min = 250.0
+dessin = Array[String]([".22+22.", "2344432", "24***42", "+4*@*4+", "24***42", "2344432", ".22+22."])
+hauteurs = Array[String](["0111110", "1222221", "1233321", "1234321", "1233321", "1222221", "0111110"])

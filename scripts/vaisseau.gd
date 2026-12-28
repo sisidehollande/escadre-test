@@ -906,6 +906,7 @@ func _process(delta: float) -> void:
 	_repos_choc = maxf(_repos_choc - delta, 0.0)
 	radar_sur_nous = maxf(radar_sur_nous - delta, 0.0)
 	rayon_sur_nous = maxf(rayon_sur_nous - delta, 0.0)
+	_tenir_onde(delta)
 	reserve.avancer(delta)
 	_accrocher(delta)
 	if fiche.furtivite > 0.0:
@@ -1026,6 +1027,19 @@ func _piloter(delta: float) -> void:
 	urgence = Urgence.AUCUNE
 	_translation = Vector3.ZERO
 	var ph := Physique.reglages()
+	if _sonne > 0.0: # emporté : il tourne sur lui-même, moteurs coupés
+		_sonne -= delta
+		cap = wrapf(cap + _vrille * delta, -PI, PI)
+		_vrille *= exp(-1.5 * delta)
+		position += vel * delta
+		partie.terrain.repousser(self)
+		hauteur += _vit_y * delta
+		partie.decoller(self, delta)
+		effort = 0.0
+		_poussee = lerpf(_poussee, 0.0, 1.0 - exp(-7.0 * delta))
+		position.y = hauteur
+		_pencher(delta, 0.0)
+		return
 	var vmax := vitesse_max() * croisiere
 	var but := position
 	var allure := 0.0
@@ -1055,25 +1069,26 @@ func _piloter(delta: float) -> void:
 				allure = vmax
 				# les ennemis et les chasseurs vont chercher leur cible à son altitude
 				if camp == ENNEMI or fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR:
-					altitude = clampf(c.y + (45.0 * _sens if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR else 0.0), -plafond(), plafond())
+					altitude = clampf(c.y + ((cible.demi_haut + demi_haut + 34.0) * _sens if fiche.conduite == DonneesVaisseau.Conduite.CHASSEUR else _etage(cible)), -plafond(), plafond())
 				match fiche.conduite:
 					DonneesVaisseau.Conduite.CHASSEUR:
 						if _degage > 0.0:
 							_degage -= delta
 							but = _point_degage
 						else:
-							but = c + cible.vel * 0.6 + avant().rotated(Vector3.UP, PI / 2) * _sens * cible.demi_large
-							if dist < cible.demi_large + 55.0:
+							but = c + cible.vel * 0.6 + avant().rotated(Vector3.UP, PI / 2) * _sens * (cible.demi_large + demi_large + 20.0)
+							if dist < cible.demi_long * 0.8 + demi_long + 45.0 + vel.length() * 0.35: # il passe à côté, puis il s'éloigne
 								_degage = randf_range(1.4, 2.4)
 								_sens = -_sens
-								_point_degage = position + avant().rotated(Vector3.UP, randf_range(-0.9, 0.9)) * 420.0
+								var cote := signf(avant().rotated(Vector3.UP, PI / 2).dot(position - c))
+								_point_degage = position + avant().rotated(Vector3.UP, (cote if cote != 0.0 else _sens) * randf_range(0.35, 1.1)) * (420.0 + cible.demi_long)
 					DonneesVaisseau.Conduite.ESCORTE:
-						var r := _recul_tir(portee_combat * 0.7 + cible.demi_long * 0.4, dy)
+						var r := maxf(_recul_tir(portee_combat * 0.7 + cible.demi_long * 0.4, dy), demi_long + cible.demi_long + 30.0)
 						var a := atan2(position.x - c.x, position.z - c.z) + _sens * 0.55
 						but = c + Vector3(sin(a), 0, cos(a)) * r
 						allure = vmax if dist > r * 1.4 else vmax * 0.7
 					_:
-						var r := _recul_tir(portee_combat * 0.72 + cible.demi_long * 0.4, dy)
+						var r := maxf(_recul_tir(portee_combat * 0.72 + cible.demi_long * 0.4, dy), demi_long + cible.demi_long + 30.0)
 						if dist > r:
 							but = c
 							allure = minf(vmax, _freinable(dist - r) + 5.0)
@@ -1087,8 +1102,12 @@ func _piloter(delta: float) -> void:
 	var voulu := vers.normalized() * allure if vers.length() > 1.0 else Vector3.ZERO
 	voulu += partie.terrain.evitement(self, voulu) * vmax
 	voulu += partie.ecartement(self) * vmax
+	_esquiver(delta)
+	voulu += Vector3(_esquive.x, 0, _esquive.z) * vmax
 	if lance_charge > 0.0:
 		regard = atan2(-lance_dir.x, -lance_dir.z)
+		voulu = Vector3.ZERO
+	if _coupe_gaz > 0.0 or onde_charge > 0.0:
 		voulu = Vector3.ZERO
 	var cap_vise := cap
 	if ordre != Ordre.ALLER:
@@ -1114,13 +1133,37 @@ func _piloter(delta: float) -> void:
 	position += vel * delta
 	partie.terrain.repousser(self)
 	var montee_auto := vitesse_max() * 0.55
-	_vit_y = move_toward(_vit_y, clampf((altitude - hauteur) * 0.9, -montee_auto, montee_auto), fiche.acceleration * delta)
+	var etage := altitude if _evite <= 0.0 else clampf(_etage_sur, -plafond(), plafond())
+	_vit_y = move_toward(_vit_y, clampf((etage - hauteur) * (0.9 if _evite <= 0.0 else 1.8), -montee_auto, montee_auto), fiche.acceleration * (1.0 if _evite <= 0.0 else 1.6) * delta)
 	hauteur += _vit_y * delta
+	partie.decoller(self, delta)
 	effort = clampf(pousse / maxf(fiche.vitesse, 1.0), 0.0, 1.0)
 	_ressentir(avant_v, delta)
 	_poussee = lerpf(_poussee, clampf(pousse / maxf(fiche.vitesse, 1.0), 0.0, 2.2), 1.0 - exp(-5.0 * delta))
 	position.y = hauteur + sin(_phase * 0.9) * 1.2
 	_pencher(delta, clampf(_vit_y / maxf(fiche.vitesse, 1.0), -0.5, 0.5) * 0.9)
+
+var _esquive := Vector3.ZERO  ## poussée pour éviter un croisement
+var _etage_sur := 0.0         ## altitude où il passera sans toucher personne
+var _evite := 0.0             ## secondes restantes à garder cette altitude
+var _regarde := randf() * 0.15
+
+## Regarde devant lui sept fois par seconde.
+func _esquiver(delta: float) -> void:
+	_evite -= delta
+	_regarde -= delta
+	if _regarde > 0.0:
+		return
+	_regarde = 0.14
+	var e := partie.esquive(self)
+	_esquive = Vector3(e.x, 0, e.z)
+	if absf(e.y) > 1.0:
+		_etage_sur = hauteur + e.y
+		_evite = 0.7
+
+## Deux vaisseaux de même taille ne se battent pas au même étage : chacun prend le sien.
+func _etage(c: Vaisseau) -> float:
+	return (c.demi_haut + demi_haut + 14.0) * (0.6 if get_instance_id() > c.get_instance_id() else -0.6)
 
 ## Tourne le nez vers « cap_vise », à son rythme. Renvoie l'angle qu'il restait à faire.
 func _tourner(delta: float, cap_vise: float) -> float:
@@ -1221,6 +1264,92 @@ func _voler_a_la_main(delta: float) -> void:
 	_pencher(delta, pique_vise)
 	partie.heurter(self)
 	_guetter(delta)
+
+# ------------------------------------------------------------------ onde de choc
+var onde := 1.0           ## recharge du générateur, de 0 à 1
+var onde_charge := 0.0    ## secondes avant qu'elle parte
+var _sonne := 0.0         ## bousculé : l'équipage reprend ses esprits
+var _vrille := 0.0
+var _t_onde := randf()
+var _coupe_gaz := 0.0     ## l'IA lâche ses gaz avant de la lancer
+
+func a_une_onde() -> bool:
+	return fiche.onde > 0.0 and not armature.genre_mort(DonneesModule.Genre.REPULSEUR)
+
+## Puissance demandée aux moteurs, de 0 à 1 et plus.
+func _gaz() -> float:
+	return maxf(effort, 1.0 if boost > 0.0 or croisiere > 1.05 else 0.0)
+
+## Pourquoi elle ne part pas. Chaîne vide : elle est prête.
+func refus_onde() -> String:
+	if fiche.onde <= 0.0:
+		return "Pas de générateur d'onde : il se monte sur les gros vaisseaux"
+	if not a_une_onde():
+		return "Générateur d'onde hors service"
+	if onde < 1.0 or onde_charge > 0.0:
+		return "Onde de choc : encore %d s" % ceili((1.0 - onde) * Physique.reglages().onde_recharge)
+	if _gaz() > Physique.reglages().onde_gaz_max:
+		return "Lâche les gaz : l'onde a besoin du réacteur"
+	return ""
+
+func charger_onde() -> void:
+	if refus_onde() != "" or not vivant:
+		return
+	onde_charge = Physique.reglages().onde_charge
+	couper_furtif()
+	Sons.jouer_ici("charge", position, 0.6)
+
+func _tenir_onde(delta: float) -> void:
+	var ph := Physique.reglages()
+	if fiche.onde <= 0.0:
+		return
+	if onde_charge > 0.0:
+		onde_charge -= delta
+		for i in 3: # la lumière est aspirée vers la coque
+			var d := Effets._hasard()
+			partie.effets.cube(position + d * demi_long * 1.5, vitesse() - d * demi_long * 2.4, Color("b4f7f5"), 0.4, 2.4)
+		if _gaz() > ph.onde_gaz_max or not a_une_onde(): # pleins gaz : elle avorte
+			onde_charge = 0.0
+			onde = 0.75
+			Sons.jouer_ici("refus", position, 0.5)
+			return
+		if onde_charge <= 0.0:
+			onde_charge = 0.0
+			onde = 0.0
+			var f := ph.onde_force * lerpf(1.0, ph.onde_en_marche, clampf(_gaz() / ph.onde_gaz_max, 0.0, 1.0))
+			OndeDeChoc.lancer(partie, self, position, fiche.onde + demi_long, f, masse())
+			Reseau.onde_partie(self, position, fiche.onde + demi_long, f, masse())
+		return
+	onde = minf(onde + delta / ph.onde_recharge * armature.courant(), 1.0)
+	if conduit or onde < 1.0 or pacifique:
+		return
+	if _coupe_gaz > 0.0:
+		_coupe_gaz -= delta
+		if _gaz() < ph.onde_gaz_max * 0.5:
+			charger_onde()
+		return
+	_t_onde -= delta
+	if _t_onde > 0.0: # l'équipage la déclenche seul quand on le serre de trop près
+		return
+	_t_onde = 0.6
+	var pres := 0
+	for v: Vaisseau in partie.flottes[1 - camp]:
+		if v.vivant and not v.epargne and v.position.distance_to(position) < demi_long + fiche.onde * 0.4:
+			pres += 1
+	if pres >= 2 or not partie.projectiles.menaces(self).is_empty() and partie.projectiles.menaces(self)[0].pos.distance_to(position) < 220.0:
+		_coupe_gaz = 1.2
+
+## Une onde de choc l'emporte.
+func bousculer(elan: Vector3) -> void:
+	vel += Vector3(elan.x, 0, elan.z)
+	_vit_y += elan.y
+	_sonne = maxf(_sonne, clampf(elan.length() / 220.0, 0.3, 1.4))
+	_vrille = clampf(elan.length() / 160.0, 0.2, 2.2) * (1.0 if randf() < 0.5 else -1.0)
+	onde_charge = 0.0
+	if conduit:
+		partie.camera.secouer(clampf(elan.length() * 0.05, 2.0, 12.0), position)
+		urgence = Urgence.AUCUNE
+	partie.effets.etincelles(position, Color("b4f7f5"), 8, 90.0, 0.4, 2.0)
 
 ## Ce qui se trouve sur sa course, pas devant son nez : avec de l'élan, ce n'est pas la même chose.
 func _guetter(delta: float) -> void:

@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "28"
+const VERSION := "29"
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -701,6 +701,19 @@ func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, allonge
 func faisceau_parti(genre: int, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, duree: float, son: String) -> void:
 	if actif() and not joueurs.is_empty() and _faisceaux.size() < 80:
 		_faisceaux.append([genre, a, b, couleur, epaisseur, duree, son])
+
+## Onde de choc : chacun pousse ses propres vaisseaux.
+func onde_partie(v: Vaisseau, ou: Vector3, rayon: float, force: float, masse: float) -> void:
+	if actif() and not joueurs.is_empty() and v.partie == monde:
+		_onde.rpc(ou, rayon, force, masse)
+
+@rpc("any_peer", "reliable")
+func _onde(ou: Vector3, rayon: float, force: float, masse: float) -> void:
+	var de := multiplayer.get_remote_sender_id()
+	if _qui() == null or monde == null or not ou.is_finite() or not _tireur_pres(de, ou, 400.0):
+		return
+	var pousse: bool = reglages().pvp and not allie(de) and not protege(ou)
+	OndeDeChoc.lancer(monde, null, ou, clampf(rayon, 50.0, 900.0), clampf(force, 0.0, 400.0) if pousse else 0.0, clampf(masse, 1.0, 1e7), de)
 
 ## Gros laser : 2 = il brûle, 3 = il se charge. Une seule image par envoi suffit, la dernière.
 func rayon_tenu(genre: int, cle: String, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, force: float) -> void:

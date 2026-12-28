@@ -910,7 +910,7 @@ func _garage() -> void:
 	d.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _defile_garage = int(x))
 
 ## Rayons du garage : nom, genres de pièces.
-const RAYONS := [["Armes", [DonneesModule.Genre.CANON, DonneesModule.Genre.LEURRES, DonneesModule.Genre.PAILLETTES, DonneesModule.Genre.DRONES]],
+const RAYONS := [["Armes", [DonneesModule.Genre.CANON, DonneesModule.Genre.LEURRES, DonneesModule.Genre.PAILLETTES, DonneesModule.Genre.DRONES, DonneesModule.Genre.REPULSEUR]],
 	["Moteurs", [DonneesModule.Genre.MOTEUR, DonneesModule.Genre.CHAMBRE, DonneesModule.Genre.TUYERE, DonneesModule.Genre.POMPE, DonneesModule.Genre.RADIATEUR, DonneesModule.Genre.RESERVOIR, DonneesModule.Genre.FREIN]], ["Équipement", []]]
 var _rayon := 0
 var _a_evaluer: Array = []  ## lignes qui attendent leur calcul : [ligne, plan, pièce]

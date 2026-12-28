@@ -105,6 +105,7 @@ func _touche_aventure(e: InputEvent, ou: int) -> void:
 		"leurres": leurrer(Leurres.Genre.FUSEES)
 		"paillettes": leurrer(Leurres.Genre.PAILLETTES)
 		"drones": a.basculer_drones()
+		"onde": a.lancer_onde()
 		"cibler", "radar", "impulsion": a.commander_radar(Touches.action(e, ou))
 		"changer": a.changer_de_vaisseau()
 		"vue":

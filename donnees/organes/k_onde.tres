@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DonneesOrgane" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_organe.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Générateur d'onde"
+court = "Onde"
+panne = "Plus d'onde de choc."
+couleur = Color(0.71, 0.97, 0.96, 1)
+genres = Array[String](["REPULSEUR"])
+essentiel = false
+place = Vector3(0.0, 0.3, 0.1)
+taille = Vector3(0.1, 0.2, 0.08)
+solidite = 0.18
+arret = 0.35
+feu = 0.2
+explosion = 0.0
+urgence = 7
+duree = 5.0
+prix = 60

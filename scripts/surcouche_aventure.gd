@@ -95,7 +95,7 @@ func _air_visible(a: Aventure) -> bool:
 	return Profil.oxygene < a.reserves.oxygene * 0.995 or a.vaisseau.armature.rendement("8_oxygene") < 0.7
 
 func _haut_jauges(a: Aventure) -> float:
-	return 69.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0) + (10.0 if _retros_visibles(a.vaisseau) else 0.0)
+	return 69.0 + (10.0 if a.vaisseau.fiche.furtivite > 0.0 else 0.0) + (10.0 if _air_visible(a) else 0.0) + (10.0 if _retros_visibles(a.vaisseau) else 0.0) + (10.0 if a.vaisseau.fiche.onde > 0.0 else 0.0)
 
 ## Les rétrofusées ne se montrent que le temps de se remplir.
 func _retros_visibles(v: Vaisseau) -> bool:
@@ -141,13 +141,15 @@ func _jauges(a: Aventure) -> void:
 		l.append(["Furtif", v.camouflage, Color("9d78f2") if not v.furtif else Color.WHITE])
 	if _retros_visibles(v):
 		l.append(["Rétrofusées", v.retro, Color("b4f7f5")])
+	if v.fiche.onde > 0.0: # pâle quand les moteurs prennent toute l'énergie
+		l.append(["Onde", v.onde if v.a_une_onde() else 0.0, Color.WHITE if v.onde_charge > 0.0 else (Color("6fe0e8") if v.refus_onde() == "" else Color("3a6a78"))])
 	var vit := kmh(v)
 	_ecrire(HudVol.texte_g(v.g_subis), Vector2(66, y + 21), HudVol.teinte_g(v.g_subis))
 	_ecrire("Vitesse", Vector2(11, y + 21), Jeu.TEXTE_DOUX)
 	_ecrire(vit, Vector2(150 - _largeur(vit), y + 21), Color.WHITE)
 	for i in l.size():
 		var o := y + 31 + i * 10
-		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif", "Rétrofusées"]
+		var bas: bool = l[i][1] < 0.25 and not l[i][0] in ["Bouclier", "Furtif", "Rétrofusées", "Onde"]
 		_ecrire(l[i][0], Vector2(11, o), Jeu.ENNEMI if bas and fmod(a.temps, 0.7) < 0.4 else Jeu.TEXTE_DOUX)
 		draw_rect(Rect2(72, o - 5, 78, 4), Color("05060f"))
 		draw_rect(Rect2(72, o - 5, roundf(78 * clampf(l[i][1], 0, 1)), 4), Jeu.ENNEMI if bas else l[i][2])

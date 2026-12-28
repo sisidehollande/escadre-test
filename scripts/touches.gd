@@ -54,6 +54,7 @@ const ACTIONS := {
 	"choix_pont": [3, "Choisir le vaisseau à lancer", ESPACE, [KEY_K, 0]],
 	"changer": [3, "Changer de vaisseau", ESPACE, [KEY_TAB, 0]],
 	"recycler": [3, "Recycler air et carburant", ESPACE, [KEY_R, 0]],
+	"onde": [2, "Onde de choc (gros vaisseaux)", ESPACE, [KEY_B, 0]],
 	"payer": [3, "Payer les bandits, changer de camp", ESPACE, [KEY_P, 0]],
 	"base": [3, "Ouvrir ma base", VAISSEAU_AU_SOL | MACHINE | ENSEMBLE, [KEY_B, 0]],
 	"haut": [4, "Monter", ENSEMBLE, [KEY_R, 0]],

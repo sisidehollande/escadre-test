@@ -1043,6 +1043,24 @@ func _utiliser_outil(delta: float) -> void:
 	chaleur = maxf(chaleur - delta * 0.34, 0.0)
 
 ## Pourquoi la foreuse ou le grappin ne marche plus, ou une chaîne vide.
+func souffler_les_debris(ou: Vector3, rayon: float, force: float, touches: Dictionary) -> void:
+	super(ou, rayon, force, touches)
+	for i in recolte.blocs.size():
+		var b := recolte.blocs[i]
+		var cle := "bloc%d" % b.noeud.get_instance_id()
+		if not touches.has(cle) and b.pos.distance_to(ou) < rayon:
+			touches[cle] = true
+			b.vit += (b.pos - ou).normalized() * force
+
+## Touche B : l'onde de choc.
+func lancer_onde() -> void:
+	var refus := vaisseau.refus_onde()
+	if refus == "":
+		vaisseau.charger_onde()
+	else:
+		message.emit(refus, Jeu.ENNEMI if vaisseau.fiche.onde > 0.0 else Jeu.TEXTE_DOUX)
+		Sons.jouer("refus", 0.6)
+
 func outil_en_panne() -> String:
 	if not outil in [Outil.FOREUSE, Outil.GRAPPIN]:
 		return ""

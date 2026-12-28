@@ -736,6 +736,77 @@ func ecartement(v: Vaisseau) -> Vector3:
 				p += d / l * (1.0 - l / seuil) * 1.3
 	return p
 
+## Croisements à venir : renvoie où pousser (x et z, de -1 à 1) et de combien monter ou descendre (y, en unités).
+## Un vaisseau large et plat s'évite mieux par-dessus que sur les côtés.
+func esquive(v: Vaisseau) -> Vector3:
+	var pousse := Vector3.ZERO
+	var monte := 0.0
+	var moi := v.vitesse()
+	var loin := 3.0 + v.demi_long * 0.03 # un géant s'y prend plus tôt
+	for camp in 3:
+		for a: Vaisseau in flottes[camp] if camp < 2 else amis:
+			if a == v or not a.vivant or a.has_meta("rentre") or v.has_meta("rentre"):
+				continue
+			var d := a.position - v.position
+			var w := a.vitesse() - moi
+			var longs := v.demi_long + a.demi_long
+			if d.length() > longs + 60.0 + w.length() * loin:
+				continue
+			var t := clampf(-d.dot(w) / maxf(w.length_squared(), 1.0), 0.0, loin)
+			var p := d + w * t # l'écart quand ils seront au plus près
+			var plat := Vector3(p.x, 0, p.z)
+			var n := plat.normalized() if plat.length() > 1.0 else v.avant().cross(Vector3.UP)
+			var large := Chocs.rayon(n, v.demi_long, v.demi_large, 1000.0, v.cap) + Chocs.rayon(n, a.demi_long, a.demi_large, 1000.0, a.cap) + 18.0
+			var haut := v.demi_haut + a.demi_haut + 16.0
+			if plat.length() > large or absf(p.y) > haut:
+				continue
+			# qui s'écarte ? le plus petit, et toujours l'IA devant un joueur
+			var part := 0.65
+			if a.conduit or a.jumeau or a.fiche.conduite == DonneesVaisseau.Conduite.BASE or a.demi_long > v.demi_long * 1.5:
+				part = 1.1
+			elif v.demi_long > a.demi_long * 1.5:
+				part = 0.2
+			var sens := -signf(p.y) if absf(p.y) > 2.0 else (1.0 if v.get_instance_id() > a.get_instance_id() else -1.0)
+			var presse := 1.0 - t / loin * 0.6
+			monte += sens * (haut - absf(p.y)) * 1.5 * part
+			pousse -= n * (1.0 - plat.length() / large) * presse * part
+	return Vector3(pousse.x, clampf(monte, -160.0, 160.0), pousse.z).clamp(Vector3(-1.2, -160, -1.2), Vector3(1.2, 160, 1.2))
+
+## Deux coques ne se traversent pas : celle que pilote l'IA est repoussée dehors.
+func decoller(v: Vaisseau, delta: float) -> void:
+	for camp in 3:
+		for a: Vaisseau in flottes[camp] if camp < 2 else amis:
+			if a == v or not a.vivant or a.has_meta("rentre") or v.has_meta("rentre"):
+				continue
+			var d := v.position - a.position
+			var dist := d.length()
+			if dist > v.demi_long + a.demi_long:
+				continue
+			var n := d / dist if dist > 0.1 else Vector3.UP
+			var libre := Chocs.rayon(n, v.demi_long * 0.95, v.demi_large * 0.95, v.demi_haut, v.cap) + Chocs.rayon(n, a.demi_long * 0.95, a.demi_large * 0.95, a.demi_haut, a.cap)
+			if dist >= libre:
+				continue
+			var part := 1.0 if a.conduit or a.jumeau else Chocs.partage(v.masse(), a.masse())
+			# par le plus court chemin : le plus souvent, par-dessus ou par-dessous
+			var haut := v.demi_haut + a.demi_haut
+			var dehors := n * (libre - dist)
+			if haut - absf(d.y) < libre - dist:
+				dehors = Vector3.UP * (signf(d.y) if absf(d.y) > 0.5 else (1.0 if v.get_instance_id() > a.get_instance_id() else -1.0)) * (haut - absf(d.y))
+			var pas := (dehors * part).limit_length(minf(120.0 * delta, dehors.length()))
+			v.position += Vector3(pas.x, 0, pas.z)
+			v.hauteur += pas.y
+			var vers := -v.vel.dot(n)
+			if vers > 0.0:
+				v.vel += Vector3(n.x, 0, n.z) * vers * part * 0.6
+
+## Ce qui flotte autour d'une onde de choc. L'aventure y ajoute les blocs de minerai.
+func souffler_les_debris(ou: Vector3, rayon: float, _force: float, touches: Dictionary) -> void:
+	for id in terrain.rochers_autour(ou, rayon): # les cailloux éclatent, les vrais astéroïdes tiennent bon
+		var r := terrain.rochers[id]
+		if r.rayon > 0.0 and r.rayon < 16.0 and not touches.has(id) and r.pos.distance_to(ou) < rayon * 0.9 and touches.size() < 60:
+			touches[id] = true
+			_vider_rocher(id)
+
 ## Places d'une formation en V centrée sur un point : les plus gros au milieu, les petits devant et sur les côtés.
 func formation(liste: Array, centre: Vector3, angle: float) -> Array[Vector3]:
 	var ordre := range(liste.size())

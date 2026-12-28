@@ -193,6 +193,8 @@ func refus_module(id: String, x: int, y: int, sauf := -1, solide := PackedByteAr
 		solide = matiere(sauf)
 	if solide.count(0) < solide.size() and not _accroche(f, r, solide, retourne): # la première pièce se pose n'importe où
 		return "Elle ne touche rien : colle-la au vaisseau"
+	if f.masse_min > 0.0 and sauf < 0 and bilan().masse < f.masse_min:
+		return "Réservé aux gros vaisseaux : %d tonnes au moins" % f.masse_min
 	if f.genre in [DonneesModule.Genre.MOTEUR, DonneesModule.Genre.TUYERE] and not _tuyere_libre(r, solide):
 		return "Tuyère bouchée : laisse du vide derrière"
 	return ""
@@ -379,7 +381,7 @@ var _cle_bilan := 0
 func _calculer_bilan() -> Dictionary:
 	var n := nb_pixels()
 	var b := {"pixels": n, "coque": 40.0 + n * 0.55, "masse": 4.0 + n * 0.1, "poussee": 0.0, "soute": 10, "oxygene": 100.0, "carburant": 100.0,
-		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "baies": 0, "canons": 0, "ponts": 0,
+		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "onde": 0.0, "baies": 0, "canons": 0, "ponts": 0,
 		"conso": 1.0, "chaleur": 0.0, "froid": FROID, "manoeuvre": 0.0, "desaxe": 0.0, "furtif": 0.0, "drones": [] as Array[String],
 		"frein": 0.0, "radar": 0.0, "ecoute": 0.0, "leurres": Leurres.reglages().salves_de_base.x, "paillettes": Leurres.reglages().salves_de_base.y}
 	var gm := Vector2.ZERO  # centre de masse et centre de poussée, en pixels du plan
@@ -419,6 +421,7 @@ func _calculer_bilan() -> Dictionary:
 			DonneesModule.Genre.FREIN: b.frein += f.valeur
 			DonneesModule.Genre.RADAR: b.radar += f.valeur
 			DonneesModule.Genre.ECOUTE: b.ecoute += f.valeur
+			DonneesModule.Genre.REPULSEUR: b.onde = maxf(b.onde, f.valeur)
 			DonneesModule.Genre.LEURRES: b.leurres += roundi(f.valeur)
 			DonneesModule.Genre.PAILLETTES: b.paillettes += roundi(f.valeur)
 			DonneesModule.Genre.DRONES:
@@ -469,6 +472,7 @@ func fiche(cle: String) -> DonneesVaisseau:
 	f.vitesse = b.vitesse
 	f.acceleration = b.vitesse * 0.85
 	f.frein = b.arret
+	f.onde = b.onde
 	f.masse = b.masse
 	f.radar_portee = b.radar
 	f.radar_ecoute = b.ecoute

@@ -371,6 +371,19 @@ La Caravane n'est à personne.
 
 Un bouclier levé réduit la durée de moitié. Sur un grand vaisseau, seules les armes proches de l'impact se taisent. Une arme qui revient ne peut pas être coupée de nouveau pendant 3 secondes. Les méchas et les speeders ont leurs versions : l'ionique grille tourelles et drones, le magnétique bloque les armes à feu. Les bêtes s'en moquent.
 
+### Onde de choc
+
+Touche **B**, sur un vaisseau d'au moins 250 tonnes équipé d'un générateur d'onde. Le Colosse, le Bastion, l'Albatros, le Souverain et l'Enclume l'ont d'origine ; les autres le montent au garage, rayon Armes.
+
+- Elle repousse tous les vaisseaux autour, alliés compris. Les légers partent le plus loin. Les missiles perdent leur cible, les obus sont balayés, les petits cailloux éclatent. Elle ne fait pas de dégâts.
+- Elle a besoin du réacteur : à pleins gaz, elle ne part pas. Moteurs à l'arrêt, elle pousse deux fois plus fort qu'en marche. Remettre les gaz pendant la charge l'annule.
+- Recharge : 16 s. Les géants pilotés par l'IA s'en servent quand on les serre de trop près.
+- Réglages : `donnees/physique.tres`, groupe « Onde de choc ».
+
+### Éviter les autres vaisseaux
+
+Les vaisseaux de l'IA prévoient les croisements quelques secondes à l'avance et passent au-dessus, au-dessous ou à côté. Le plus petit s'écarte, et l'IA cède toujours le passage au joueur. En combat, ils gardent leurs distances selon la taille des deux coques. Code : `esquive` et `decoller` dans `scripts/partie.gd`.
+
 ### Gros lasers
 
 Garde le clic enfoncé : l'arme se charge et l'anneau du viseur se remplit. Une fois pleine, elle tient un gros rayon qui suit ton viseur, puis refroidit. Lâcher le clic annule la charge ou coupe le rayon.
@@ -771,6 +784,7 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `tourelle.gd`, `projectiles.gd` | visée et tirs |
 | `physique.gd` | les calculs communs à tout ce qui bouge |
 | `factions.gd`, `patrouilles.gd` | relations, engagement, prix ; territoires, patrouilles et escarmouches |
+| `onde_de_choc.gd` | le front qui repousse tout autour d'un gros vaisseau |
 | `radar.gd`, `radar_sol.gd`, `hud_radar.gd` | radar et verrouillage dans l'espace ; radar et sonar au sol ; écran et cadre de la cible |
 | `hud_vol.gd`, `fiche_vaisseau.gd` | touche à presser, élan et voile des g ; état complet du vaisseau |
 | `rencontre.gd`, `panneau_rencontre.gd` | modes en équipe et coop : salon, manches, vagues, score |

@@ -58,3 +58,16 @@ extends Resource
 ## Les bruits n'y arrivent que par la coque : ils sont plus sourds. Fréquence de coupure, en hertz.
 @export var son_vide := 2300.0
 @export var son_air := 5200.0
+
+@export_group("Onde de choc")
+## Vitesse donnée à un vaisseau de même masse, tout près, moteurs à l'arrêt.
+@export var onde_force := 100.0
+## Vitesse du front de l'onde.
+@export var onde_vitesse := 620.0
+## Secondes de charge, puis de recharge.
+@export var onde_charge := 0.7
+@export var onde_recharge := 16.0
+## Part de la pleine puissance des moteurs au-delà de laquelle elle ne marche plus.
+@export var onde_gaz_max := 0.85
+## Part de force qui reste juste sous cette limite. À l'arrêt : 1.
+@export var onde_en_marche := 0.45

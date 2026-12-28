@@ -85,6 +85,8 @@ static func _essayer(plan: Plan, id: String) -> Dictionary:
 	var f := Plan.module(id)
 	if trop_grosse(plan, id):
 		return {"pose": {}, "retire": -1, "refus": "trop grosse"}
+	if f.masse_min > 0.0 and plan.bilan().masse < f.masse_min:
+		return {"pose": {}, "retire": -1, "refus": "réservé aux gros vaisseaux"}
 	if f.genre == G.FREIN and not Vaisseau.frein_utile(35.7 * f.valeur / plan.bilan().masse, plan.bilan().vitesse * 0.85):
 		return {"pose": {}, "retire": -1, "refus": "trop faible pour lui"}
 	var p := _place(plan, id, Rect2i(), _du_plan(plan))

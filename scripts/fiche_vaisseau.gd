@@ -326,6 +326,8 @@ static func d_un_vaisseau(v: Vaisseau, plan: Plan, commun: bool) -> Dictionary:
 	d.chiffres.append(["Balaie", "%d°" % roundi(v.fiche.radar_secteur)])
 	if v.fiche.furtivite > 0.0:
 		d.chiffres.append(["Furtif", "%d %%" % roundi(v.camouflage * 100.0)])
+	if v.fiche.onde > 0.0:
+		d.chiffres.append(["Onde", ("%d %%" % roundi(v.onde * 100.0)) if v.a_une_onde() else "hors service", teinte(v.onde if v.a_une_onde() else 0.0)])
 	if v.a_des_retrofusees():
 		d.chiffres.append(["Rétros", "%d %%" % roundi(v.retro * 100.0), teinte(v.retro)])
 	d["armes"] = _les_armes(v.fiche.armes, v.chargeurs, v.reserve, func(nom: String, n: int) -> int: return _canons_vivants(v.armature, v.fiche.armes, nom, n))

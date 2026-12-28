@@ -85,7 +85,7 @@ const AIDE_AVENTURE := [
 	["{leurres} / {paillettes}", "leurres contre la chaleur / contre les radars"],
 	["{cibler}", "radar : verrouiller la cible visée, ou la lâcher"],
 	["{radar} / {impulsion}", "écoute silencieuse / impulsion de sonar"],
-	["{furtif} / {drones}", "mode furtif / lancer ou rappeler les drones"],
+	["{furtif} / {drones} / {onde}", "furtif / drones / onde de choc"],
 	["{ping}", "à plusieurs : montrer aux alliés. Maintenu : la roue"],
 	["{regarder} / {monter} / {plonger}", "regarder autour / monter / descendre"],
 	["Vaisseau au sol", "les gaz restent. Reculer : ralentir. {turbo} : turbo"],
