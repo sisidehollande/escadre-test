@@ -678,6 +678,20 @@ func _frapper_batiment(n: int, d: float, i: int, ou: Vector3, dome: bool) -> voi
 	else:
 		b.blesser(d * arme.contre_coque * arme.contre_batiment)
 
+## Une de nos bombes a explosé ici : les autres creusent le même trou et sentent le même souffle.
+func deflagration(p: Vector3, arme: DonneesArme, r: float) -> void:
+	if partage():
+		for q: int in ici():
+			_deflagration.rpc_id(q, p, Reseau._numero_arme(arme), r)
+
+@rpc("any_peer", "reliable")
+func _deflagration(p: Vector3, i: int, r: float) -> void:
+	var de := multiplayer.get_remote_sender_id()
+	var arme: DonneesArme = Reseau._arme_de(de, i)
+	if _voisin_ici() == null or arme == null or not p.is_finite() or not is_finite(r) or absf(r) > arme.cratere + 1.0:
+		return
+	surface.deflagrer(p, arme, r, de)
+
 # ce qui arrive à un missile ou à une bombe en vol, et les leurres
 func missile_change(t: Projectiles.Tir, quoi: int) -> void:
 	if t.n > 0 and partage():
@@ -730,7 +744,7 @@ func _frapper(n: int, d: float, i: int, ou: Vector3) -> void:
 		return
 	Reseau.rendre_hostile(p)
 	m.set_meta("tireur", [p, Reseau.horloge()])
-	d = minf(d, maxf(arme.degats, 1.0) * 60.0) * Reseau.reglages().degats_joueurs * arme.contre_coque
+	d = minf(d, maxf(arme.degats, 1.0) * 60.0) * Reseau.reglages().degats_joueurs * TirsSol.contre(m, arme)
 	if m is Porteur:
 		m.abattre(d, ou)
 	else:
@@ -917,7 +931,7 @@ func _accueillir(p: int) -> void:
 	var casses := range(r._rochers.size()).filter(func(i: int) -> bool: return r._rochers[i].vie <= 0.0)
 	var vus := range(r.gisements.size()).filter(func(i: int) -> bool: return r.gisements[i].vu)
 	_accueil.rpc_id(p, {"hostiles": surface.hostiles.map(_decrire_hostile), "stocks": PackedFloat32Array(r.gisements.map(func(g: Dictionary) -> float: return g.stock)),
-		"vus": vus, "caches": pleins, "rochers": casses, "coffres": _coffres().keys(), "meteo": surface.ecrire_meteo()})
+		"vus": vus, "caches": pleins, "rochers": casses, "coffres": _coffres().keys(), "crateres": surface.relief.crateres, "meteo": surface.ecrire_meteo()})
 
 @rpc("any_peer", "reliable")
 func _demander_accueil() -> void:
@@ -934,6 +948,9 @@ func _accueil(d: Dictionary) -> void:
 	for x in l if l is Array else []:
 		_copier_hostile(x)
 	surface.recompter_les_camps()
+	if d.get("crateres") is PackedFloat32Array:
+		surface.relief.etranger = true
+		surface.relief.refaire_crateres(d.crateres)
 	var stocks: Variant = d.get("stocks")
 	if stocks is PackedFloat32Array and stocks.size() == surface.relief.gisements.size():
 		for i in stocks.size():

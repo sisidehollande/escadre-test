@@ -41,6 +41,11 @@ enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 @export var plombs := 1
 ## Rayon de l'explosion à l'impact. 0 = pas d'explosion.
 @export var zone := 0.0
+## Trou laissé au sol par l'explosion : son rayon. 0 = aucun.
+@export var cratere := 0.0
+## Onde de choc au sol : sa portée, et la vitesse qu'elle donne à un vaisseau moyen tout près. 0 = aucune.
+@export var souffle := 0.0
+@export var poussee := 0.0
 ## Nombre de cibles traversées. Pour un arc : nombre de rebonds.
 @export var perce := 0
 ## Dégâts par seconde du feu laissé sur la cible, pendant 3 secondes.

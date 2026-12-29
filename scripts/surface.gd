@@ -34,7 +34,7 @@ var _astroport: MeshInstance3D
 
 # ennemis au sol (mode Aventure)
 const DOSSIER_HOSTILES := "res://donnees/hostiles/"
-const DELAI_ATTAQUE := Vector2(130, 210)
+const DELAI_ATTAQUE := Vector2(220, 340)
 const PORTEE_PORTEUR := 320.0   ## les canons du vaisseau protègent ce qui est dessous
 var tirs: TirsSol
 var ARME_CHOC := DonneesArme.new() ## « arme » neutre, pour les ennemis percutés
@@ -94,6 +94,7 @@ func _creer_machines() -> void:
 		_creer_camps()
 		_creer_faune()
 		_restaurer()
+		relief.refaire_crateres(Profil.crateres_de(planete)) # après les camps : ils gardent leur place
 		_prochaine_attaque = randf_range(DELAI_ATTAQUE.x, DELAI_ATTAQUE.y)
 	else: # mission du menu : la faune est là aussi
 		_creer_faune()
@@ -190,6 +191,9 @@ func _suivre_balise() -> void:
 
 ## Recopie dans la base ce qui a changé sur le terrain.
 func _synchroniser() -> void:
+	if relief.nouveaux and not relief.etranger and Reseau.sol.suis_maitre(): # le monde d'un autre joueur ne change pas le nôtre
+		relief.nouveaux = false
+		Profil.garder_crateres(planete, relief.crateres)
 	_suivre_balise()
 	for b in batiments:
 		if not b.dossier.is_empty():
@@ -507,7 +511,7 @@ func perdre_porteur() -> void:
 	if en_transit:
 		return
 	en_transit = true
-	var cause := "Tu t'es écrasé sur %s à %d km/h." % [planete.nom, int(porteur.vitesse_choc * CameraTactique.pilotage().kmh)]
+	var cause := "Tu t'es écrasé sur %s à %d km/h." % [planete.nom, int(porteur.vitesse_choc * CameraTactique.pilotage().kmh_sol)]
 	if is_instance_valid(porteur.escadrille):
 		porteur.escadrille.tout_ranger()
 	commandes.rendre_commandes()
@@ -772,8 +776,8 @@ func _creer_camps() -> void:
 
 ## Faune : une seule meute chasse à la fois, et trois bêtes au plus. Ensuite, un répit.
 const BETES_MAX := 3
-const REPIT := 40.0
-const DELAI_MEUTE := 110.0
+const REPIT := 60.0
+const DELAI_MEUTE := 180.0
 var _meute_active := 0
 var _repit := 12.0
 var _numero_meute := 0
@@ -1028,6 +1032,12 @@ func cible_auto(p: Vector3, portee: float, antiaerien := false, sol := true) -> 
 var _domes: Array[Batiment] = []
 var _nb_batis := -1
 
+## Une tourelle dont le sol s'effondre descend avec lui.
+func _asseoir_les_tourelles() -> void:
+	for h in hostiles:
+		if h.fixe():
+			h.position.y = move_toward(h.position.y, relief.hauteur(h.position.x, h.position.z), 0.7)
+
 func _compter_les_domes() -> void:
 	var n := batiments.size() * 1000 + batiments_voisins.size()
 	if n != _nb_batis:
@@ -1087,6 +1097,43 @@ func chute_de_bombe(p: Vector3, vit: Vector3, arme: DonneesArme) -> Vector3:
 		if p.y < relief.hauteur(p.x, p.z) + 1.0:
 			break
 	return p
+
+# ------------------------------------------------------------------ bombes : cratère et souffle
+## Une de nos bombes explose. Tous les joueurs de ce monde gardent le même cratère.
+func exploser(p: Vector3, arme: DonneesArme) -> void:
+	var r := _place_pour_un_cratere(p, arme.cratere) if p.y - relief.hauteur(p.x, p.z) < 26.0 else 0.0
+	deflagrer(p, arme, r, 0)
+	Reseau.sol.deflagration(p, arme, r)
+
+func deflagrer(p: Vector3, arme: DonneesArme, r: float, de: int) -> void:
+	if r != 0.0:
+		relief.creuser(p, r)
+		for i in relief.rochers_pres(p):
+			if relief._rochers[i].vie > 0.0 and Vector2(relief._rochers[i].pos.x - p.x, relief._rochers[i].pos.z - p.z).length() < absf(r) * 1.3 + 8.0:
+				casser_rocher(i)
+	if arme.souffle > 0.0:
+		Souffle.lancer(self, p, arme, de)
+
+## Rayon du trou, réduit s'il gêne. Négatif : on brûle le sol sans le creuser, pour ne pas déterrer un bâtiment ou un gisement.
+func _place_pour_un_cratere(p: Vector3, r: float) -> float:
+	if r <= 0.0 or relief.sur_glace(p) and not trajet.lac_praticable:
+		return 0.0
+	for k: float in [1.0, 0.6]:
+		if _sol_libre(p, r * k * 1.45):
+			return r * k
+	return -r * 0.8
+
+func _sol_libre(p: Vector3, r: float) -> bool:
+	if relief.dans_un_poste(p, r) or _astroport and _plat_loin(p, relief.depart) < 130.0 + r:
+		return false
+	for b: Batiment in batiments + batiments_voisins:
+		if b.vivant and _plat_loin(b._sol, p) < b.rayon + r:
+			return false
+	for l: Array in [[relief.gisements, 30.0], [relief.caches, 26.0], [relief.crevasses, 40.0], [camps, 55.0]]:
+		for x: Dictionary in l[0]:
+			if _plat_loin(x.pos, p) < l[1] + r:
+				return false
+	return true
 
 func sous_un_dome(p: Vector3) -> bool:
 	return _domes.any(func(d: Batiment) -> bool: return is_instance_valid(d) and d.dome_leve() and d.position.distance_to(p) < d.fiche.rayon_effet)
@@ -1645,6 +1692,8 @@ var consignes := ConsignesSol.new(self)
 func _process(delta: float) -> void:
 	super(delta)
 	_compter_les_domes()
+	if not relief.crateres.is_empty():
+		_asseoir_les_tourelles()
 	_surveiller_limite(delta)
 	_tenir_radar(delta)
 	consignes.avancer(delta)
@@ -1715,10 +1764,34 @@ func _ouvrir_cache(m: Machine) -> void:
 
 func _seisme_ailleurs() -> void:
 	for b in batiments:
-		if randf() < 0.12 + 0.38 * (1.0 - relief.exposition(b.position)):
+		if randf() < 0.07 + 0.2 * (1.0 - relief.exposition(b.position)):
 			var p := b.position + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60))
 			p.y = relief.hauteur(p.x, p.z)
 			_chutes.append({"pos": p, "t": -randf_range(2.2, 4.0), "rayon": randf_range(22, 32), "n": null})
+
+## Les pierres qui tombent du ciel s'écrasent sur un dôme levé, et l'usent un peu.
+const USURE_PIERRE := 45.0
+
+func _arretee_en_vol(c: Dictionary) -> bool:
+	if c.t < -0.75:
+		return false
+	var haut: float = 620.0 * maxf(-c.t, 0.0) + 6.0
+	for d in _domes:
+		if not is_instance_valid(d) or not d.dome_leve():
+			continue
+		var r: float = d.fiche.rayon_effet
+		var plat := _plat_loin(d.position, c.pos)
+		if plat >= r or c.pos.y + haut > d.position.y + sqrt(r * r - plat * plat):
+			continue
+		var ou := Vector3(c.pos.x, d.position.y + sqrt(r * r - plat * plat), c.pos.z)
+		d._dome.frapper(ou)
+		d.absorber(USURE_PIERRE, ou)
+		for k in 18:
+			effets.cube(ou, Effets._hasard() * randf_range(20, 80) + Vector3.UP * 25.0, [trajet.roche_2, trajet.sol_3, trajet.roche_3][randi() % 3], randf_range(0.6, 1.5), randf_range(2.0, 5.0))
+		effets.onde(ou, 46.0, Color("b4f7f5"))
+		Sons.jouer_ici("impact", ou, 0.7)
+		return true
+	return false
 
 func _impact_ailleurs(c: Dictionary) -> void:
 	for b in batiments.duplicate():

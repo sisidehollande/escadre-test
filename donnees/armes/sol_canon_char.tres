@@ -21,3 +21,4 @@ epaisseur = 4.2
 couleur = Color(1.0000, 0.6275, 0.5333, 1)
 son = "canon_lourd"
 chargeur = 40
+cratere = 13.0

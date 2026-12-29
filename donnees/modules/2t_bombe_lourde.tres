@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bombe_lourde.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Soute à bombe lourde"
+description = "Trois bombes énormes, une à la fois. Elles rasent une base et soufflent les vaisseaux autour. Au-dessus d'une planète seulement."
+genre = 27
+valeur = 1.0
+masse = 16.0
+prix = 1900
+masse_min = 120.0
+dessin = Array[String](["23333332", "3++22++3", "3+2!!2+3", "322!!223", "322**223", "322**223", "322**223", "322!!223", "3+2!!2+3", "3++22++3", "23333332"])
+hauteurs = Array[String](["11111111", "12222221", "12333321", "12344321", "12344321", "12344321", "12344321", "12344321", "12333321", "12222221", "11111111"])
+arme = ExtResource("2")

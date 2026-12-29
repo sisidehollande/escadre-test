@@ -38,6 +38,19 @@ var gisements: Array[Dictionary] = []
 var _rochers: Array[Dictionary] = []
 var pret := false
 
+# cratères : le sol est vraiment creusé, pour les machines, les tirs et l'image
+const CRATERES_MAX := 600
+const CENDRE := Color("2b211c")
+const TERRE := Color("7a5f4c")
+var crateres := PackedFloat32Array()   ## x, z, rayon à la suite. Un rayon négatif : le sol est brûlé, pas creusé
+var _brule := PackedByteArray()        ## noirci par une explosion, de 0 à 255
+var _avant := {}                       ## case -> [hauteur, champ] d'avant les bombes
+var _a_creuser: Array[Vector3] = []    ## x, z, rayon : attendent la fin des calculs en cours
+var _a_refaire := {}                   ## blocs dont l'image est à recalculer
+var _tout_effacer := false
+var etranger := false                  ## les cratères viennent du monde d'un autre joueur : on ne les garde pas chez soi
+var nouveaux := false                  ## des cratères pas encore notés dans la sauvegarde
+
 func generer(t: DonneesTrajet) -> void:
 	preparer(t)
 	monter()
@@ -701,11 +714,14 @@ func _afficher_maillage() -> void:
 		add_child(n)
 		_horizon = []
 
-func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
+static func _en_maillage(tab: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	return m
+
+func _monter_bloc(num: int, finesse: int, tab: Array) -> void:
 	var n := MeshInstance3D.new()
-	n.mesh = m
+	n.mesh = _en_maillage(tab)
 	n.material_override = matiere
 	if finesse >= 2:
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -784,7 +800,13 @@ func _montrer(num: int, finesse: int) -> void:
 		_fins[num] = true
 
 func _process(delta: float) -> void:
-	if not _progressif or _blocs.is_empty():
+	if _blocs.is_empty():
+		return
+	if not _progressif:
+		_creuser_en_attente()
+		for num: int in _a_refaire:
+			_blocs[num].noeuds[0].mesh = _en_maillage(_tailler(num, 0))
+		_a_refaire.clear()
 		return
 	for k in 3: # quelques blocs par image, pour ne jamais faire saccader
 		_verrou.lock()
@@ -796,11 +818,18 @@ func _process(delta: float) -> void:
 		var b := _blocs[pret_a[0]]
 		if b.noeuds[pret_a[1]] == null:
 			_monter_bloc(pret_a[0], pret_a[1], pret_a[2])
+		elif pret_a[3]: # le sol a changé
+			b.noeuds[pret_a[1]].mesh = _en_maillage(pret_a[2])
 	_taches = _taches.filter(func(t: int) -> bool:
 		if WorkerThreadPool.is_task_completed(t):
 			WorkerThreadPool.wait_for_task_completion(t)
 			return false
 		return true)
+	if not _a_creuser.is_empty() or _tout_effacer: # personne ne doit lire le sol pendant qu'on le creuse
+		if _taches.is_empty():
+			_creuser_en_attente()
+		return
+	_refaire_les_blocs()
 	_tour -= delta
 	if _tour > 0.0:
 		return
@@ -852,10 +881,10 @@ func _choisir_finesses(oeil: Vector3) -> void:
 		_en_cours += 1
 		_taches.append(WorkerThreadPool.add_task(_tailler_en_fond.bind(a[1], a[2])))
 
-func _tailler_en_fond(num: int, finesse: int) -> void:
+func _tailler_en_fond(num: int, finesse: int, refait := false) -> void:
 	var tab := _tailler(num, finesse)
 	_verrou.lock()
-	_prets.append([num, finesse, tab])
+	_prets.append([num, finesse, tab, refait])
 	_blocs[num]["calcul"] = -1
 	_verrou.unlock()
 
@@ -879,6 +908,7 @@ func _tailler(num: int, finesse: int) -> Array:
 	var ind := PackedInt32Array()
 	var neige := [trajet.sol_1, trajet.sol_2, trajet.sol_3]
 	var labours := _couleurs_plaine()
+	var marque := not _brule.is_empty()
 	var c0 := pas / 2 # la case du milieu donne la hauteur de la grosse case
 	for x in range(x0, x1, pas):
 		for z in range(z0, z1, pas):
@@ -896,6 +926,15 @@ func _tailler(num: int, finesse: int) -> Array:
 				var sorte := (_champs[i] - 1) % 7
 				teinte = labours[sorte]
 				genre = Vector2([0.2, 0.2, 0.2, 0.2, 0.0, 0.35, 0.0][sorte], ((_champs[i] - 1) / 7) * PI / 16.0)
+			var noir := _brule[i] / 255.0 if marque else 0.0
+			if noir > 0.0:
+				var terre := trajet.roche_1.lerp(TERRE, 0.6).lerp(CENDRE, 0.4 + (hash(i) % 5) * 0.09) # au fond, la terre retournée ; autour, la cendre
+				var ecart: float = _h[i] - _avant[i][0] if _avant.has(i) else 0.0
+				if ecart > 0.5: # le bourrelet : ce que l'explosion a rejeté
+					terre = trajet.roche_1.lerp(TERRE, 0.7).lightened(0.05 * (hash(i) % 4))
+				teinte = teinte.lerp(terre if absf(ecart) > 0.5 else CENDRE, noir * 0.8)
+				if noir > 0.3:
+					genre = Vector2.ZERO
 			for v in voisins: # le pied des parois est dans l'ombre
 				if v > y:
 					teinte = teinte.darkened(minf((v - y) * 0.012 / pas, 0.16))
@@ -921,6 +960,8 @@ func _tailler(num: int, finesse: int) -> Array:
 					3: a = Vector3(px + cote, y, pz); b = Vector3(px, y, pz)
 				var saut: float = (y - voisins[c]) / pas
 				var roche := trajet.roche_1 if saut <= PAS else (trajet.roche_2 if saut <= PAS * 2.0 else trajet.roche_3)
+				if noir > 0.0:
+					roche = roche.lerp(CENDRE, noir * 0.45)
 				k = som.size()
 				som.append_array([a, b, Vector3(b.x, bas, b.z), Vector3(a.x, bas, a.z)])
 				for j in 4:
@@ -936,6 +977,129 @@ func _tailler(num: int, finesse: int) -> Array:
 	tab[Mesh.ARRAY_TEX_UV] = uvs
 	tab[Mesh.ARRAY_INDEX] = ind
 	return tab
+
+# ------------------------------------------------------------------ cratères
+## Ajoute un cratère. Il se creuse dès que les calculs en cours sont finis, quelques images plus tard.
+func creuser(p: Vector3, rayon: float) -> void:
+	if absf(rayon) < CASE or absf(p.x) > demi.x - 80.0 or absf(p.z) > demi.y - 80.0:
+		return
+	_a_creuser.append(Vector3(p.x, p.z, rayon))
+	for i in range(0, crateres.size(), 3): # une bombe au même endroit ne change rien de plus
+		if signf(crateres[i + 2]) == signf(rayon) and absf(crateres[i + 2]) >= absf(rayon) and Vector2(crateres[i] - p.x, crateres[i + 1] - p.z).length() < absf(rayon) * 0.25:
+			return
+	crateres.append_array([p.x, p.z, rayon])
+	nouveaux = true
+	if crateres.size() > CRATERES_MAX * 3:
+		crateres = crateres.slice(3)
+
+## Remplace tous les cratères par ceux-ci : ceux de la sauvegarde, ou ceux du monde d'un autre joueur.
+func refaire_crateres(l: PackedFloat32Array) -> void:
+	_tout_effacer = not _avant.is_empty()
+	_a_creuser.clear()
+	crateres.clear()
+	for i in range(0, mini(l.size() - l.size() % 3, CRATERES_MAX * 3), 3):
+		if is_finite(l[i]) and is_finite(l[i + 1]) and is_finite(l[i + 2]):
+			creuser(Vector3(l[i], 0, l[i + 1]), clampf(l[i + 2], -160.0, 160.0))
+
+func _creuser_en_attente() -> void:
+	if _tout_effacer:
+		_tout_effacer = false
+		for i: int in _avant:
+			_h[i] = _avant[i][0]
+			_champs[i] = _avant[i][1]
+			_brule[i] = 0
+			_salir(i / nz, i % nz)
+		_avant.clear()
+	var debut := Time.get_ticks_usec()
+	while not _a_creuser.is_empty() and Time.get_ticks_usec() - debut < 6000:
+		var c: Vector3 = _a_creuser.pop_front()
+		_entailler(c.x, c.y, c.z)
+
+func _salir(x: int, z: int) -> void:
+	for d in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]:
+		_a_refaire[clampi((x + d[0]) / BLOC, 0, _blocs.size() / _bz - 1) * _bz + clampi((z + d[1]) / BLOC, 0, _bz - 1)] = true
+
+## Une cuvette, un bourrelet autour, et des traînées de cendre. Tout part du sol d'origine : deux cratères qui se touchent ne creusent pas sans fin.
+func _entailler(px: float, pz: float, rayon: float) -> void:
+	if _brule.is_empty():
+		_brule.resize(nx * nz)
+	var r := absf(rayon) / CASE
+	var fond := clampf(absf(rayon) * 0.36, 4.0, 30.0)
+	var levre := clampf(absf(rayon) * 0.1, 0.0, 7.0)
+	var cx := (px + demi.x) / CASE - 0.5
+	var cz := (pz + demi.y) / CASE - 0.5
+	var loin := ceili(r * 2.1) + 1
+	var graine := hash(Vector2i(int(px), int(pz)))
+	for x in range(maxi(int(cx) - loin, 2), mini(int(cx) + loin + 2, nx - 2)):
+		for z in range(maxi(int(cz) - loin, 2), mini(int(cz) + loin + 2, nz - 2)):
+			var d := Vector2(x - cx, z - cz)
+			var q := d.length() / r
+			var rayons := absf(sin(d.angle() * 4.5 + graine % 7) * 0.6 + sin(d.angle() * 11.0 + graine % 5) * 0.4) # les projections partent en étoile
+			q *= 1.0 + (hash(Vector2i(x, z)) % 100 - 50) * 0.0022
+			var noir := (1.0 - 0.25 * q if q < 1.0 else maxf(0.75 - (q - 1.0) * lerpf(1.7, 0.72, rayons), 0.0)) * (1.0 if rayon > 0.0 else 0.8)
+			if noir <= 0.02:
+				continue
+			var i := x * nz + z
+			if not _avant.has(i):
+				_avant[i] = [_h[i], _champs[i]]
+			var origine: float = _avant[i][0]
+			if rayon > 0.0:
+				if q < 1.0:
+					_h[i] = maxf(minf(_h[i], origine - fond * (1.0 - q * q)), 2.0)
+				elif q < 1.45 and _h[i] >= origine - 0.01:
+					_h[i] = maxf(_h[i], origine + levre * (1.0 - (q - 1.0) / 0.45))
+			if q < 1.4:
+				_champs[i] = 0
+			_brule[i] = maxi(_brule[i], int(noir * 255.0))
+			_salir(x, z)
+	if rayon > 0.0:
+		_revoir_les_pentes(Vector2i(int(cx), int(cz)), ceili(r * 1.5))
+
+## Un bord trop raide arrête les roues : la recherche de chemin le contourne.
+func _revoir_les_pentes(c: Vector2i, r: int) -> void:
+	for x in range((c.x - r) / _maille, (c.x + r) / _maille + 1):
+		for z in range((c.y - r) / _maille, (c.y + r) / _maille + 1):
+			var g := Vector2i(x, z)
+			if not _grille.is_in_boundsv(g):
+				continue
+			var i := (x * _maille + _maille / 2) * nz + z * _maille + _maille / 2
+			if i < nz or i >= _h.size() - nz:
+				continue
+			var p := maxf(absf(_h[i + nz] - _h[i - nz]), absf(_h[i + 1] - _h[i - 1])) * 0.5
+			if p > PENTE_MECHA:
+				_grille_mecha.set_point_solid(g)
+			if p > PENTE_MAX:
+				_grille.set_point_solid(g)
+
+## Recalcule l'image des blocs touchés, celle qu'on voit d'abord. De loin, un cratère ne se voit pas.
+func _refaire_les_blocs() -> void:
+	for num: int in _a_refaire.keys():
+		if _en_cours >= 14:
+			return
+		var b := _blocs[num]
+		if b.get("calcul", -1) != -1:
+			continue
+		_a_refaire.erase(num)
+		for k in 3:
+			if b.noeuds[k] and k != b.montre:
+				b.noeuds[k].queue_free()
+				b.noeuds[k] = null
+		if b.montre >= 0 and b.montre < LOIN and b.noeuds[b.montre]:
+			b["calcul"] = b.montre
+			_en_cours += 1
+			_taches.append(WorkerThreadPool.add_task(_tailler_en_fond.bind(num, b.montre, true)))
+
+## Les cratères les plus proches, pour le décor posé par la carte graphique : x, z, rayon.
+func trous_pres(p: Vector3, n: int) -> PackedVector3Array:
+	var l := []
+	for i in range(0, crateres.size(), 3):
+		var d := Vector2(crateres[i] - p.x, crateres[i + 1] - p.z).length_squared()
+		if d < 1.0e6:
+			l.append([d, Vector3(crateres[i], crateres[i + 1], absf(crateres[i + 2]))])
+	if l.size() > n:
+		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		l.resize(n)
+	return PackedVector3Array(l.map(func(a: Array) -> Vector3: return a[1]))
 
 ## Le paysage au-delà du terrain, en cases de 128 unités. On ne peut pas y aller : il ferme l'horizon.
 const LARGEUR_HORIZON := 34

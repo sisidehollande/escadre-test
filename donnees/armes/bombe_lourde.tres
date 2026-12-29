@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bombe lourde"
+description = "Une seule, énorme. Lâche-la de très haut : son souffle peut t'abattre."
+largage = true
+modele = "res://modeles/arme_grenades.vox"
+degats = 420.0
+contre_batiment = 2.4
+contre_coque = 1.0
+zone = 130.0
+cadence = 6.0
+rafale = 1
+portee = 900.0
+vitesse_projectile = 14.0
+chute = 1.0
+dispersion = 0.0
+longueur = 24.0
+epaisseur = 9.0
+couleur = Color(0.9608, 0.6784, 0.2196, 1)
+son = "largage"
+chargeur = 3
+cratere = 88.0
+souffle = 430.0
+poussee = 190.0

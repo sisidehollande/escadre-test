@@ -3,7 +3,7 @@
 class_name Char
 extends Speeder
 
-const TOURNE := 2.6           ## vitesse de la tourelle, en radians par seconde
+const TOURNE := 1.9           ## vitesse de la tourelle, en radians par seconde
 const GARDE_CHAR := 3.0
 
 var tourelle: Node3D
@@ -13,7 +13,7 @@ var _recul := 0.0             ## secousse du canon, de 0 à 1
 func installer(c: Convoi, f: DonneesMachine, pos: Vector3, angle: float) -> void:
 	super(c, f, pos, angle)
 	garde = GARDE_CHAR
-	force_turbo = 1.3
+	force_turbo = 1.2
 	pas_de_cote = 0.0
 	pilotage_souris = false
 	visee = angle

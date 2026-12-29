@@ -506,6 +506,8 @@ func _repere_de_bombe(d: Control, m: Machine, arme: DonneesArme) -> void:
 	var e := _ecran(a)
 	d.draw_line(e - Vector2(5, 0), e + Vector2(5, 0), c, 1.0)
 	d.draw_line(e - Vector2(0, 5), e + Vector2(0, 5), c, 1.0)
+	if arme.souffle > 0.0 and de.y - a.y < arme.souffle * (1.0 - Souffle.DEBUT_DEGATS): # il sera encore au-dessus quand elle explosera
+		_texte(d, "Trop bas", e + Vector2(-18, 16), Jeu.ENNEMI if fmod(convoi.temps, 0.4) < 0.26 else Jeu.ACCENT)
 	_texte(d, "%.1f s" % (Machine._plat(a - de).length() / maxf(Machine._plat(vit).length(), 1.0)) if Machine._plat(vit).length() > 20.0 else "", e + Vector2(9, 3), c)
 
 ## Cadre et barre de vie des hostiles visibles.

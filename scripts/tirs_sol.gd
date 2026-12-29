@@ -141,6 +141,8 @@ func _souffle(t: Tir) -> void:
 		var d := t.pos.distance_to(centre_de(c)) - rayon_de(c)
 		if d < t.arme.zone and not c in t.deja and not surface.a_couvert(centre_de(c), t.pos, t.camp, t.fantome):
 			_porter(t, c, t.degats * lerpf(0.8, 0.3, clampf(d / t.arme.zone, 0.0, 1.0)), centre_de(c))
+	if not t.fantome and t.camp == 0 and (t.arme.cratere > 0.0 or t.arme.souffle > 0.0):
+		surface.exploser(t.pos, t.arme)
 
 func cibles(camp: int) -> Array:
 	if camp == 0:
@@ -166,6 +168,10 @@ static func rayon_de(c: Node3D) -> float:
 		return c.rayon * 0.6
 	return c.rayon if c is Hostile else (19.0 if c is Mecha else maxf(c.demi_large, 9.0) + 3.0)
 
+## Ce que vaut une arme contre cette machine : son bouclier d'abord, s'il tient.
+static func contre(c: Node3D, arme: DonneesArme) -> float:
+	return arme.contre_bouclier if c is Mecha and c.bouclier > 0.0 else arme.contre_coque
+
 func toucher(c: Node3D, d: float, arme: DonneesArme, ou: Vector3, voulu := true) -> void:
 	if c is Machine and c.jumeau:
 		Reseau.sol.frapper(c, d, arme, ou)
@@ -176,4 +182,4 @@ func toucher(c: Node3D, d: float, arme: DonneesArme, ou: Vector3, voulu := true)
 	elif c is Batiment:
 		c.blesser(d * arme.contre_coque * arme.contre_batiment)
 	else:
-		c.blesser(d * arme.contre_coque, ou)
+		c.blesser(d * contre(c, arme), ou)

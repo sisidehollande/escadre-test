@@ -6,7 +6,7 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 9
+const VERSION := 10
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
 ## Navire et pièces de la version 17 : missiles et leurres.
@@ -14,6 +14,8 @@ const NOUVEAUX_17 := ["o_sagaie"]
 const PIECES_17 := ["2b_missile_chaleur", "2c_missile_infrarouge", "2d_missile_radar", "2e_missile_lourd", "2f_missile_filoguide", "2g_lance_leurres", "2h_lance_paillettes"]
 ## Version 32 : le bombardier, ses soutes à bombes et les armes antiaériennes.
 const NOUVEAUX_32 := ["u_raie"]
+## Version 33 : la bombe lourde, montée sur la Raie.
+const LOURDE := "2t_bombe_lourde"
 const PIECES_32 := ["2r_soute_bombes", "2s_bombe_planante"]
 const FICHIER_LIBRE := "user://partie_libre.json"
 const DOSSIER_RESSOURCES := "res://donnees/ressources/"
@@ -65,6 +67,7 @@ var carburant := 100.0
 var comptoir := "1_port_brumaire"
 var escales := 0
 var graine := 1
+var crateres := {}   ## planète -> [x, z, rayon...] : les trous de bombes (voir relief.gd)
 var epuises := {}    ## astéroïdes déjà vidés -> escale où on les a vidés
 var armes_sol := {}   ## armes au sol achetées (les armes gratuites sont toujours disponibles)
 var equipement := {}  ## machine -> arme montée
@@ -129,6 +132,7 @@ func nouvelle_partie() -> void:
 	escales = 0
 	graine = randi_range(1, 999999)
 	epuises = {}
+	crateres = {}
 	primes = {}
 	armes_sol = {}
 	equipement = {}
@@ -220,7 +224,7 @@ func sauver() -> void:
 		return
 	f.store_string(JSON.stringify({"version": VERSION, "flotte": flotte.map(func(v: Dictionary) -> Dictionary: return {"plan": v.plan.ecrire(), "coque": v.coque, "a_bord": v.a_bord, "organes": v.get("organes", {}), "id": int(v.get("id", 0)), "mere": int(v.get("mere", 0)), "garni": bool(v.get("garni", false)), "munitions": v.get("munitions", {})}),
 		"actif": actif, "astroports": astroports, "credits": _credits, "stock": stock, "mechas": mechas, "cale": cale, "chantier": chantier,
-		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "primes": primes,
+		"oxygene": oxygene, "carburant": carburant, "comptoir": comptoir, "escales": escales, "graine": graine, "epuises": epuises, "crateres": crateres, "primes": primes,
 		"armes_sol": armes_sol, "equipement": equipement, "munitions": munitions, "reglages": reglages, "camps": camps,
 		"colonies": _colonies_ecrites(), "contrats": contrats, "contrats_vus": contrats_vus, "reputation": reputation, "factions": factions, "engagement": engagement, "fouilles": fouilles,
 		"caravane": caravane, "marchand_pris": marchand_pris, "remises": remises, "origine": origine, "amarre": amarre, "au_large": au_large}, "\t"))
@@ -247,6 +251,7 @@ func charger() -> bool:
 	escales = int(d.get("escales", 0))
 	graine = int(d.get("graine", 1))
 	epuises = _entiers(d.get("epuises", {}))
+	crateres = d.get("crateres", {}) if d.get("crateres", {}) is Dictionary else {}
 	primes = d.get("primes", {})
 	armes_sol = d.get("armes_sol", {})
 	equipement = d.get("equipement", {})
@@ -307,6 +312,13 @@ func charger() -> bool:
 		for f in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
 			if f.genre in [DonneesMachine.Genre.CHAR, DonneesMachine.Genre.GIRAVION] and not mechas.has(id_mecha(f)):
 				mechas[id_mecha(f)] = 2
+	if libre and int(d.get("version", 1)) < 10:
+		stock[LOURDE] = maxi(int(stock.get(LOURDE, 0)), 12)
+		for v: Dictionary in flotte:
+			if v.plan.nom == "Raie" and not v.plan.modules.any(func(m: Dictionary) -> bool: return m.id == LOURDE):
+				var e := Garage.essayer(v.plan, LOURDE)
+				if e.refus == "" and e.retire < 0:
+					v.plan.modules.append(e.pose.duplicate())
 	completer_escadres()
 	return true
 
@@ -351,6 +363,17 @@ func _monter_les_retros() -> void:
 				var e := Garage.essayer(v.plan, id)
 				if e.refus == "" and e.retire < 0:
 					v.plan.modules.append(e.pose.duplicate())
+
+func crateres_de(f: DonneesSurface) -> PackedFloat32Array:
+	var l: Variant = crateres.get(planete_id(f), [])
+	return PackedFloat32Array(l) if l is Array else PackedFloat32Array()
+
+## Quand on quitte un monde, ou qu'on sauvegarde : ses cratères sont gardés, arrondis à l'unité.
+func garder_crateres(f: DonneesSurface, l: PackedFloat32Array) -> void:
+	if l.is_empty():
+		crateres.erase(planete_id(f))
+	else:
+		crateres[planete_id(f)] = Array(l).map(func(x: float) -> int: return roundi(x))
 
 func _colonies_ecrites() -> Dictionary:
 	var r := {}

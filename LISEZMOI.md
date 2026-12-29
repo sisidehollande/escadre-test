@@ -461,13 +461,13 @@ Ce sont des pièces de l'atelier : seuls les vaisseaux qui les portent en profit
 Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle continue de produire quand tu es ailleurs.
 
 1. Ramène du **fer** des astéroïdes (18 pour commencer).
-2. Descends sur une planète, onglet **Bâtir** : pose un générateur, puis une foreuse sur un gisement proche.
+2. Descends sur une planète, onglet **Bâtir** : pose un générateur, puis une foreuse sur un gisement.
 3. **B** ouvre la base : échanges avec le vaisseau, choix des recettes, plein d'air et de carburant.
 
 | Bâtiment | Coût | Rôle |
 |---|---|---|
 | Générateur / Centrale | 8 fer / 8 alliage, 4 cristal | courant (10 / 32) |
-| Foreuse | 10 fer | extrait la matière de la planète. Un gisement vide donne encore un filet |
+| Foreuse | 10 fer | extrait la matière de la planète. Elle a son propre moteur : pose-la sur n'importe quel gisement, même loin de la base. Un gisement vide donne encore un filet |
 | Relais | 5 fer | prolonge le courant, révèle les gisements |
 | Abri | 12 fer | recharge et répare |
 | Entrepôt | 14 fer | 150 places. Les méchas y déposent leur minerai |
@@ -491,13 +491,16 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 **Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 80 secondes pour revenir. Sinon, chaque tourelle arrête deux pillards, et les autres volent une partie du stock.
 
 ### Bombarder et se protéger
-- **La Raie** est un bombardier : quatre soutes à bombes, deux râteliers de bombes planantes, des leurres, aucun canon. Les soutes se montent aussi sur tes propres vaisseaux (garage, rayon Armes). Elles ne servent qu'au-dessus d'une planète.
+- **La Raie** est un bombardier : quatre soutes à bombes, deux râteliers de bombes planantes, une bombe lourde, des leurres, aucun canon. Les soutes se montent aussi sur tes propres vaisseaux (garage, rayon Armes). Elles ne servent qu'au-dessus d'une planète.
 - **Bombes :** choisis-les, la vue plonge vers le sol. Les cercles montrent où tombe le tapis ; ils passent au rouge quand un bâtiment est dessous.
+- **Bombe lourde :** une seule par passage, trois à bord. Elle rase une base et souffle tout autour.
+- **Cratères :** chaque bombe creuse vraiment le sol, selon sa taille. Les machines y descendent et en ressortent. Ils restent dans ta sauvegarde, et tous les joueurs d'un même monde voient les mêmes. Sous un bâtiment ou un gisement, le sol noircit sans se creuser.
+- **Souffle :** l'explosion pousse les vaisseaux et les machines proches, et abîme ceux qui sont trop près. Le tien aussi : le repère dit **Trop bas** quand tu seras pris dans ta propre bombe. Un dôme levé en protège.
 - **Bombe planante :** garde un bâtiment ou une tourelle dans le viseur le temps du verrouillage, puis lâche. Elle ne verrouille ni les bêtes, ni les motards, ni les vaisseaux.
 - Les ennemis du jeu n'ont pas de bombes. Ta base ne craint que celles des autres joueurs.
-- **Dôme :** il laisse sortir tes tirs et ceux de tes alliés. Vide, il tombe pour 20 secondes. Sans courant aussi. Les machines, elles, peuvent entrer : garde une tourelle dedans.
+- **Dôme :** il laisse sortir tes tirs et ceux de tes alliés. Vide, il tombe pour 20 secondes. Sans courant aussi. Les machines, elles, peuvent entrer : garde une tourelle dedans. Il arrête aussi les pierres qui tombent du ciel.
 - **Antiaérien :** il vise d'abord les missiles et les bombes, puis les drones et les appareils ennemis. Il ne tire jamais sur un joueur qui ne t'a pas attaqué.
-- Réglages : `rayon_effet`, `bouclier`, `bouclier_regen` et `bouclier_attente` dans `donnees/batiments/b_dome.tres`, `contre_batiment` dans les fiches d'armes.
+- Réglages : `rayon_effet`, `bouclier`, `bouclier_regen` et `bouclier_attente` dans `donnees/batiments/b_dome.tres`, `contre_batiment` dans les fiches d'armes. Cratère et souffle : `cratere`, `souffle` et `poussee` dans celles des bombes.
 
 ### Réglages vidéo et son
 - Menu **Options** (écran titre, ou Échap en jeu), pages **Vidéo**, **Son** et **Touches**.
@@ -533,8 +536,8 @@ Il faut une **rampe** (un speeder) ou une **baie** (un mécha, un char, un girav
 | Libellule, speeder | 150 | très rapide, passe sur les lacs, sonar |
 | Bourdon, speeder | 275 | dépôt mobile : les méchas y vident leur minerai |
 | Cabri, mécha | 225 | éclaireur, sonar |
-| Bélier, mécha | 300 | fore le plus vite |
-| Golem, mécha | 375 | grosse soute, réparations |
+| Bélier, mécha | 300 | fore le plus vite, petit bouclier |
+| Golem, mécha | 375 | grosse soute, réparations, bouclier |
 | Auroch, char | 550 | obusier à plasma, très blindé, lent. Q et D tournent la caisse, la souris tourne la tourelle |
 | Hérisson, antiaérien | 450 | quadritube dont les obus éclatent près de leur cible, missiles à verrouillage rapide |
 | Martinet, giravion | 600 | tient l'air sur place. Espace et Ctrl : monter, descendre. E : turbo. A et W : leurres |
@@ -567,6 +570,8 @@ Un piqué fait gagner de la vitesse, une chandelle en fait perdre. Le vaisseau r
 | B | ouvrir la base |
 
 - **Speeder :** il a de l'élan. Il dérape dans les virages, décolle sur les bosses, et le turbo se recharge quand tu le lâches.
+- **Bouclier de mécha :** plus faible que celui d'un vaisseau. Il arrête les tirs, les morsures et les pierres, pas le froid ni le manque d'air. Il se recharge après cinq secondes sans coup. Réglage : `bouclier` et `bouclier_regen` dans `donnees/machines/`.
+- **Compteurs :** au-dessus d'une planète, tous les véhicules ont la même échelle (`kmh_sol` dans `donnees/pilotage.tres`).
 - **Giravion :** les bêtes ne l'attrapent pas en vol, mais les batteries antiaériennes le visent. Descendu au ras du sol, il se cache derrière le relief.
 - **Camps de bandits :** quatre à six par planète, gardés par des tourelles, des drones et des motards. En raser un rapporte des crédits, de la ferraille, et parfois une arme.
 - **Motards :** ils attaquent de temps en temps. Les canons de ton vaisseau protègent les machines proches de lui, et les machines armées se défendent seules.
@@ -858,6 +863,7 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `machine.gd` | conduite, énergie, suspension et capacités des machines |
 | `speeder.gd` | speeders en lévitation |
 | `char.gd`, `giravion.gd` | chars à tourelle, giravions (réglages de vol en haut du fichier) |
+| `souffle.gd` | onde de choc des bombes au sol ; les cratères sont dans `relief.gd` |
 | `dome.gd` | la bulle du dôme, son dessin (`shaders/dome.gdshader`) |
 | `balise.gd` | balise lumineuse et icône des bases |
 | `mecha.gd` | marche, sauts, forage, soute et oxygène des méchas |

@@ -18,6 +18,15 @@ uniform int cote = 90;     // plantes par côté de la grille
 
 varying flat vec3 teinte;
 varying float haut;
+uniform vec3 trous[32];    // cratères : x, z, rayon
+uniform int nb_trous = 0;
+
+float hors_des_trous(vec2 p) {
+	for (int i = 0; i < nb_trous; i++) {
+		if (distance(p, trous[i].xy) < trous[i].z * 1.35) { return 0.0; }
+	}
+	return 1.0;
+}
 
 float h2(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -52,6 +61,7 @@ void vertex() {
 	}
 	float loin = length(p - centre.xz) / (ecart * float(cote) * 0.5);
 	taille *= 1.0 - smoothstep(0.72, 0.98, loin);
+	if (taille > 0.0) { taille *= hors_des_trous(p); }
 	float y = floor(texelFetch(hauteurs, ivec2(c.y, c.x), 0).r / marche + 0.5) * marche;
 	float t = a * 6.28;
 	vec3 v = VERTEX;

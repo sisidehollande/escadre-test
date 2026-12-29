@@ -284,6 +284,8 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 	if m is Mecha:
 		nom = "%s  -  %s" % [m.pilote, m.fiche.nom]
 		barres += [["Oxygène", m.energie / m.fiche.energie, Jeu.JOUEUR], ["Saut", m.carburant, Color.WHITE], ["Soute", m.soute / m.fiche.soute, Jeu.ACCENT]]
+		if m.fiche.bouclier > 0.0:
+			barres.append(["Bouclier", m.bouclier / m.fiche.bouclier, Jeu.JOUEUR])
 		var cible: Dictionary = m._cible_devant()
 		if not cible.is_empty() and m.outil == Machine.Outil.FOREUSE:
 			teinte = Jeu.ACCENT if cible.has("filon") else Jeu.JOUEUR
@@ -312,9 +314,10 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 		d.draw_rect(Rect2(c + v, Vector2(4, 1) if v.y == 0 else Vector2(1, 4)), teinte)
 	Jeu.dessiner_choc(d, _choc.part, _choc.t)
 	_outils(d, m)
-	var y := d.size.y - 52.0
-	d.draw_rect(Rect2(6, y, 160, 46), Color(Jeu.FOND, 0.85))
-	d.draw_rect(Rect2(6.5, y + 0.5, 159, 45), m.fiche.couleur.darkened(0.3), false, 1.0)
+	var haut := 46.0 + 13.0 * maxi((barres.size() + 1) / 2 - 2, 0)
+	var y := d.size.y - 6.0 - haut
+	d.draw_rect(Rect2(6, y, 160, haut), Color(Jeu.FOND, 0.85))
+	d.draw_rect(Rect2(6.5, y + 0.5, 159, haut - 1.0), m.fiche.couleur.darkened(0.3), false, 1.0)
 	_texte(d, nom, Vector2(11, y + 10), m.fiche.couleur)
 	for i in barres.size():
 		var o := Vector2(11 + 77 * (i % 2), y + 20 + 13 * (i / 2))
@@ -340,7 +343,7 @@ func _compteur_vol(d: Control, m: Porteur) -> void:
 	var o := Vector2(d.size.x - 118, d.size.y - 63)
 	d.draw_rect(Rect2(o, Vector2(112, 57)), Color(Jeu.FOND, 0.85))
 	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 56)), Jeu.ACCENT if m.turbo_actif else Jeu.BORD, false, 1.0)
-	var v := str(int(m.vel.length() * CameraTactique.pilotage().kmh))
+	var v := str(int(m.vel.length() * CameraTactique.pilotage().kmh_sol))
 	d.draw_string(Jeu.police_titre, o + Vector2(6, 18), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)
 	_texte(d, "km/h", o + Vector2(10 + Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x, 17), Jeu.TEXTE_DOUX)
 	var alt := "%d m" % int(m.hauteur_sol)
@@ -429,7 +432,7 @@ func _compteur(d: Control, m: Speeder) -> void:
 	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 45)), (Jeu.ACCENT if m.turbo_actif else Jeu.BORD), false, 1.0)
 	if m is Giravion: # l'altitude, au-dessus de la vitesse
 		_texte(d, "%d m" % int(maxf(m.hauteur_sol - Giravion.GARDE_POSE, 0.0)), o + Vector2(2, -4), Jeu.JOUEUR if m.en_vol() else Jeu.TEXTE_DOUX)
-	var v := str(int(m.vit.length() * CameraTactique.pilotage().kmh))
+	var v := str(int(m.vit.length() * CameraTactique.pilotage().kmh_sol))
 	var l := Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	d.draw_string(Jeu.police_titre, o + Vector2(62 - l, 20), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)
 	_texte(d, "km/h", o + Vector2(68, 19), Jeu.TEXTE_DOUX)

@@ -270,6 +270,10 @@ func blesser(d: float, ou: Vector3) -> void:
 	if coque <= 0.0:
 		_mourir()
 
+## Une explosion la pousse. Redéfini par ce qui glisse, vole ou marche.
+func bousculer(dv: Vector3) -> void:
+	allure += dv.dot(avant()) * 0.5
+
 func _mourir() -> void:
 	vivant = false
 	route.clear()

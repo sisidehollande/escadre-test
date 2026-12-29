@@ -240,7 +240,7 @@ func _faire_seismes(delta: float) -> void:
 			if m.volant:
 				continue
 			var paroi := 1.0 - relief.exposition(m.position)
-			for i in int(1 + 3.0 * paroi):
+			for i in int(1 + 1.7 * paroi):
 				var p := m.position + m.avant() * randf_range(-20, 150) + Vector3(randf_range(-75, 75), 0, randf_range(-75, 75))
 				p.y = relief.hauteur(p.x, p.z)
 				_chutes.append({"pos": p, "t": -randf_range(2.2, 4.2), "rayon": randf_range(24, 34), "n": null})
@@ -261,9 +261,18 @@ func _faire_seismes(delta: float) -> void:
 		if c.n:
 			c.n.position = c.pos + Vector3.UP * (620.0 * maxf(-c.t, 0.0) + 6.0)
 			c.n.rotate_x(delta * 4.0)
+		if _arretee_en_vol(c):
+			if c.n:
+				c.n.queue_free()
+			_chutes.remove_at(i)
+			continue
 		if c.t >= 0.0:
 			_impact(c)
 			_chutes.remove_at(i)
+
+## Un dôme arrête la pierre avant qu'elle ne touche le sol. Redéfini par surface.gd.
+func _arretee_en_vol(_c: Dictionary) -> bool:
+	return false
 
 func _impact(c: Dictionary) -> void:
 	for k in 26:

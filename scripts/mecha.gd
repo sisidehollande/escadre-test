@@ -97,6 +97,7 @@ func installer(c: Convoi, f: DonneesMachine, pos: Vector3, angle: float) -> void
 	_lampe.light_color = Color("ffe0a0")
 	_lampe.light_energy = 26.0
 	_torse.add_child(_lampe)
+	_monter_bouclier()
 	outil = Outil.FOREUSE
 	position = Vector3(pos.x, c.relief.hauteur(pos.x, pos.z), pos.z)
 	for j in _jambes:
@@ -156,12 +157,91 @@ func _aller_vers(p: Vector3) -> void:
 		route.remove_at(0)
 
 # ------------------------------------------------------------------ à chaque image
+func bousculer(dv: Vector3) -> void:
+	_vit += Vector3(dv.x, 0, dv.z) * 0.7
+	if dv.y > 14.0:
+		_vy = maxf(_vy, dv.y * 0.8)
+		au_sol = false
+
+# ------------------------------------------------------------------ bouclier
+const ATTENTE_BOUCLIER := 5.0  ## secondes sans coup reçu avant qu'il ne se recharge
+var bouclier := 0.0
+var _depuis_coup := 99.0
+var _flash := 0.0
+var _bulle: MeshInstance3D
+var _centre_bulle := 24.0
+var _mat_bulle: ShaderMaterial
+
+func _monter_bouclier() -> void:
+	if fiche.bouclier <= 0.0:
+		return
+	bouclier = fiche.bouclier
+	_bulle = MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 1.0
+	s.height = 2.0
+	s.radial_segments = 20
+	s.rings = 10
+	_bulle.mesh = s
+	var haut := modele.taille.y + 48.0 # jambes comprises
+	_centre_bulle = haut * 0.5
+	_bulle.scale = Vector3(modele.taille.x * 0.5 + 32.0, haut * 0.5 + 10.0, modele.taille.x * 0.5 + 32.0)
+	_bulle.position.y = _centre_bulle
+	_mat_bulle = ShaderMaterial.new()
+	_mat_bulle.shader = preload("res://shaders/bouclier.gdshader")
+	_mat_bulle.set_shader_parameter("couleur", fiche.couleur.lerp(Color("46c8ee"), 0.55))
+	_bulle.material_override = _mat_bulle
+	_bulle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_bulle)
+
+func _tenir_bouclier(delta: float) -> void:
+	if _bulle == null:
+		return
+	_depuis_coup += delta
+	if jumeau == null and vivant and _depuis_coup > ATTENTE_BOUCLIER:
+		if bouclier <= 0.0:
+			_flash = 0.8
+			Sons.jouer_ici("bouclier", position, 0.4)
+		bouclier = minf(bouclier + fiche.bouclier_regen * delta, fiche.bouclier)
+	_flash = maxf(_flash - delta * 2.4, 0.0)
+	var force := maxf(_flash, (0.13 if conduit else 0.32) * bouclier / fiche.bouclier) if vivant else 0.0 # au repos, on le devine à peine
+	_bulle.visible = force > 0.01
+	_mat_bulle.set_shader_parameter("force", force)
+
+func _eclairer_bouclier(ou: Vector3) -> void:
+	_flash = 1.0
+	_depuis_coup = 0.0
+	var d := ou - (position + Vector3.UP * _centre_bulle)
+	if d.length() > 1.0:
+		_mat_bulle.set_shader_parameter("impact", d.rotated(Vector3.UP, -rotation.y))
+
+## Tirs, morsures, pierres et chocs passent d'abord par le bouclier. Le froid et le manque d'air, non (voir « _souffrir »).
+func blesser(d: float, ou: Vector3) -> void:
+	if jumeau or not vivant or bouclier <= 0.0:
+		_depuis_coup = 0.0
+		super(d, ou)
+		return
+	_eclairer_bouclier(ou)
+	bouclier -= d
+	if bouclier > 0.0:
+		return
+	d = -bouclier
+	bouclier = 0.0
+	Sons.jouer_ici("bouclier_perdu", position, 0.6)
+	convoi.effets.onde(position + Vector3.UP * 24.0, 34.0, Color("b4f7f5"))
+	if d > 0.5:
+		super(d, ou)
+
+func _souffrir(d: float, ou: Vector3) -> void:
+	super.blesser(d, ou)
+
 func etat_partage() -> Jumeau.Etat:
 	var e := super()
 	e.vel = _vit + (Vector3.UP * _vy if not au_sol else Vector3.ZERO)
 	if not conduit and (arme_sol == null or not is_instance_valid(arme_sol.cible)):
 		e.tir = Vector3(-sin(visee), 0, -cos(visee))
 	e.bouclier = clampf(soute / fiche.soute, 0.0, 1.0)
+	e.poussee = bouclier / fiche.bouclier if fiche.bouclier > 0.0 else 0.0
 	if not au_sol:
 		e.drapeaux |= Jumeau.Drapeau.TURBO
 	if fore:
@@ -180,6 +260,12 @@ func _suivre_de_loin(delta: float) -> void:
 	visee_haut = asin(clampf(e.tir.normalized().y, -1.0, 1.0))
 	fore = e.drapeaux & Jumeau.Drapeau.FORE != 0
 	soute = e.bouclier * fiche.soute
+	if _bulle:
+		var reste := clampf(e.poussee, 0.0, 1.0) * fiche.bouclier
+		if reste < bouclier - 0.5:
+			_eclairer_bouclier(position + Vector3.UP * 24.0 + avant() * 20.0)
+		bouclier = reste
+		_tenir_bouclier(delta)
 	if fore:
 		_recul_bras = minf(_recul_bras + delta * 5.0, 1.0)
 		if _foret:
@@ -222,6 +308,7 @@ func _process(delta: float) -> void:
 		veut = Vector3.ZERO
 	_deplacer(veut, delta)
 	_respirer(delta)
+	_tenir_bouclier(delta)
 	_reparer_autour(delta)
 	_animer(delta)
 	_ramasser(delta)
@@ -374,7 +461,7 @@ func _deplacer(veut: Vector3, delta: float) -> void:
 				convoi.camera.secouer(2.5, position)
 				Sons.jouer_ici("impact", position, 0.6)
 			if _vy < -78.0:
-				blesser((-_vy - 78.0) * 0.6, position)
+				_souffrir((-_vy - 78.0) * 0.6, position)
 				convoi.parler(self, "mecha_chute")
 			_vy = 0.0
 	elif position.y - sol > 10.0: # il marche dans le vide
@@ -539,9 +626,9 @@ func _respirer(delta: float) -> void:
 			_attente = 0.0
 	if energie <= 0.0:
 		convoi.parler(self, "mecha_asphyxie", {}, 12.0)
-		blesser(4.0 * delta, position + Vector3.UP * 30.0)
+		_souffrir(4.0 * delta, position + Vector3.UP * 30.0)
 	if convoi.blizzard > 0.3 and exposition > 0.6:
-		blesser((exposition - 0.6) / 0.4 * convoi.trajet.degats_blizzard * 0.7 * convoi.blizzard * delta, position + Vector3(randf_range(-9, 9), randf_range(20, 44), randf_range(-9, 9)))
+		_souffrir((exposition - 0.6) / 0.4 * convoi.trajet.degats_blizzard * 0.7 * convoi.blizzard * delta, position + Vector3(randf_range(-9, 9), randf_range(20, 44), randf_range(-9, 9)))
 
 # ------------------------------------------------------------------ jambes et torse
 func _animer(delta: float) -> void:
@@ -615,6 +702,8 @@ func _plier(j: Dictionary, a: Vector3, b: Vector3) -> void:
 		s[0].transform = Transform3D(Basis(y_axe.cross(z_axe), y_axe, z_axe), (s[1] + s[2]) * 0.5)
 
 func _mourir() -> void:
+	if _bulle:
+		_bulle.visible = false
 	vivant = false
 	if not _en_main.is_empty():
 		_en_main.noeud.queue_free()

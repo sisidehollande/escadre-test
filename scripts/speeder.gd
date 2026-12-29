@@ -133,6 +133,13 @@ func _rouler(delta: float) -> void:
 
 var urgence := false
 
+func bousculer(dv: Vector3) -> void:
+	vit += Vector3(dv.x, 0, dv.z)
+	if dv.y > 12.0:
+		vy = maxf(vy, dv.y)
+		en_lair = true
+	_roulis += clampf(dv.dot(Vector3(cos(cap), 0, -sin(cap))) * -0.008, -0.7, 0.7)
+
 ## Arrêt d'urgence : il plante ses ancres.
 func freiner_d_urgence() -> bool:
 	if not vivant or not conduit or vit.length() < 50.0:

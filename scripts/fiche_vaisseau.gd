@@ -265,8 +265,8 @@ func _colonne_charge() -> void:
 			y += PAS
 
 # ------------------------------------------------------------------ relevés
-static func _kmh(v: float) -> String:
-	return "%d km/h" % roundi(v * CameraTactique.pilotage().kmh)
+static func _kmh(v: float, sol := false) -> String:
+	return "%d km/h" % roundi(v * (CameraTactique.pilotage().kmh_sol if sol else CameraTactique.pilotage().kmh))
 
 static func _g(a: float) -> String:
 	return ("%.1f g" % (a / Physique.reglages().g)).replace(".", ",")
@@ -348,7 +348,7 @@ static func d_un_porteur(p: Porteur, plan: Plan) -> Dictionary:
 		["Carburant", "%d/%d" % [Profil.carburant, b.carburant], Profil.carburant / b.carburant, Jeu.ACCENT], ["Oxygène", "%d/%d" % [Profil.oxygene, b.oxygene], Profil.oxygene / b.oxygene, Color("b4f7f5")],
 		["Turbo", "%d %%" % roundi(p.turbo * 100.0), p.turbo, Jeu.JOUEUR]]
 	var pousse := p.armature.poussee()
-	d["chiffres"] = [["Vitesse", _kmh(p.vitesse_air * sqrt(pousse)), Jeu.ENNEMI if pousse < 0.98 else Jeu.TEXTE], ["Poussée", _g(p.poussee_air * pousse * charge), Jeu.ENNEMI if pousse < 0.98 else Jeu.TEXTE],
+	d["chiffres"] = [["Vitesse", _kmh(p.vitesse_air * sqrt(pousse), true), Jeu.ENNEMI if pousse < 0.98 else Jeu.TEXTE], ["Poussée", _g(p.poussee_air * pousse * charge), Jeu.ENNEMI if pousse < 0.98 else Jeu.TEXTE],
 		["Virage", "%d °/s" % roundi(rad_to_deg(p.virage_air) * p.armature.agilite())], ["Frein", _g(p.frein_retro * charge * Physique.reglages().retro_dans_l_air) if p.a_des_retrofusees() else "aérofreins"],
 		["Masse", "%d t" % roundi(masse)], ["Cargaison", "+%d t" % roundi(masse / charge - masse)],
 		["Pesanteur", _g(Physique.pesanteur(p.convoi.trajet))], ["Air", "x%s" % str(snappedf(p.convoi.trajet.densite_air, 0.01)).replace(".", ",")]]
@@ -372,12 +372,14 @@ static func d_une_machine(m: Machine) -> Dictionary:
 	var part := m.coque / m.fiche.coque
 	var d := {"nom": m.fiche.nom, "classe": m.fiche.ia, "armature": null, "modele": m.modele, "a_bord": [], "texte": m.fiche.description}
 	d["barres"] = [["Coque", "%d/%d" % [maxi(ceili(m.coque), 0), m.fiche.coque], part, teinte(part)], ["Énergie, oxygène", "%d %%" % roundi(100.0 * m.energie / m.fiche.energie), m.energie / m.fiche.energie, Jeu.JOUEUR]]
+	if m is Mecha and m.fiche.bouclier > 0.0:
+		d.barres.append(["Bouclier", "%d/%d" % [m.bouclier, m.fiche.bouclier], m.bouclier / m.fiche.bouclier, Jeu.JOUEUR])
 	if m is Mecha:
 		d.barres.append(["Propulseurs", "%d %%" % roundi(m.carburant * 100.0), m.carburant, Color.WHITE])
 		d["soute"] = {"places": int(m.fiche.soute), "charge": roundi(m.soute), "lignes": [["Minerai", Jeu.ACCENT, roundi(m.soute)]] if m.soute >= 0.5 else []}
 	if m is Speeder:
 		d.barres.append(["Turbo", "%d %%" % roundi(m.turbo * 100.0), m.turbo, Jeu.ACCENT])
-	d["chiffres"] = [["Vitesse", _kmh(m.fiche.vitesse)], ["Masse", "%d t" % roundi(m.fiche.masse)], ["Pesanteur", _g(Physique.pesanteur(m.convoi.trajet))], ["Tenue", "x%s" % str(snappedf(1.0 / maxf(m.fiche.fragilite, 0.1), 0.1)).replace(".", ",")]]
+	d["chiffres"] = [["Vitesse", _kmh(m.fiche.vitesse, true)], ["Masse", "%d t" % roundi(m.fiche.masse)], ["Pesanteur", _g(Physique.pesanteur(m.convoi.trajet))], ["Tenue", "x%s" % str(snappedf(1.0 / maxf(m.fiche.fragilite, 0.1), 0.1)).replace(".", ",")]]
 	d.chiffres.append(["Sonar", str(roundi(m.fiche.sonar / 10.0))])
 	d["armes"] = _les_armes(m.arsenal.map(func(a: ArmeSol) -> DonneesArme: return a.arme), m.chargeurs, null, func(_nom: String, n: int) -> int: return n)
 	return d

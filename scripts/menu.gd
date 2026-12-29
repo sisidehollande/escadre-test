@@ -92,7 +92,7 @@ const AIDE_AVENTURE := [
 	["{parler} / {echanger}", "à plusieurs : écrire / échanger, vendre"],
 	["{regarder} / {monter} / {plonger}", "regarder autour / monter / descendre"],
 	["Vaisseau au sol", "les gaz restent. Reculer : ralentir. {turbo} : turbo"],
-	["Bombes, au sol", "les cercles montrent où elles tombent"],
+	["Bombes, au sol", "les cercles montrent où elles tombent. Trop bas, tu prends le souffle"],
 	["{fiche} / {reparer}", "état du vaisseau / réparer, éteindre le feu"],
 	["Au sol : {accoster}, {base}", "parler aux habitants, gérer ta base"],
 	["Faille brillante", "vise-la : trois fois plus. Passe lentement sur les blocs"],

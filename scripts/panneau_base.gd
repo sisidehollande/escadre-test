@@ -2,7 +2,7 @@
 class_name PanneauBase
 extends Control
 
-const ROLES := ["Générateur", "Foreuse", "Relais", "Abri", "Plateforme", "Entrepôt", "Raffinerie", "Garage", "Tourelle"]
+const ROLES := ["Générateur", "Foreuse", "Relais", "Abri", "Plateforme", "Entrepôt", "Raffinerie", "Garage", "Tourelle", "Dôme", "Antiaérien"]
 
 var surface: Surface
 var _gauche: VBoxContainer

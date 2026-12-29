@@ -310,6 +310,18 @@ func blesser(d: float, ou: Vector3) -> void:
 	if conduit:
 		convoi.camera.secouer(6.0, position)
 
+## Le souffle d'une bombe : il dérive, se couche et pique du nez, puis reprend sa route.
+func bousculer(dv: Vector3) -> void:
+	if conduit and not en_panne():
+		_souffle += dv * 1.8 # l'air le retient aussitôt : il n'en garde qu'une part
+	else:
+		vel += dv
+	var cote := dv.dot(Vector3(cos(cap), 0, -sin(cap)))
+	_roulis -= clampf(cote * 0.009, -1.0, 1.0)
+	if conduit:
+		pique = clampf(pique + clampf(dv.y * 0.003, -0.35, 0.35), -1.45, 1.45)
+		cap = wrapf(cap - clampf(cote * 0.002, -0.3, 0.3), -PI, PI)
+
 ## Le tir d'un autre joueur : lui peut l'achever.
 func abattre(d: float, ou: Vector3) -> void:
 	if not vivant or not pilote:

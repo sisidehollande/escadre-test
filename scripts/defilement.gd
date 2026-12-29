@@ -16,7 +16,21 @@ const COTE := 104
 var _pousses := ShaderMaterial.new()
 var _cultures: MultiMeshInstance3D
 
+var _relief: Relief
+var _t_trous := 0.0
+
+## Ni cailloux ni plantes dans un cratère.
+func _voir_les_trous(oeil: Vector3) -> void:
+	var l := _relief.trous_pres(oeil, 32)
+	var n := l.size()
+	l.resize(32)
+	for m in [_sol, _pousses]:
+		if m.shader:
+			m.set_shader_parameter("trous", l)
+			m.set_shader_parameter("nb_trous", n)
+
 func installer(r: Relief) -> void:
+	_relief = r
 	var haut := ImageTexture.create_from_image(Image.create_from_data(r.nz, r.nx, false, Image.FORMAT_RF, r._h.to_byte_array()))
 	_sol.shader = preload("res://shaders/cailloux.gdshader")
 	_sol.set_shader_parameter("hauteurs", haut)
@@ -112,6 +126,10 @@ func suivre(oeil: Vector3, vit: Vector3, actif: bool, delta: float, haut := 0.0,
 		_pousses.set_shader_parameter("passant", passant if passant != Vector3.INF else Vector3.ONE * 99999.0)
 		_pousses.set_shader_parameter("souffle", clampf(vent.length() / 110.0, 0.06, 1.0))
 		_pousses.set_shader_parameter("sens_vent", Vector2(vent.x, vent.z).normalized())
+	_t_trous -= delta
+	if _t_trous <= 0.0:
+		_t_trous = 0.3
+		_voir_les_trous(oeil)
 	_vit = _vit.lerp(vit, 1.0 - exp(-7.0 * delta))
 	var v := _vit.length()
 	_cailloux.visible = actif

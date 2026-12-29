@@ -12,8 +12,8 @@ static func _texte(d: Control, t: String, p: Vector2, c: Color) -> void:
 static func _large(t: String) -> float:
 	return Jeu.police_texte.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 
-static func _km(v: float) -> String:
-	return "%d km/h" % roundi(v * CameraTactique.pilotage().kmh)
+static func _km(v: float, r: Radar) -> String:
+	return "%d km/h" % roundi(v * (CameraTactique.pilotage().kmh_sol if r is RadarSol else CameraTactique.pilotage().kmh))
 
 ## « regard » : direction du haut de l'écran. « reperes » : points amis ou neutres, [position, couleur, taille].
 static func ecran(d: Control, r: Radar, c: Vector2, rayon: float, regard: float, reperes: Array, temps: float) -> void:
@@ -152,8 +152,8 @@ static func marques(d: Control, cam: Camera3D, r: Radar, avance: Vector3, portee
 	var approche := (Autodirecteur.vitesse_de(r.hote) - Autodirecteur.vitesse_de(v)).dot(vers.normalized())
 	var x := o.x + l + 5
 	var bon := portee <= 0.0 or r.hote.position.distance_to(avance if avance != Vector3.INF else p) < portee # le tir ira jusque-là
-	var lignes := [[r.nom_de(v), Color.WHITE], ["%d   %s" % [int(vers.length() / 10.0), _km(Autodirecteur.vitesse_de(v).length()) if bon else "Trop loin"], c if bon else Jeu.TEXTE_DOUX],
-		[("%s %s" % ["Approche", _km(absf(approche))]) if approche > 6.0 else (("%s %s" % ["Éloigne", _km(absf(approche))]) if approche < -6.0 else "Même allure"), Jeu.TEXTE_DOUX]]
+	var lignes := [[r.nom_de(v), Color.WHITE], ["%d   %s" % [int(vers.length() / 10.0), _km(Autodirecteur.vitesse_de(v).length(), r) if bon else "Trop loin"], c if bon else Jeu.TEXTE_DOUX],
+		[("%s %s" % ["Approche", _km(absf(approche), r)]) if approche > 6.0 else (("%s %s" % ["Éloigne", _km(absf(approche), r)]) if approche < -6.0 else "Même allure"), Jeu.TEXTE_DOUX]]
 	if x + 78.0 > d.size.x or o.y < 90.0 and x + 78.0 > d.size.x - 180.0: # pas sous l'écran radar
 		x = o.x - l - 82
 	d.draw_rect(Rect2(x - 3, o.y - 15, maxf(maxf(_large(lignes[0][0]), _large(lignes[1][0])), _large(lignes[2][0])) + 6, 32), Color(Jeu.FOND, 0.7))

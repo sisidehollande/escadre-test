@@ -24,3 +24,6 @@ epaisseur = 3.4
 couleur = Color(1.0000, 0.6275, 0.5333, 1)
 son = "largage"
 chargeur = 6
+cratere = 46.0
+souffle = 200.0
+poussee = 90.0

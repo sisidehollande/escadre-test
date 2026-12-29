@@ -48,6 +48,9 @@ enum Capacite { AUCUNE, SONAR, TRANSFERT, ATELIER }
 @export var minage := 4.0
 ## Minerai transportable.
 @export var soute := 60.0
+## Bouclier autour du mécha, comme ceux des vaisseaux mais plus faible. 0 = aucun. Puis ce qu'il regagne par seconde.
+@export var bouclier := 0.0
+@export var bouclier_regen := 7.0
 ## Force des propulseurs dorsaux.
 @export var propulseurs := 1.0
 

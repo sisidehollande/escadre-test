@@ -5,11 +5,11 @@
 [resource]
 script = ExtResource("1_b81yu")
 nom = "Foreuse"
-description = "Extrait le minerai d'un gisement et le change en ferraille."
+description = "Extrait le minerai d'un gisement. Elle a son propre moteur : pose-la n'importe où, même loin de ta base."
 role = 1
 modele = "res://modeles/foreuse.vox"
 cout = 35
-energie = -4
+energie = 0
 rayon_reseau = 60.0
 production = 48.0
 materiaux = {"1_fer": 10}

@@ -26,3 +26,5 @@ montage = Vector3(-1.05, 0.85, 0)
 emplacements = 4
 masse = 14.0
 sonar = 650.0
+bouclier = 110.0
+bouclier_regen = 8.0

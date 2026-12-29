@@ -256,7 +256,7 @@ def raie():
     d.paire("02_moteur_comete", 24, 35, 6); d.paire("02_moteur_comete", 37, 42, 6)
     d.paire("2r_soute_bombes", 37, 15, 6); d.paire("2r_soute_bombes", 25, 24, 6); d.paire("2s_bombe_planante", 38, 24, 4)
     d.paire("2g_lance_leurres", 19, 29, 4); d.paire("2h_lance_paillettes", 32, 22, 4)
-    d.module("11_bouclier", 41, 32); d.paire("12_reservoir", 32, 28, 4); d.module("13_oxygene", 41, 37)
+    d.module("2t_bombe_lourde", 40, 31); d.module("11_bouclier", 41, 43); d.paire("12_reservoir", 32, 28, 4); d.module("13_oxygene", 34, 37)
     d.finir("u_raie", "Raie")
 
 # ------------------------------------------------------------------ escadre de bord (version 20) : les petits vaisseaux que les géants emportent

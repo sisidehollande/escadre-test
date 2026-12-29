@@ -68,7 +68,9 @@ extends Resource
 @export var vent_tenue := 0.55
 
 @export_group("Impression de vitesse")
-## Km/h affichés pour une unité par seconde. Le même pour tous les véhicules : même chiffre, même vitesse à l'écran.
+## Km/h affichés pour une unité par seconde. Dans l'espace.
 @export var kmh := 1.6
+## La même chose au-dessus d'une planète, pour les vaisseaux comme pour les machines : 100 km/h, c'est 100 unités par seconde.
+@export var kmh_sol := 1.0
 ## Vitesse, en unités par seconde, où les effets sont au maximum.
 @export var vitesse_pleine := 440.0
