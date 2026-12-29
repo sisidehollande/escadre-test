@@ -27,7 +27,7 @@ static func du_plan(plan: Plan, etat := {}) -> Chargeurs:
 	var c := Chargeurs.new()
 	for m in plan.modules:
 		var f := Plan.module(m.id)
-		if f.genre == DonneesModule.Genre.CANON:
+		if f.genre in [DonneesModule.Genre.CANON, DonneesModule.Genre.BOMBES]:
 			c.ajouter(f.arme)
 	var b := plan.bilan()
 	for l in [["leurres", b.leurres], ["paillettes", b.paillettes]]:

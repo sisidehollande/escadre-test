@@ -303,6 +303,8 @@ func numero_de(m: Machine) -> int:
 	return 0
 
 func _decrire(m: Machine) -> Dictionary:
+	for x in m.arsenal: # les autres connaissent l'arme avant le premier tir
+		Reseau._numero_arme(x.arme)
 	if m is Porteur:
 		return {"plan": var_to_bytes(Profil.plan_sol.ecrire()).compress(FileAccess.COMPRESSION_DEFLATE)}
 	return {"machine": Profil.id_mecha(m.get_meta("fiche")), "armes": m.arsenal.map(func(x: ArmeSol) -> int: return Reseau._numero_arme(x.arme))}
@@ -414,8 +416,14 @@ func _regler_horloge(v: Voisin, t: float) -> void:
 
 # ------------------------------------------------------------------ bâtiments
 func _decrire_batiment(b: Batiment) -> Dictionary:
-	return {"id": b.fiche.resource_path.get_file().get_basename(), "pos": b._sol, "angle": b.rotation.y, "vie": b.coque / b.fiche.coque, "courant": b.alimente,
+	if b.fiche.arme:
+		Reseau._numero_arme(b.fiche.arme)
+	return {"id": b.fiche.resource_path.get_file().get_basename(), "pos": b._sol, "angle": b.rotation.y, "vie": b.coque / b.fiche.coque, "dome": _part_du_dome(b), "courant": b.alimente,
 		"g": surface.relief.gisements.find(b.gisement) if not b.gisement.is_empty() else -1, "neuf": not b.en_service()}
+
+## Ce qui reste du bouclier d'un dôme, de 0 (tombé) à 1.
+static func _part_du_dome(b: Batiment) -> float:
+	return b.bouclier / b.fiche.bouclier if b.dome_leve() else 0.0
 
 func _suivre_batiments(a: Array) -> void:
 	var vus := {}
@@ -427,7 +435,7 @@ func _suivre_batiments(a: Array) -> void:
 		if n == 0:
 			n = _suivant
 			_suivant = _suivant % 60000 + 1
-			_nos_batiments[n] = [b, b.coque / b.fiche.coque, b.alimente]
+			_nos_batiments[n] = [b, b.coque / b.fiche.coque, b.alimente, _part_du_dome(b)]
 			for p: int in a:
 				_batiment_ne.rpc_id(p, n, _decrire_batiment(b))
 		vus[n] = true
@@ -442,10 +450,12 @@ func _suivre_batiments(a: Array) -> void:
 	for n: int in _nos_batiments:
 		var x: Array = _nos_batiments[n]
 		var vie: float = x[0].coque / x[0].fiche.coque
-		if absf(vie - x[1]) > 0.01 or x[0].alimente != x[2]:
+		var dome := _part_du_dome(x[0])
+		if absf(vie - x[1]) > 0.01 or x[0].alimente != x[2] or absf(dome - x[3]) > 0.02 or (dome > 0.0) != (x[3] > 0.0):
 			x[1] = vie
 			x[2] = x[0].alimente
-			l.append([n, vie, x[2]])
+			x[3] = dome
+			l.append([n, vie, x[2], dome])
 	if not l.is_empty():
 		for p: int in a:
 			_batiments_changes.rpc_id(p, l)
@@ -472,10 +482,11 @@ func _batiments_changes(l: Array) -> void:
 	if v == null:
 		return
 	for x in l:
-		if x is Array and x.size() == 3 and v.batiments.has(x[0]):
+		if x is Array and x.size() == 4 and v.batiments.has(x[0]) and is_finite(float(x[3])):
 			var b: Batiment = v.batiments[x[0]]
 			b.coque = clampf(float(x[1]), 0.01, 1.0) * b.fiche.coque
 			b.alimente = bool(x[2])
+			b.recevoir_dome(float(x[3]))
 
 # ------------------------------------------------------------------ ennemis
 func _decrire_hostile(h: Hostile) -> Array:
@@ -627,6 +638,79 @@ func attaquable(m: Machine) -> bool:
 	var e := m.jumeau.dernier()
 	return e != null and e.drapeaux & Jumeau.Drapeau.INTOUCHABLE == 0 and surface.poste_habite(m.position) == null
 
+## Peut-on abîmer cette base ? Celle d'un allié, jamais.
+func attaquable_bati(b: Batiment) -> bool:
+	return b.voisin != 0 and b.en_service() and Reseau.reglages().pvp and not Reseau.allie(b.voisin) and Reseau.joueurs.has(b.voisin)
+
+var _reproche := -99.0
+
+## Un de nos tirs touche le bâtiment ou le dôme d'un autre joueur. Une balle perdue de nos défenses ne compte pas : il faut l'avoir voulu,
+## ou être déjà en guerre avec lui.
+func frapper_batiment(b: Batiment, d: float, arme: DonneesArme, ou: Vector3, dome: bool, voulu: bool) -> void:
+	if d <= 0.0 or not attaquable_bati(b) or not voulu and not surface.joueur_hostile(b.voisin):
+		return
+	Reseau.rendre_hostile(b.voisin)
+	surface.touche_confirmee = 0.18
+	if not dome:
+		b._eclat = 0.6
+		surface.effets.etincelles(ou, Color("f5ad38"), 5, 50.0)
+	_frapper_batiment.rpc_id(b.voisin, b.n_voisin, d, Reseau._numero_arme(arme), ou, dome)
+
+@rpc("any_peer", "reliable")
+func _frapper_batiment(n: int, d: float, i: int, ou: Vector3, dome: bool) -> void:
+	var p := multiplayer.get_remote_sender_id()
+	var arme: DonneesArme = Reseau._arme_de(p, i)
+	if _voisin_ici() == null or arme == null or not Reseau.reglages().pvp or Reseau.allie(p) or not _nos_batiments.has(n) or not is_finite(d) or d <= 0.0 or not ou.is_finite():
+		return
+	var b: Variant = _nos_batiments[n][0]
+	if not is_instance_valid(b) or not b.en_service():
+		return
+	Reseau.rendre_hostile(p)
+	if Reseau.horloge() > _reproche:
+		_reproche = Reseau.horloge() + 20.0
+		Reseau.nouvelle.emit("%s attaque ta base !" % Reseau.pseudo_de(p), Jeu.ENNEMI)
+		Sons.jouer("alerte", 0.6)
+	d = minf(d, maxf(arme.degats, 1.0) * maxf(arme.contre_bouclier, 1.0) * 60.0)
+	if dome:
+		if b._dome:
+			b._dome.frapper(ou)
+			b.absorber(d, ou)
+	else:
+		b.blesser(d * arme.contre_coque * arme.contre_batiment)
+
+# ce qui arrive à un missile ou à une bombe en vol, et les leurres
+func missile_change(t: Projectiles.Tir, quoi: int) -> void:
+	if t.n > 0 and partage():
+		for p: int in ici():
+			_missile.rpc_id(p, t.fantome if t.fantome else moi(), t.n, quoi)
+
+@rpc("any_peer", "reliable")
+func _missile(tireur: int, n: int, quoi: int) -> void:
+	if _voisin_ici() == null or surface.tirs == null:
+		return
+	var de := multiplayer.get_remote_sender_id()
+	for t in surface.tirs.tirs:
+		if t.n != n or t.camp != 0 or t.fantome != (0 if tireur == moi() else tireur):
+			continue
+		if quoi == Reseau.Missile.ABATTU:
+			surface.tirs.abattre(t)
+		elif de == tireur: # perdu, ou trompé : c'est lui qui en décide
+			surface.tirs.perdre(t)
+
+func leurres_partis(m: Machine, genre: int) -> void:
+	if partage() and numero_de(m) > 0:
+		for p: int in ici():
+			_leurres.rpc_id(p, numero_de(m), genre)
+
+@rpc("any_peer", "reliable")
+func _leurres(n: int, genre: int) -> void:
+	var v := _voisin_ici()
+	if v == null or not genre in [0, 1] or not v.machines.has(n) or surface.tirs == null or surface.tirs.leurres.actifs.size() > 200:
+		return
+	var m: Variant = v.machines[n].machine
+	if is_instance_valid(m) and m.vivant:
+		surface.tirs.leurres.lacher(m, genre, m.position, m.vitesse_reelle(), -m.avant(), m.demi_large)
+
 func frapper(m: Machine, d: float, arme: DonneesArme, ou: Vector3) -> void:
 	if d <= 0.0 or not attaquable(m):
 		return
@@ -664,7 +748,7 @@ func _reference(n: Variant) -> Array:
 	if n is Hostile:
 		return [0, n.n]
 	if n is Batiment:
-		return []
+		return [-n.voisin, n.n_voisin] if n.voisin else []
 	if n is Machine:
 		return [n.jumeau.peer, n.jumeau.n] if n.jumeau else [moi(), numero_de(n)]
 	return []
@@ -674,14 +758,21 @@ func _designe(r: Variant) -> Node3D:
 		return null
 	if r[0] == 0:
 		return _hostile(r[1])
+	if r[0] < 0: # un bâtiment
+		var b: Variant = null
+		if r[0] == -moi():
+			b = _nos_batiments[r[1]][0] if _nos_batiments.has(r[1]) else null
+		elif voisins.has(-r[0]):
+			b = voisins[-r[0]].batiments.get(r[1])
+		return b if is_instance_valid(b) else null
 	if r[0] == moi():
 		return _nos[r[1]].m if _nos.has(r[1]) and is_instance_valid(_nos[r[1]].m) else null
 	var t: Variant = voisins[r[0]].machines.get(r[1]) if voisins.has(r[0]) else null
 	return t.machine if t and is_instance_valid(t.machine) else null
 
-func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, camp: int, cible: Variant) -> void:
+func tir_parti(a: DonneesArme, pos: Vector3, dir: Vector3, vit: Vector3, camp: int, cible: Variant, numero := 0) -> void:
 	if partage() and _tirs.size() < 100:
-		_tirs.append([Reseau._numero_arme(a), pos, dir.normalized(), vit, camp, _reference(cible)])
+		_tirs.append([Reseau._numero_arme(a), pos, dir.normalized(), vit, camp, _reference(cible), numero])
 
 ## Rayon (0), éclair (1), gros laser qui brûle (2) ou qui se charge (3).
 func faisceau_parti(genre: int, a: Vector3, b: Vector3, couleur: Color, epaisseur: float, force: float, son: String) -> void:
@@ -709,11 +800,11 @@ func _jouer_tirs() -> void:
 		if not Reseau.joueurs.has(s.peer):
 			continue
 		for x in s.tirs:
-			if not (x is Array and x.size() == 6 and x[1] is Vector3 and x[2] is Vector3 and x[3] is Vector3 and x[1].is_finite() and x[2].is_normalized() and x[3].is_finite() and x[4] is int):
+			if not (x is Array and x.size() == 7 and x[6] is int and x[1] is Vector3 and x[2] is Vector3 and x[3] is Vector3 and x[1].is_finite() and x[2].is_normalized() and x[3].is_finite() and x[4] is int):
 				continue
 			var arme: DonneesArme = Reseau.joueurs[s.peer].armes.get(x[0])
 			if arme:
-				surface.tirs.montrer_sol(arme, x[1], x[2], x[3], clampi(x[4], 0, 1), _designe(x[5]), s.peer, s.peer == maitre())
+				surface.tirs.montrer_sol(arme, x[1], x[2], x[3], clampi(x[4], 0, 1), _designe(x[5]), s.peer, s.peer == maitre(), x[6])
 				Sons.jouer_ici(arme.son, x[1], 0.45)
 		for x in s.faisceaux:
 			if not (x is Array and x.size() == 7 and x[0] is int and x[1] is Vector3 and x[2] is Vector3 and x[3] is Color and x[1].is_finite() and x[2].is_finite() and x[6] is String):

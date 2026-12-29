@@ -22,6 +22,11 @@ var volant := false
 var _canon: Node3D
 var _tir := 0.0
 
+# dôme
+var bouclier := 0.0        ## points restants
+var releve := 0.0          ## tombé : secondes avant qu'il ne remonte
+var _dome: Dome
+
 var _corps: MeshInstance3D
 var _matiere: ShaderMaterial
 var _depart := Vector3.ZERO
@@ -56,6 +61,11 @@ func installer(s: Surface, f: DonneesBatiment, sol: Vector3, depuis: Vector3) ->
 	socle.material_override = m
 	socle.position.y = -7.9
 	add_child(socle)
+	if f.role == DonneesBatiment.Role.DOME:
+		bouclier = f.bouclier
+		_dome = Dome.new()
+		_dome.rayon = f.rayon_effet
+		add_child(_dome)
 	if f.arme:
 		_canon = Node3D.new()
 		var a := MeshInstance3D.new()
@@ -87,6 +97,50 @@ func hauteur() -> float:
 
 func en_service() -> bool:
 	return etape == Etape.EN_SERVICE
+
+## Le bouclier est-il levé ?
+func dome_leve() -> bool:
+	return _dome != null and en_service() and alimente and bouclier > 0.0 and releve <= 0.0
+
+## Il arrête un tir. Seul son propriétaire compte les points.
+func absorber(d: float, ou: Vector3) -> void:
+	if voisin != 0 or not dome_leve():
+		return
+	bouclier -= d
+	if bouclier > 0.0:
+		return
+	bouclier = 0.0
+	releve = fiche.bouclier_attente
+	surface.message.emit("Le dôme est tombé ! Il remonte dans %d s" % int(releve), Jeu.ENNEMI)
+	montrer_chute()
+
+## Le bouclier d'un autre joueur, tel qu'il nous l'annonce. 0 : tombé.
+func recevoir_dome(part: float) -> void:
+	if _dome == null:
+		return
+	var etait := dome_leve()
+	bouclier = clampf(part, 0.0, 1.0) * fiche.bouclier
+	if etait and part <= 0.0 and alimente:
+		montrer_chute()
+
+func montrer_chute() -> void:
+	surface.effets.onde(position + Vector3.UP * 20.0, fiche.rayon_effet, Color("b4f7f5"))
+	for i in 40:
+		var a := randf() * TAU
+		var h := randf() * 1.4
+		surface.effets.cube(position + Vector3(sin(a) * cos(h), sin(h), cos(a) * cos(h)) * fiche.rayon_effet, Vector3(randf_range(-20, 20), randf_range(-50, -10), randf_range(-20, 20)), [Color("46c8ee"), Color("b4f7f5"), Color.WHITE][randi() % 3], randf_range(0.6, 1.4), randf_range(2.0, 4.5))
+	Sons.jouer_ici("bouclier_perdu", position, 0.9)
+
+func _tenir_le_dome(delta: float) -> void:
+	if voisin == 0:
+		if releve > 0.0:
+			releve = maxf(releve - delta, 0.0) if alimente else releve
+			if releve <= 0.0:
+				bouclier = fiche.bouclier * 0.35
+				Sons.jouer_ici("bouclier", position, 0.8)
+		elif alimente:
+			bouclier = minf(bouclier + fiche.bouclier_regen * delta, fiche.bouclier)
+	_dome.montrer(dome_leve(), bouclier / fiche.bouclier, delta)
 
 func blesser(d: float) -> void:
 	if voisin != 0:
@@ -137,17 +191,19 @@ func _process(delta: float) -> void:
 	_matiere.set_shader_parameter("lueur", 1.5 if alimente or etape != Etape.EN_SERVICE else 0.15)
 
 func _travailler(delta: float) -> void:
+	if _dome:
+		_tenir_le_dome(delta)
 	if voisin != 0: # il travaille chez son propriétaire : ici, on le voit faire
 		if alimente and fiche.role == DonneesBatiment.Role.FOREUSE:
 			_corps.position.y += sin(surface.temps * 30.0) * 0.06
 			if randf() < delta * 9.0:
 				surface.effets.cube(position + Vector3(randf_range(-5, 5), 3, randf_range(-5, 5)), Vector3(randf_range(-14, 14), randf_range(15, 34), randf_range(-14, 14)), [Color("67534b"), Color("f5ad38"), Color("8e7763")][randi() % 3], 0.8, 2.2)
-		elif alimente and fiche.role == DonneesBatiment.Role.TOURELLE:
+		elif alimente and fiche.role in [DonneesBatiment.Role.TOURELLE, DonneesBatiment.Role.ANTIAERIEN]:
 			_defendre(delta)
 		return
 	if surface.blizzard > 0.5:
 		var e := surface.relief.exposition(position)
-		if e > 0.6:
+		if e > 0.6 and not surface.sous_un_dome(position):
 			coque -= (e - 0.6) * 3.0 * surface.blizzard * delta
 			if coque <= 0.0:
 				blesser(1.0)
@@ -177,6 +233,9 @@ func _travailler(delta: float) -> void:
 				surface.effets.cube(position + Vector3(12, 66, 11).rotated(Vector3.UP, rotation.y), Vector3(randf_range(-5, 5), randf_range(16, 30), randf_range(-5, 5)), [Color("5c6b83"), Color("8393a8"), Color("f5ad38")][randi() % 3], 1.6, randf_range(2.0, 4.0))
 		DonneesBatiment.Role.TOURELLE:
 			_defendre(delta)
+		DonneesBatiment.Role.ANTIAERIEN:
+			if not _intercepter():
+				_defendre(delta)
 		DonneesBatiment.Role.ABRI:
 			for m in surface.vivantes():
 				if not m.volant and m.position.distance_to(position) < fiche.rayon_effet:
@@ -191,13 +250,41 @@ func _defendre(delta: float) -> void:
 	if surface.tirs == null or fiche.arme == null:
 		return
 	var bouche := position + Vector3.UP * (_canon.position.y + 1.0)
-	var h := surface.hostile_proche(position, fiche.rayon_effet)
+	var vole := fiche.role == DonneesBatiment.Role.ANTIAERIEN
+	var h := surface.cible_auto(position, fiche.rayon_effet, vole, not vole)
 	if h == null or not surface.voit(bouche, TirsSol.centre_de(h)):
 		return
-	var dir := (Surface.anticiper(bouche, TirsSol.centre_de(h), h.vit, fiche.arme) - bouche).normalized()
-	_canon.global_basis = _canon.global_basis.orthonormalized().slerp(Basis.looking_at(dir, Vector3.UP), 1.0 - exp(-8.0 * delta))
+	var dir := (Surface.anticiper(bouche, TirsSol.centre_de(h), h.vitesse_reelle(), fiche.arme) - bouche).normalized()
+	_pointer(dir, delta)
 	if _tir <= 0.0 and voisin == 0:
 		_tir = fiche.arme.cadence
 		surface.tirs.tirer(fiche.arme, bouche + dir * 18.0, dir, 0, 1.0, h, Vector3.ZERO)
 		surface.effets.etincelles(bouche + dir * 20.0, fiche.arme.couleur, 3, 30.0, 0.14, 1.8)
 		Sons.jouer_ici(fiche.arme.son, bouche, 0.5)
+
+func _pointer(dir: Vector3, delta: float) -> void:
+	_canon.global_basis = _canon.global_basis.orthonormalized().slerp(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT), 1.0 - exp(-8.0 * delta))
+
+## Antiaérien : les missiles et les bombes d'abord. Vrai s'il en a trouvé un.
+const COUP_INTERCEPTION := 9.0
+
+func _intercepter() -> bool:
+	if surface.tirs == null:
+		return false
+	var bouche := position + Vector3.UP * (_canon.position.y + 1.0)
+	var t := surface.tirs.a_intercepter(bouche, fiche.rayon_effet)
+	if t == null:
+		return false
+	var delta := get_process_delta_time()
+	var dir := (t.pos - bouche).normalized()
+	_pointer(dir, delta * 2.0)
+	_tir -= delta
+	if _tir <= 0.0:
+		_tir = fiche.arme.cadence * 0.7
+		var ou := t.pos + Effets._hasard() * 3.0
+		surface.effets.rayon(bouche + dir * 20.0, ou, fiche.arme.couleur, 1.4, 0.09)
+		surface.effets.etincelles(ou, fiche.arme.couleur, 4, 50.0, 0.25, 2.0)
+		Reseau.sol.faisceau_parti(0, bouche + dir * 20.0, ou, fiche.arme.couleur, 1.4, 0.09, "canon_rapide")
+		Sons.jouer_ici("canon_rapide", bouche, 0.4)
+		surface.tirs.blesser_missile(t, COUP_INTERCEPTION)
+	return true

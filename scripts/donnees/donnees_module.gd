@@ -3,7 +3,7 @@
 class_name DonneesModule
 extends Resource
 
-enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN, RADAR, ECOUTE, REPULSEUR }
+enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGENE, BAIE, SCANNER, PONT, POSTE, COQUE, AILE, CHAMBRE, TUYERE, POMPE, RADIATEUR, BLINDAGE, FURTIF, DRONES, LEURRES, PAILLETTES, FREIN, RADAR, ECOUTE, REPULSEUR, BOMBES }
 
 @export var nom := "Module"
 @export_multiline var description := ""
@@ -15,7 +15,7 @@ enum Genre { MOTEUR, CANON, FOREUSE, GRAPPIN, SOUTE, BOUCLIER, RESERVOIR, OXYGEN
 @export var prix := 100
 ## Masse minimale du vaisseau qui peut la porter. 0 : tous.
 @export var masse_min := 0.0
-## Pour les canons.
+## Pour les canons et les soutes à bombes.
 @export var arme: DonneesArme
 ## Pour les baies à drones : une fiche de donnees/drones/.
 @export var drone := ""

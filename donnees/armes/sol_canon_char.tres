@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Obusier à plasma"
+description = "Le gros canon des chars. Lent, il ouvre un bâtiment en deux."
+prix = 900
+modele = "res://modeles/arme_canon_char.vox"
+degats = 88.0
+contre_batiment = 1.6
+zone = 26.0
+cadence = 2.6
+portee = 520.0
+vitesse_projectile = 560.0
+chute = 0.5
+dispersion = 0.3
+longueur = 11.0
+epaisseur = 4.2
+couleur = Color(1.0000, 0.6275, 0.5333, 1)
+son = "canon_lourd"
+chargeur = 40

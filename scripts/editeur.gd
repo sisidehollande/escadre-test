@@ -224,7 +224,7 @@ const RAYONS := [
 	["Ailes", "Plus d'ailes, plus de manœuvre", [13]],
 	["Moteurs", "Moteurs complets, ou à monter : chambre + tuyère, pompes, radiateurs", [0, 14, 15, 16, 17]],
 	["Cuves", "Réservoirs et soutes", [6, 4]],
-	["Armes", "Canons et boucliers", [1, 5]],
+	["Armes", "Canons, bombes et boucliers", [1, 5, 27]],
 	["Outils", "Foreuses, grappins, camouflage, leurres et onde de choc", [2, 3, 19, 21, 22, 26]],
 	["Baies", "Méchas, speeders, vaisseaux et drones transportés", [8, 10, 20]],
 ]
@@ -378,7 +378,7 @@ func _dessiner_fiche() -> void:
 	var t := []
 	if f.genre == DonneesModule.Genre.POMPE:
 		t.append("Poussée +%d %%" % int(f.valeur * 100.0))
-	elif f.genre == DonneesModule.Genre.CANON:
+	elif f.genre in [DonneesModule.Genre.CANON, DonneesModule.Genre.BOMBES]:
 		var a := Plan._arme_de(f, true)
 		t.append("Dégâts %d/s" % roundi(Armurerie.puissance(a)))
 		t.append("Portée %d" % int(a.portee))

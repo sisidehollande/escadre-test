@@ -38,7 +38,7 @@ static func armes_vaisseau() -> Array:
 	var l := []
 	for id in Plan.tous_les_modules():
 		var m := Plan.module(id)
-		if m.genre == DonneesModule.Genre.CANON:
+		if m.genre in [DonneesModule.Genre.CANON, DonneesModule.Genre.BOMBES]:
 			l.append([id, id_de(m.arme)])
 	l.sort_custom(func(a: Array, b: Array) -> bool: return Plan.module(a[0]).prix < Plan.module(b[0]).prix)
 	return l

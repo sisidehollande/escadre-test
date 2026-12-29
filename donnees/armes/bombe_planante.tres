@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bombe planante"
+description = "Verrouille un bâtiment ou une tourelle, puis plane jusqu'à lui."
+largage = true
+type = 2
+modele = "res://modeles/arme_roquettes.vox"
+degats = 150.0
+contre_batiment = 2.0
+zone = 56.0
+cadence = 3.2
+portee = 1300.0
+vitesse_projectile = 330.0
+guidage = 2
+verrouillage = 0.7
+cone = 14.0
+agilite = 95.0
+longueur = 13.0
+epaisseur = 3.4
+couleur = Color(1.0000, 0.6275, 0.5333, 1)
+son = "largage"
+chargeur = 6

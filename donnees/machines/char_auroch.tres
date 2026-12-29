@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Auroch"
+ia = "Auroch"
+genre = 3
+description = "Char lourd sur coussin magnétique. Sa tourelle tourne sans lui. Lent, très blindé."
+modele = "res://modeles/char_auroch.vox"
+tourelle = "res://modeles/char_auroch_tourelle.vox"
+couleur = Color(0.8392, 0.4510, 0.1216, 1)
+cout = 110
+encombrement = 2
+coque = 420.0
+vitesse = 92.0
+acceleration = 52.0
+virage = 70.0
+masse = 9.0
+fragilite = 0.45
+energie = 260.0
+conso_moteur = 0.3
+conso_chauffage = 0.05
+arme = "sol_canon_char"
+armes_serie = Array[String](["sol_canon_char", "sol_impulsion", "sol_roquettes"])
+montage = Vector3(0, 0.05, -0.75)
+emplacements = 3
+sonar = 750.0

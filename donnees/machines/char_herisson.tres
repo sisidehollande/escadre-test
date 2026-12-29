@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Hérisson"
+ia = "Hérisson"
+genre = 3
+description = "Blindé antiaérien : un quadritube et des missiles contre tout ce qui vole."
+modele = "res://modeles/char_herisson.vox"
+tourelle = "res://modeles/char_herisson_tourelle.vox"
+couleur = Color(0.4078, 0.7608, 0.3451, 1)
+cout = 90
+encombrement = 2
+antiaerien = true
+coque = 230.0
+vitesse = 125.0
+acceleration = 70.0
+virage = 85.0
+masse = 5.0
+fragilite = 0.7
+energie = 240.0
+conso_moteur = 0.26
+conso_chauffage = 0.05
+arme = "sol_flak"
+armes_serie = Array[String](["sol_flak", "sol_missile_antiaerien", "sol_impulsion"])
+montage = Vector3(0, 0.5, -0.2)
+emplacements = 3
+sonar = 900.0

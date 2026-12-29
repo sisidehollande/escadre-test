@@ -45,6 +45,8 @@ var organes: Array = []
 @export var radar_allume := true
 ## Armes montées sur les voxels magenta du modèle, du nez vers l'arrière.
 @export var armes: Array[DonneesArme] = []
+## Soutes à bombes : elles ne servent qu'au-dessus d'une planète.
+@export var bombes: Array[DonneesArme] = []
 @export var capacite := Capacite.AUCUNE
 @export var recharge_capacite := 20.0
 ## Pour la capacité LANCE : dégâts du rayon et temps de charge avant le tir.

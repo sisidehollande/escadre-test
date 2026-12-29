@@ -4,7 +4,8 @@ extends Resource
 
 ## FOREUSE : extrait le minerai. RELAIS : sonde le sol autour. ABRI : recharge et répare. PLATEFORME : expédie le minerai en orbite.
 ## ENTREPOT : agrandit le stock. ATELIER : transforme (donnees/recettes/). GARAGE : garde des machines qui travaillent sans toi. TOURELLE : tire sur les bandits.
-enum Role { GENERATEUR, FOREUSE, RELAIS, ABRI, PLATEFORME, ENTREPOT, ATELIER, GARAGE, TOURELLE }
+## DOME : arrête les tirs et les bombes venus de dehors. ANTIAERIEN : tire sur ce qui vole, missiles et bombes compris.
+enum Role { GENERATEUR, FOREUSE, RELAIS, ABRI, PLATEFORME, ENTREPOT, ATELIER, GARAGE, TOURELLE, DOME, ANTIAERIEN }
 
 @export var nom := "Bâtiment"
 @export var description := ""
@@ -32,5 +33,9 @@ enum Role { GENERATEUR, FOREUSE, RELAIS, ABRI, PLATEFORME, ENTREPOT, ATELIER, GA
 @export var stockage := 0
 ## Machines que le garage peut garder.
 @export var places := 0
+## Dôme : points de bouclier, points regagnés par seconde, et secondes d'attente quand il est tombé.
+@export var bouclier := 0.0
+@export var bouclier_regen := 30.0
+@export var bouclier_attente := 20.0
 ## Arme d'une tourelle.
 @export var arme: DonneesArme

@@ -273,8 +273,9 @@ func _dessiner_cockpit(d: Control, m: Machine) -> void:
 	var teinte := Jeu.TEXTE
 	var nom := m.fiche.nom
 	var cam := convoi.camera
-	if cam.regard.length() > 0.01: # regard libre : le viseur reste où il était
-		_texte(d, "Regard libre", Vector2(roundf(d.size.x * 0.5) - 26, 44), Jeu.TEXTE_DOUX)
+	if cam.regard.length() > 0.01 or cam.plongee > 0.0: # regard libre : le viseur reste où il était
+		if cam.regard.length() > 0.01:
+			_texte(d, "Regard libre", Vector2(roundf(d.size.x * 0.5) - 26, 44), Jeu.TEXTE_DOUX)
 		var loin := cam.oeil_visee() + cam.direction_visee() * 900.0
 		c = _ecran(loin) if not cam.is_position_behind(loin) else Vector2(-99, -99)
 	var arme := m.arme_sol.arme if m.arme_sol else null
@@ -327,7 +328,7 @@ func _nez_du_vaisseau(d: Control, m: Porteur) -> void:
 	if convoi.camera.is_position_behind(p):
 		return
 	var e := _ecran(p)
-	if e.distance_to(d.size * 0.5) < 8.0 and convoi.camera.regard.length() < 0.01:
+	if e.distance_to(d.size * 0.5) < 8.0 and convoi.camera.regard.length() < 0.01 and convoi.camera.plongee == 0.0:
 		return
 	var t := Color(Jeu.JOUEUR, 0.85)
 	d.draw_arc(e + Vector2(0.5, 0.5), 3.0, 0, TAU, 10, t, 1.0)
@@ -426,6 +427,8 @@ func _compteur(d: Control, m: Speeder) -> void:
 	var o := Vector2(d.size.x - 118, d.size.y - 52)
 	d.draw_rect(Rect2(o, Vector2(112, 46)), Color(Jeu.FOND, 0.85))
 	d.draw_rect(Rect2(o + Vector2(0.5, 0.5), Vector2(111, 45)), (Jeu.ACCENT if m.turbo_actif else Jeu.BORD), false, 1.0)
+	if m is Giravion: # l'altitude, au-dessus de la vitesse
+		_texte(d, "%d m" % int(maxf(m.hauteur_sol - Giravion.GARDE_POSE, 0.0)), o + Vector2(2, -4), Jeu.JOUEUR if m.en_vol() else Jeu.TEXTE_DOUX)
 	var v := str(int(m.vit.length() * CameraTactique.pilotage().kmh))
 	var l := Jeu.police_titre.get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 	d.draw_string(Jeu.police_titre, o + Vector2(62 - l, 20), v, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Jeu.ACCENT if m.turbo_actif else Color.WHITE)

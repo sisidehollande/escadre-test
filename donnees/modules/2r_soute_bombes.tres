@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bombes.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Soute à bombes"
+description = "Tapis de bombes contre une base. Au-dessus d'une planète seulement."
+genre = 27
+valeur = 1.0
+masse = 7.0
+prix = 620
+dessin = Array[String](["233332", "3+22+3", "3*22*3", "3*22*3", "3*22*3", "3*22*3", "3+22+3", "233332"])
+hauteurs = Array[String](["111111", "122221", "123321", "123321", "123321", "123321", "122221", "111111"])
+arme = ExtResource("2")

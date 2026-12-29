@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "31" ## à changer quand deux versions ne peuvent plus jouer ensemble
+const VERSION := "32" ## à changer quand deux versions ne peuvent plus jouer ensemble
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -688,7 +688,7 @@ var _tirs: Array = []           ## à envoyer au prochain battement
 var _faisceaux: Array = []
 var _a_jouer: Array[Dictionary] = []  ## tirs reçus, à montrer au bon moment
 
-const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite", "charge", "duree", "coupe", "coupure", "proximite", "energie"]
+const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite", "charge", "duree", "coupe", "coupure", "proximite", "energie", "largage", "contre_batiment"]
 
 ## Numéro sous lequel les autres connaissent cette arme. Elle peut être améliorée ou de marque : on envoie toute sa fiche une fois.
 func _numero_arme(a: DonneesArme) -> int:
@@ -717,7 +717,8 @@ func _arme(i: int, d: Dictionary) -> void:
 	if not a.modele.begins_with("res://modeles/") or not FileAccess.file_exists(a.modele):
 		a.modele = "res://modeles/tourelle_canon.vox"
 	a.plombs = clampi(a.plombs, 1, 40)
-	a.vitesse_projectile = clampf(a.vitesse_projectile, 40.0, 4000.0)
+	a.vitesse_projectile = clampf(a.vitesse_projectile, 5.0 if a.largage else 40.0, 4000.0)
+	a.contre_batiment = clampf(a.contre_batiment, 0.0, 5.0)
 	a.degats = clampf(a.degats, 0.0, 5000.0)
 	a.zone = clampf(a.zone, 0.0, 300.0)
 	a.epaisseur = clampf(a.epaisseur, 0.2, 20.0)

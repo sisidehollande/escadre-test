@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="DonneesModule" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_module.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/bombe_planante.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+nom = "Bombes planantes"
+description = "Verrouillent un bâtiment ou une tourelle et planent jusqu'à lui. Au-dessus d'une planète seulement."
+genre = 27
+valeur = 1.0
+masse = 6.0
+prix = 980
+dessin = Array[String](["2442", "4**4", "4224", "4224", "4224", "2+42", "2+42"])
+hauteurs = Array[String](["1221", "2332", "2332", "2332", "2332", "2332", "1221"])
+arme = ExtResource("2")

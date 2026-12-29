@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+[ext_resource type="Resource" path="res://donnees/armes/base_antiaerien.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Antiaérien"
+description = "Tire sur ce qui vole : drones, vaisseaux ennemis, missiles et bombes."
+role = 10
+modele = "res://modeles/antiaerien_base.vox"
+materiaux = {"1_fer": 12, "3_cobalt": 5}
+coque = 280.0
+energie = -4
+rayon_reseau = 90.0
+rayon_effet = 720.0
+arme = ExtResource("2")

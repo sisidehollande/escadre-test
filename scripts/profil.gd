@@ -6,12 +6,15 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 8
+const VERSION := 9
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
 ## Navire et pièces de la version 17 : missiles et leurres.
 const NOUVEAUX_17 := ["o_sagaie"]
 const PIECES_17 := ["2b_missile_chaleur", "2c_missile_infrarouge", "2d_missile_radar", "2e_missile_lourd", "2f_missile_filoguide", "2g_lance_leurres", "2h_lance_paillettes"]
+## Version 32 : le bombardier, ses soutes à bombes et les armes antiaériennes.
+const NOUVEAUX_32 := ["u_raie"]
+const PIECES_32 := ["2r_soute_bombes", "2s_bombe_planante"]
 const FICHIER_LIBRE := "user://partie_libre.json"
 const DOSSIER_RESSOURCES := "res://donnees/ressources/"
 const DOSSIER_COMPTOIRS := "res://donnees/comptoirs/"
@@ -188,11 +191,11 @@ func partie_libre() -> void:
 	for id in Plan.tous_les_modules():
 		stock[id] = 12
 	flotte.clear()
-	for f: String in ["c_colosse", "a_spectre", "9_guepe", "8_cyclone", "b_ruche", "1_luciole", "d_percheron"] + NOUVEAUX_17 + NOUVEAUX: # le premier est le vaisseau de sortie
+	for f: String in ["c_colosse", "a_spectre", "9_guepe", "8_cyclone", "b_ruche", "1_luciole", "d_percheron"] + NOUVEAUX_17 + NOUVEAUX + NOUVEAUX_32: # le premier est le vaisseau de sortie
 		_offrir(f)
 	completer_escadres()
 	for id in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
-		if id.genre in [DonneesMachine.Genre.MECHA, DonneesMachine.Genre.SPEEDER]:
+		if id.genre != DonneesMachine.Genre.ROUES:
 			mechas[id_mecha(id)] = 2
 	primes = {"bienvenue": true}
 	for id in Armurerie.armes_sol():
@@ -294,6 +297,16 @@ func charger() -> bool:
 		_monter_les_retros()
 	if libre and int(d.get("version", 1)) < 8:
 		_monter_les_ondes()
+	if libre and int(d.get("version", 1)) < 9:
+		for f: String in NOUVEAUX_32:
+			_offrir(f)
+		for id: String in PIECES_32:
+			stock[id] = maxi(int(stock.get(id, 0)), 12)
+		for id: String in Armurerie.armes_sol():
+			armes_sol[id] = true
+		for f in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
+			if f.genre in [DonneesMachine.Genre.CHAR, DonneesMachine.Genre.GIRAVION] and not mechas.has(id_mecha(f)):
+				mechas[id_mecha(f)] = 2
 	completer_escadres()
 	return true
 

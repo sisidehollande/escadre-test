@@ -32,6 +32,7 @@ var rendu: Rendu
 ## Regard libre (touche C maintenue) : la caméra tourne autour de l'engin, le cap et le viseur ne bougent pas.
 var regard := Vector2.ZERO
 var regard_libre := false
+var plongee := 0.0            ## la vue penche vers le sol sans bouger le viseur : pour lâcher des bombes
 var _oeil_vise := Vector3.ZERO ## place de la caméra sans le regard libre : c'est de là que part la visée
 
 static var _pilotage: DonneesPilotage
@@ -194,10 +195,13 @@ func _suivre_epaule(delta: float) -> void:
 func _poursuivre(delta: float) -> void:
 	var m := pilote
 	var c: Dictionary = m.cadrage()
+	plongee = lerpf(plongee, c.get("plongee", 0.0), 1.0 - exp(-4.0 * delta))
+	if absf(plongee) < 0.003:
+		plongee = 0.0
 	near = 2.0
 	fov = lerpf(fov, c.champ, 1.0 - exp(-4.5 * delta))
 	_roulis = lerpf(_roulis, c.roulis, 1.0 - exp(-7.0 * delta))
-	var dir := _dir(m.visee + regard.x, tangage + regard.y)
+	var dir := _dir(m.visee + regard.x, clampf(tangage + regard.y - plongee, -1.5, 1.5))
 	var vise: Vector3 = m.position + Vector3.UP * c.hauteur
 	var recule: float = c.recul
 	if relief:

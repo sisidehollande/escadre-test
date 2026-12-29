@@ -12,11 +12,11 @@ func _fx() -> Effets:
 
 func tirer(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: float, cible: Node3D, vit_tireur: Vector3, allonge := 1.0, tireur: Node3D = null) -> void:
 	super(arme, pos, dir, camp, bonus, cible, vit_tireur, allonge, tireur)
-	Reseau.sol.tir_parti(arme, pos, dir, vit_tireur, camp, cible)
+	Reseau.sol.tir_parti(arme, pos, dir, vit_tireur, camp, cible, _numero if arme.largage or arme.type == DonneesArme.Type.MISSILE else 0)
 
 ## Le tir d'un autre joueur, ou d'un ennemi qui vit chez lui (camp 1). Celui d'un ennemi peut nous blesser : s'il nous visait, il vise là où
 ## nous sommes vraiment, pas là où l'autre joueur nous voyait.
-func montrer_sol(arme: DonneesArme, pos: Vector3, dir: Vector3, vit_tireur: Vector3, camp: int, cible: Node3D, peer: int, du_maitre: bool) -> void:
+func montrer_sol(arme: DonneesArme, pos: Vector3, dir: Vector3, vit_tireur: Vector3, camp: int, cible: Node3D, peer: int, du_maitre: bool, numero := 0) -> void:
 	if camp == 1 and cible is Machine and cible.jumeau == null:
 		dir = (Surface.anticiper(pos, centre_de(cible), cible.vitesse_reelle(), arme) - pos).normalized()
 	for k in arme.plombs:
@@ -24,6 +24,28 @@ func montrer_sol(arme: DonneesArme, pos: Vector3, dir: Vector3, vit_tireur: Vect
 		_un_tir(arme, pos, dir, camp, 1.0 if camp == 1 and du_maitre else 0.0, cible, vit_tireur)
 		if tirs.size() > n:
 			tirs[-1].fantome = peer
+			tirs[-1].n = numero
+
+## Contre un joueur, c'est l'ordinateur du tireur qui décide. Contre un ennemi du jeu, celui de la cible.
+func _leurrable(t: Tir) -> bool:
+	return t.fantome == 0 if t.camp == 0 else Reseau.simule_ici(t.cible)
+
+func _prevenir(t: Tir, quoi: int) -> void:
+	Reseau.sol.missile_change(t, quoi)
+
+## Un missile ou une bombe à abattre avant qu'il ne tombe chez nous.
+func a_intercepter(p: Vector3, portee: float) -> Tir:
+	var mieux: Tir = null
+	for t in tirs:
+		if t.age < 0.12 or not (t.missile() or t.arme.largage):
+			continue
+		if t.camp == 0 and (t.fantome == 0 or Reseau.allie(t.fantome)):
+			continue
+		var d := t.pos.distance_to(p)
+		if d < portee and _voit(p, t.pos):
+			portee = d
+			mieux = t
+	return mieux
 
 func _chercher(t: Tir) -> Node3D:
 	return surface.hostile_proche(t.pos, 300.0) if t.camp == 0 else surface.machine_proche(t.pos, 300.0)
@@ -63,7 +85,7 @@ func _touchables(t: Tir) -> Array:
 		l.append(surface.porteur)
 	if t.camp == 1 and t.missile() and t.cible is Porteur and t.cible.jumeau:
 		l.append(t.cible)
-	if surface.visiteurs.is_empty():
+	if surface.visiteurs.is_empty() and surface.batiments_voisins.is_empty():
 		return l
 	if t.camp == 0: # entre joueurs : nos tirs touchent les machines des adversaires, les leurs s'arrêtent sur les nôtres
 		if not t.fantome:
@@ -72,6 +94,7 @@ func _touchables(t: Tir) -> Array:
 			var tous := [] # une liste neuve : celle des ennemis n'accepte qu'eux
 			tous.append_array(l)
 			tous.append_array(surface.machines.filter(func(m: Machine) -> bool: return m.vivant))
+			tous.append_array(surface.batiments.filter(func(b: Batiment) -> bool: return b.en_service()))
 			return tous
 	return l
 
@@ -81,12 +104,17 @@ func _porter(t: Tir, c: Node3D, d: float, ou: Vector3) -> void:
 	if t.camp == 0 and t.fantome or t.camp == 1 and a_un_autre:
 		surface.effets.etincelles(ou, t.arme.couleur, 3, 40.0, 0.3, 1.8)
 		return
-	toucher(c, d, t.arme, ou)
+	toucher(c, d, t.arme, ou, t.voulu)
 
 static func est_a_un_autre(c: Node3D) -> bool:
 	return c is Machine and c.jumeau != null or c is Batiment and c.voisin != 0
 
 func _touche(t: Tir, avant: Vector3, _i: int) -> bool:
+	var dome := surface.dome_sur(avant, t.pos, t.camp, t.fantome)
+	if not dome.is_empty(): # le bouclier l'arrête
+		t.pos = dome[1]
+		surface.frapper_dome(dome[0], t.degats, t.arme, dome[1], t.camp, t.fantome, t.voulu)
+		return true
 	for c in _touchables(t):
 		if c in t.deja:
 			continue
@@ -111,7 +139,7 @@ func _souffle(t: Tir) -> void:
 	_boum(t.pos, t.arme)
 	for c in _touchables(t).duplicate():
 		var d := t.pos.distance_to(centre_de(c)) - rayon_de(c)
-		if d < t.arme.zone and not c in t.deja:
+		if d < t.arme.zone and not c in t.deja and not surface.a_couvert(centre_de(c), t.pos, t.camp, t.fantome):
 			_porter(t, c, t.degats * lerpf(0.8, 0.3, clampf(d / t.arme.zone, 0.0, 1.0)), centre_de(c))
 
 func cibles(camp: int) -> Array:
@@ -138,12 +166,14 @@ static func rayon_de(c: Node3D) -> float:
 		return c.rayon * 0.6
 	return c.rayon if c is Hostile else (19.0 if c is Mecha else maxf(c.demi_large, 9.0) + 3.0)
 
-func toucher(c: Node3D, d: float, arme: DonneesArme, ou: Vector3) -> void:
+func toucher(c: Node3D, d: float, arme: DonneesArme, ou: Vector3, voulu := true) -> void:
 	if c is Machine and c.jumeau:
 		Reseau.sol.frapper(c, d, arme, ou)
+	elif c is Batiment and c.voisin:
+		Reseau.sol.frapper_batiment(c, d, arme, ou, false, voulu)
 	elif c is Hostile:
-		c.encaisser(d, arme, ou)
+		c.encaisser(d * (arme.contre_batiment if c.fixe() else 1.0), arme, ou)
 	elif c is Batiment:
-		c.blesser(d * arme.contre_coque)
+		c.blesser(d * arme.contre_coque * arme.contre_batiment)
 	else:
 		c.blesser(d * arme.contre_coque, ou)

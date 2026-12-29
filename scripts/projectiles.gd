@@ -26,6 +26,7 @@ class Tir:
 	var essais := {}        ## salves de leurres déjà vues
 	var pv := 10.0
 	var moteur := INF       ## son moteur s'éteint à cet âge
+	var voulu := false      ## tiré par un joueur aux commandes, pas par une défense automatique
 
 	func missile() -> bool:
 		return arme.type == DonneesArme.Type.MISSILE
@@ -98,7 +99,13 @@ func _un_tir(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: fl
 		t.pv = Leurres.reglages().solidite + arme.degats * 0.05
 		t.tireur = tireur
 		t.n = _numero
-	t.vie = arme.portee * 1.25 * allonge / arme.vitesse_projectile
+	if arme.largage: # une bombe garde l'élan du vaisseau
+		if arme.type != DonneesArme.Type.MISSILE:
+			t.vit = vit_tireur + dir * arme.vitesse_projectile
+		t.pv = Leurres.reglages().solidite + arme.degats * 0.12
+		t.n = _numero
+	t.voulu = tireur is Machine and tireur.conduit
+	t.vie = arme.portee * 1.25 * allonge / arme.vitesse_projectile if not arme.largage or arme.type == DonneesArme.Type.MISSILE else 25.0
 	if arme.type == DonneesArme.Type.MISSILE:
 		t.vie *= 1.7
 	t.moteur = t.vie * Physique.reglages().missile_moteur
@@ -119,10 +126,10 @@ func _process(delta: float) -> void:
 		t.age += delta
 		if t.arme.type == DonneesArme.Type.MISSILE:
 			_guider(t, delta)
-			if t.age < 0.0: # abattu
-				tirs[i] = tirs[-1]
-				tirs.pop_back()
-				continue
+		if t.age < 0.0: # abattu
+			tirs[i] = tirs[-1]
+			tirs.pop_back()
+			continue
 		var avant := t.pos
 		t.vit.y -= t.arme.chute * _pesanteur() * delta
 		t.pos += t.vit * delta
@@ -204,11 +211,11 @@ func _guider(t: Tir, delta: float) -> void:
 		if t.arme.agilite > 0.0:
 			perdre(t)
 		t.cible = null
-	if t.cible and not leurres.actifs.is_empty() and Reseau.simule_ici(t.cible):
+	if t.cible and not leurres.actifs.is_empty() and _leurrable(t):
 		var l := leurres.attirer(t)
 		if l:
 			tromper(t, l)
-			Reseau.missile_change(t, Reseau.Missile.TROMPE)
+			_prevenir(t, Reseau.Missile.TROMPE)
 	if t.leurre:
 		if t.leurre.pos.distance_to(t.pos) < 16.0: # il explose sur le leurre
 			t.vie = 0.0
@@ -219,6 +226,14 @@ func _guider(t: Tir, delta: float) -> void:
 		_piloter(t, delta)
 	else:
 		_suivre(t, delta)
+
+## Est-ce à nous de dire si un leurre trompe ce missile ? Redéfini au sol.
+func _leurrable(t: Tir) -> bool:
+	return Reseau.simule_ici(t.cible)
+
+## Les autres joueurs doivent savoir ce qui arrive à ce missile. Redéfini au sol.
+func _prevenir(t: Tir, quoi: int) -> void:
+	Reseau.missile_change(t, quoi)
 
 ## Ancienne manière, pour les petites torpilles : elles virent presque sur place.
 func _suivre(t: Tir, delta: float) -> void:
@@ -246,7 +261,7 @@ func _piloter(t: Tir, delta: float) -> void:
 		t.hors_vue = 0.0 if suit else t.hors_vue + 0.2
 		if t.hors_vue >= r.temps_perdu:
 			perdre(t)
-			Reseau.missile_change(t, Reseau.Missile.PERDU)
+			_prevenir(t, Reseau.Missile.PERDU)
 	var brule := t.age < t.moteur # moteur éteint, il plane : c'est le moment de l'esquiver
 	var vise := _but(t)
 	if vise != Vector3.INF and t.age > 0.16:
@@ -320,7 +335,7 @@ func blesser_missile(t: Tir, d: float) -> bool:
 	if t.pv > 0.0:
 		return false
 	abattre(t)
-	Reseau.missile_change(t, Reseau.Missile.ABATTU)
+	_prevenir(t, Reseau.Missile.ABATTU)
 	return true
 
 func abattre(t: Tir) -> void:

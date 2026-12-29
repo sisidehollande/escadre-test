@@ -791,6 +791,71 @@ def speeders():
     sauver("speeder_bourdon", V, miroir=True)
 
 
+def blindes():
+    """Chars, giravion, leurs canons, le dôme et le canon antiaérien (version 32)."""
+    rng = np.random.default_rng(320); OR, KK = [C["o1"], C["o1"], C["o2"]], [C["k2"], C["k3"], C["k3"], C["k4"]]
+    # Auroch : un coin blindé posé sur quatre patins magnétiques
+    V = vide(38, 62, 22)
+    coque(V, interp([(2, 11), (6, 13), (44, 13), (58, 7)]), interp([(2, 5), (8, 7), (40, 7), (59, 1)]), interp([(2, 3), (40, 4), (59, 2)]), 9, 1.6)
+    panneaux(V, KK, rng, (5, 8, 4), C["k1"]); dessus(V, (0, 13), (46, 48), C["o2"]); dessus(V, (9, 12), (10, 42), C["o1"])
+    for y0, y1 in ((3, 25), (31, 55)):                       # patins, de chaque côté
+        boite(V, (12, 19), (y0, y1), (2, 11), C["g2"]); boite(V, (12, 19), (y0 + 1, y1 - 1), (9, 12), C["k3"]); boite(V, (13, 18), (y0 + 2, y1 - 2), (12, 13), C["k4"]); boite(V, (18, 19), (y0 + 3, y1 - 3), (6, 8), C["o2"])
+        boite(V, (13, 18), (y0 + 1, y1 - 1), (1, 2), C["L_orange"]); boite(V, (12, 19), (y1 - 1, y1), (3, 6), 0)
+    greebles(V, 40, [C["k1"], C["g3"], C["g2"]], rng, (5, 40), (3, 4, 1))
+    boite(V, (3, 8), (1, 3), (8, 13), C["g1"]); boite(V, (4, 7), (1, 2), (9, 12), C["REACTEUR"]); boite(V, (5, 8), (55, 56), (9, 10), C["PHARE"])
+    V[18:20, 27, 17] = C["TOURELLE"]; sauver("char_auroch", V, miroir=True)
+    V = vide(26, 34, 13)                                     # sa tourelle ; le pivot est à une demi-largeur de l'arrière
+    coque(V, interp([(0, 8), (5, 12), (18, 12), (30, 6)]), interp([(0, 5), (18, 7), (31, 3)]), interp([(0, 4), (31, 3)]), 4, 1.6); V[:, :, 0] = 0
+    panneaux(V, KK, rng, (4, 6, 4), C["k1"]); dessus(V, (4, 7), (4, 9), C["g2"]); boite(V, (4, 7), (5, 8), (11, 13), C["g3"]); boite(V, (4, 6), (7, 8), (11, 12), C["L_cyan"])
+    boite(V, (0, 3), (28, 32), (3, 8), C["g2"]); boite(V, (9, 12), (3, 8), (8, 11), C["g2"]); boite(V, (10, 11), (7, 8), (9, 10), C["L_rouge"]); dessus(V, (0, 2), (12, 22), C["o2"]); sauver("char_auroch_tourelle", V, miroir=True)
+    V = vide(11, 40, 9); boite(V, (0, 4), (0, 9), (1, 8), C["g3"]); boite(V, (0, 2), (8, 34), (3, 6), C["g5"])
+    for y in (11, 17, 23): boite(V, (0, 3), (y, y + 3), (2, 7), C["g2"]); boite(V, (0, 3), (y + 1, y + 2), (4, 5), C["L_orange"])
+    boite(V, (0, 3), (33, 39), (2, 7), C["g1"]); boite(V, (0, 1), (38, 40), (4, 5), C["L_orange"]); sauver("arme_canon_char", V)
+    # Hérisson : plus court, plus haut, radar dans le dos
+    V = vide(32, 48, 22); VT = [C["v1"], C["v2"], C["v2"], C["g3"]]
+    coque(V, interp([(1, 10), (5, 11), (34, 11), (45, 6)]), interp([(1, 6), (30, 7), (46, 1)]), interp([(1, 3), (46, 2)]), 8, 1.6); panneaux(V, VT, rng, (4, 7, 4), C["g1"])
+    for y0, y1 in ((2, 13), (17, 28), (32, 43)): boite(V, (10, 16), (y0, y1), (2, 10), C["g2"]); boite(V, (10, 16), (y0 + 1, y1 - 1), (9, 11), C["v1"]); boite(V, (11, 15), (y0 + 1, y1 - 1), (1, 2), C["L_vert"])
+    greebles(V, 26, [C["g1"], C["g3"]], rng, (3, 34), (3, 3, 1)); dessus(V, (0, 10), (36, 37), C["o3"])
+    boite(V, (3, 7), (0, 2), (7, 12), C["g1"]); boite(V, (4, 6), (0, 1), (8, 11), C["REACTEUR"]); boite(V, (4, 6), (43, 44), (8, 9), C["PHARE"]); V[15:17, 20, 16] = C["TOURELLE"]; sauver("char_herisson", V, miroir=True)
+    V = vide(22, 26, 22); boite(V, (0, 8), (2, 20), (0, 7), C["v2"]); boite(V, (0, 7), (18, 22), (1, 5), C["v1"]); boite(V, (7, 10), (5, 17), (1, 9), C["g3"]); boite(V, (8, 10), (4, 16), (8, 10), C["v1"]); boite(V, (0, 6), (4, 14), (7, 8), C["g2"])
+    boite(V, (0, 1), (2, 4), (7, 14), C["g3"])                # antenne radar
+    for x in range(-8, 9): V[11 + x - (x > 0), 1 + (abs(x) > 5), 13:20] = C["g5"] if x % 4 else C["o3"]
+    boite(V, (0, 3), (20, 21), (5, 7), C["b3"]); sauver("char_herisson_tourelle", V, miroir=True)
+    V = vide(17, 30, 13); boite(V, (0, 7), (0, 9), (2, 10), C["g3"]); boite(V, (0, 5), (1, 8), (10, 12), C["o1"])
+    for z in (3, 8):
+        boite(V, (4, 6), (8, 28), (z, z + 2), C["g5"]); boite(V, (3, 7), (24, 27), (z - 1, z + 3), C["g2"]); boite(V, (4, 6), (28, 29), (z, z + 2), C["L_jaune"])
+    sauver("arme_quadritube", V)
+    V = vide(17, 22, 12); boite(V, (0, 3), (3, 10), (0, 3), C["g2"])
+    for z in (3, 8):
+        for x in (1, 5): boite(V, (x, x + 3), (1, 19), (z, z + 3), C["g5"]); boite(V, (x, x + 3), (4, 6), (z, z + 3), C["b2"]); boite(V, (x + 1, x + 2), (19, 21), (z + 1, z + 2), C["L_cyan"])
+    boite(V, (0, 8), (9, 11), (2, 12), C["g2"]); sauver("arme_missiles_sol", V)
+    # Martinet : giravion à quatre rotors carénés
+    V = vide(62, 66, 24); BL = [C["g3"], C["g4"], C["g3"], C["b1"]]
+    coque(V, interp([(0, 1.5), (14, 2.6), (24, 6), (48, 7), (58, 5), (65, 1)]), interp([(0, 2), (22, 4), (34, 7), (50, 6), (64, 1)]), interp([(0, 2), (24, 5), (50, 6), (64, 2)]), 9, None, 2.2); panneaux(V, BL, rng, (3, 6, 4), C["g1"])
+    G = grille(*V.shape); X = np.abs(G[..., 0] - 30.5); Y = G[..., 1]; Z = G[..., 2]
+    V[(((X / 5.2) ** 2 + ((Y - 52) / 9) ** 2 + ((Z - 12) / 5.5) ** 2) <= 1) & (Z > 10)] = C["b3"]; V[(X < 1) & (Y > 44) & (Y < 61) & (V > 0) & (Z > 13)] = C["g2"]
+    for cx, cy, r in ((19.5, 40, 10.5), (15.5, 11, 7.5)):          # anneaux : deux grands devant, deux petits derrière
+        q = np.hypot(X - cx, Y - cy); V[(q <= r) & (q > r - 2) & (Z >= 9) & (Z < 14)] = C["g4"]; V[(q <= r) & (q > r - 1.2) & (Z == 11)] = C["b3"]; V[(q <= r - 1) & (q > r - 2) & (Z == 9)] = C["L_cyan"]; V[(q <= 1.6) & (Z >= 9) & (Z < 13)] = C["g1"]
+        V[(X > 3) & (X < cx - r + 1.5) & (np.abs(Y - cy) < 2.4) & (Z >= 10) & (Z < 13)] = C["g2"]; V[(np.abs(Y - cy) < .8) & (X < cx + r - 1) & (X > cx - r + 1) & (Z == 9)] = C["g2"]
+        V[(np.abs(X - cx) < .7) & (Y == cy) & (Z == 14)] = C["TOURELLE"]
+    boite(V, (0, 1), (0, 8), (11, 22), C["g3"]); boite(V, (0, 1), (0, 8), (19, 21), C["b3"]); boite(V, (0, 2), (22, 32), (15, 18), C["g2"]); boite(V, (1, 2), (22, 23), (15, 17), C["REACTEUR"])
+    boite(V, (4, 6), (30, 50), (1, 2), C["g2"]); boite(V, (4, 5), (34, 36), (2, 5), C["g2"]); boite(V, (4, 5), (45, 47), (2, 5), C["g2"]); boite(V, (1, 2), (63, 64), (8, 9), C["PHARE"]); sauver("giravion_martinet", V, miroir=True)
+    V = vide(21, 21, 2); G = grille(*V.shape); q = np.hypot(G[..., 0] - 10, G[..., 1] - 10); a = np.degrees(np.arctan2(G[..., 1] - 10, G[..., 0] - 10)) % 72
+    V[(q <= 9.4) & (a < 17) & (G[..., 2] == 0)] = C["g2"]; V[(q <= 9.4) & (q > 7.6) & (a < 17) & (G[..., 2] == 0)] = C["o3"]; V[q <= 2] = C["g4"]; sauver("rotor", V)
+    # Dôme : une aiguille et trois émetteurs
+    V = vide(57, 57, 62); dalle(V, 4); G = grille(*V.shape); q = np.hypot(G[..., 0] - 28, G[..., 1] - 28); z = G[..., 2]
+    V[(q <= 15 - z * .3) & (z >= 3) & (z < 18)] = C["g3"]; V[(q <= 15 - z * .3) & (q > 14 - z * .3) & ((z == 8) | (z == 13))] = C["L_cyan"]; V[(q <= 7) & (z >= 18) & (z < 22)] = C["g5"]
+    for h in range(22, 50, 7): V[(q <= 4) & (z >= h) & (z < h + 5)] = C["g4"]; V[(q <= 6) & (z >= h + 5) & (z < h + 7)] = C["b1"]; V[(q <= 6) & (q > 5) & (z == h + 5)] = C["L_bleu"]
+    V[(((G - (28, 28, 54)) / (6, 6, 6)) ** 2).sum(-1) <= 1] = C["L_cyan"]; V[(((G - (28, 28, 54)) / (6, 6, 6)) ** 2).sum(-1) <= .45] = C["L_blanc"]
+    for t in range(3):
+        x, y = int(28 + 21 * np.cos(t * 2.0944 + .52)), int(28 + 21 * np.sin(t * 2.0944 + .52)); pilier(V, x, y, 3, 20, 3, C["g4"]); pilier(V, x, y, 20, 22, 4, C["g2"]); pilier(V, x, y, 22, 26, 2, C["L_cyan"]); pilier(V, x, y, 11, 13, 4, C["o2"])
+    sauver("dome_bouclier", V)
+    V = vide(41, 41, 30); dalle(V, 5); G = grille(*V.shape); q = np.hypot(G[..., 0] - 20, G[..., 1] - 20); z = G[..., 2]
+    V[(q <= 14 - (z - 3) * .3) & (z >= 3) & (z < 18)] = C["g3"]; V[(q > 10) & (q <= 11.2) & (z == 11)] = C["o3"]; V[(q <= 10) & (z >= 18) & (z < 23)] = C["g5"]; V[(q > 9) & (q <= 10) & (z == 20)] = C["L_jaune"]; V[(q <= 7) & (z >= 23) & (z < 26)] = C["g2"]
+    for x, y in ((6, 6), (34, 34)): V[x - 3:x + 4, y - 3:y + 4, 3:9] = C["o1"]; V[x - 3:x + 4, y - 3:y + 4, 8] = C["o2"]
+    pilier(V, 34, 7, 3, 24, 1, C["g4"]); V[31:38, 6:8, 19:26] = C["g5"]; V[34, 8, 22] = C["L_rouge"]; sauver("antiaerien_base", V)
+
+
 def armement():
     """Armes communes aux vaisseaux et aux machines au sol. Le canon pointe vers les y croissants."""
     def socle(l, L, h, r=3): V = vide(l, L, h); boite(V, (0, r), (1, 6), (0, 2), C["g2"]); return V
@@ -1046,5 +1111,5 @@ if __name__ == "__main__":
     tracteur(); citerne(); cargo(); roue(); centrale(); avant_poste(); cache(); glaces()
     generateur(); foreuse(); relais(); abri(); plateforme(); gisement()
     entrepot(); raffinerie(); garage(); tourelle_base(); centrale_cristal()
-    mechas(); decors(); hangar(); jetons(); recolte(); speeders(); drones(); tourelles_geantes(); lasers(); impulsions(); armement(); bandits_sol()
+    mechas(); decors(); hangar(); jetons(); recolte(); speeders(); drones(); tourelles_geantes(); lasers(); impulsions(); armement(); bandits_sol(); blindes()
     habitat_anneau(); habitat_cylindre(); caravane(); postes(); faune()

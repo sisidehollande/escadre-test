@@ -3,7 +3,8 @@ class_name DonneesMachine
 extends Resource
 
 ## SONAR : révèle les crevasses. TRANSFERT : donne de l'énergie aux autres. ATELIER : répare autour de lui.
-enum Genre { ROUES, MECHA, SPEEDER }
+## Genres : CHAR a une tourelle qui tourne sans lui (char.gd). GIRAVION vole (giravion.gd).
+enum Genre { ROUES, MECHA, SPEEDER, CHAR, GIRAVION }
 
 enum Capacite { AUCUNE, SONAR, TRANSFERT, ATELIER }
 
@@ -29,6 +30,13 @@ enum Capacite { AUCUNE, SONAR, TRANSFERT, ATELIER }
 @export var arme := ""
 ## Armes livrées avec la machine, dans l'ordre des emplacements. Elle peut toujours les monter, même sans les avoir achetées.
 @export var armes_serie: Array[String] = []
+## Char : modèle de la tourelle. Emplacement de l'arme : alors en part de la demi-taille de la tourelle.
+@export_file("*.vox") var tourelle := ""
+## Vise d'abord ce qui vole quand il se défend seul.
+@export var antiaerien := false
+## Salves de leurres contre la chaleur et de paillettes (giravion).
+@export var leurres := 0
+@export var paillettes := 0
 ## Emplacement de l'arme sur le modèle, en part de sa demi-taille (x droite, y haut, z arrière).
 @export var montage := Vector3(0, 0.8, -0.5)
 

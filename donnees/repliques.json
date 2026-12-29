@@ -140,5 +140,13 @@
 	"speeder_pose": [
 		"Coussin d'air stable. Tenez-vous bien.",
 		"Je flotte. Prête à filer, même au-dessus du lac."
+	],
+	"char_pose": [
+		"Tourelle libre, blindage en place. Où est l'ennemi ?",
+		"Le sol tremble, c'est moi. Prêt."
+	],
+	"giravion_pose": [
+		"Rotors en marche. Je décolle quand vous voulez.",
+		"Tous les voyants sont verts. Gardez-moi loin de l'antiaérien."
 	]
 }

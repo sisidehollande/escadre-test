@@ -32,6 +32,12 @@ var _poussiere := 0.0
 var _froles := {}
 var _repos_choc := 0.0
 
+# un char et un giravion changent ces réglages
+var garde := GARDE
+var force_turbo := TURBO
+var pas_de_cote := 0.6        ## part de l'accélération sur le côté
+var pilotage_souris := true   ## faux : la caisse se dirige à part, la souris ne tourne que la tourelle
+
 func vitesse_max() -> float:
 	return fiche.vitesse * (1.0 if conduit else VITESSE_IA)
 
@@ -40,7 +46,7 @@ func vitesse_reelle() -> Vector3:
 
 ## Vitesse de 0 (arrêt) à 1 (turbo à fond).
 func elan() -> float:
-	return clampf(vit.length() / (fiche.vitesse * TURBO), 0.0, 1.0)
+	return clampf(vit.length() / (fiche.vitesse * force_turbo), 0.0, 1.0)
 
 ## Réglages de la caméra pendant la conduite (voir camera_tactique.gd).
 func cadrage() -> Dictionary:
@@ -56,7 +62,7 @@ func cadrage() -> Dictionary:
 	}
 
 func _passe(p: Vector3) -> bool:
-	return convoi.relief.hauteur(p.x, p.z) - (position.y - GARDE) < _marche(p) and absf(p.x) < convoi.relief.demi.x - 30.0 and absf(p.z) < convoi.relief.demi.y - 30.0
+	return convoi.relief.hauteur(p.x, p.z) - (position.y - garde) < _marche(p) and absf(p.x) < convoi.relief.demi.x - 30.0 and absf(p.z) < convoi.relief.demi.y - 30.0
 
 ## Hauteur franchie d'un coup. Dans une base, les façades sont de vrais murs, même basses.
 func _marche(p: Vector3) -> float:
@@ -82,16 +88,15 @@ func _rouler(delta: float) -> void:
 	if veut_turbo and not turbo_actif:
 		Sons.jouer("turbo", 0.9)
 		convoi.camera.secouer(2.5, position)
-		vit += avant() * 45.0
+		vit += avant() * 0.2 * fiche.vitesse
 		convoi.effets.onde(position + Vector3.DOWN * 3.0, 34.0, fiche.couleur)
 	turbo_actif = veut_turbo
 	turbo = clampf(turbo + (-delta / DUREE_TURBO if turbo_actif else delta / RECHARGE_TURBO), 0.0, 1.0)
 	if turbo_actif:
-		vmax *= TURBO
+		vmax *= force_turbo
 	# direction : le nez suit la souris, la trajectoire suit le nez avec du retard
-	var ecart := angle_difference(cap, visee)
 	var taux := deg_to_rad(fiche.virage) * lerpf(1.25, 0.8, elan())
-	_virage = move_toward(_virage, clampf(ecart * 5.0, -taux, taux), taux * 7.0 * delta)
+	_virage = move_toward(_virage, clampf(angle_difference(cap, visee) * 5.0, -taux, taux) if pilotage_souris else -manette.x * taux, taux * 7.0 * delta)
 	cap = wrapf(cap + _virage * delta, -PI, PI)
 	var av := avant()
 	var droite := Vector3(-av.z, 0, av.x)
@@ -100,7 +105,7 @@ func _rouler(delta: float) -> void:
 	var adh := (ADHERENCE_TURBO if turbo_actif else ADHERENCE) * (0.35 if en_lair else 1.0)
 	var reste := cote * exp(-adh * delta)
 	long += (absf(cote) - absf(reste)) * 0.55 * signf(long + 0.01) # un virage bien pris garde l'élan
-	cote = reste + manette.x * fiche.acceleration * 0.6 * delta
+	cote = reste + manette.x * fiche.acceleration * pas_de_cote * delta
 	derape = clampf(absf(cote) / 90.0, 0.0, 1.0)
 	var but := vmax * manette.y if manette.y >= 0.0 else -vmax * 0.25
 	var force := fiche.acceleration * (1.7 if turbo_actif else 1.0)
@@ -179,13 +184,15 @@ func _choc(force: float, ou: Vector3, poids := 1.0) -> void:
 		return
 	_repos_choc = Chocs.reglages().repos
 	var d := Chocs.part(force) * poids * fiche.fragilite
-	convoi.camera.secouer(clampf(force * 0.03 * poids, 1.0, 12.0), position)
+	if conduit:
+		convoi.camera.secouer(clampf(force * 0.03 * poids, 1.0, 12.0), position)
 	if d < 0.01:
 		Sons.jouer_ici("impact", position, 0.7)
 		return
 	Sons.jouer_ici("collision", position, clampf(0.45 + d, 0.0, 1.0))
 	Chocs.gerbe(convoi.effets, ou + Vector3.UP * 3.0, d, vit, modele.couleurs)
-	convoi.interface.annoncer_choc(d, position)
+	if conduit:
+		convoi.interface.annoncer_choc(d, position)
 	blesser(d * fiche.coque, ou)
 
 ## Se décale, sauf si cela le ferait entrer dans une paroi.
@@ -255,7 +262,7 @@ func _suivre_sol(delta: float) -> void:
 	var devant := rel.hauteur(position.x + sens.x * portee, position.z + sens.z * portee)
 	pente = lerpf(pente, clampf((devant - ici) / portee, -0.9, 0.9), 1.0 - exp(-8.0 * delta))
 	var sol := maxf(ici, lerpf(ici, devant, 0.55))
-	var y := sol + GARDE + sin(_phase * 2.3) * 0.5
+	var y := sol + garde + sin(_phase * 2.3) * 0.5
 	_vsol = lerpf(_vsol, clampf((sol - _sol_avant) / maxf(delta, 0.001), -260.0, 190.0), 1.0 - exp(-14.0 * delta))
 	_sol_avant = sol
 	if not en_lair and v > 85.0 and position.y - y > 5.0 and _vsol < 10.0:

@@ -36,6 +36,7 @@ func conduire(m: Machine) -> void:
 	convoi.camera.pilote = m
 	convoi.camera.tangage = -0.2 if not m is Porteur else -0.05
 	convoi.camera.regard = Vector2.ZERO
+	convoi.camera.plongee = 0.0
 	selectionner([m])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	Sons.jouer("achat")
@@ -74,7 +75,7 @@ func _piloter() -> void:
 	m.manette = lire_manette()
 	m.veut_sauter = Touches.tenue("sauter")
 	m.veut_agir = Touches.tenue("tirer")
-	if m is Porteur:
+	if m is Porteur or m is Giravion:
 		m.montee = lire_montee()
 		m.veut_turbo = Touches.tenue("turbo")
 		var haut := deg_to_rad(CameraTactique.pilotage().angle_max)
@@ -83,6 +84,10 @@ func _piloter() -> void:
 		convoi.camera.tourner(_souris, -0.95, 0.55)
 	m.visee_haut = convoi.camera.tangage
 	_souris = Vector2.ZERO
+
+## Un vaisseau et un giravion se pilotent avec les touches de vol.
+static func groupe_de(m: Machine) -> int:
+	return Touches.VAISSEAU_AU_SOL if m is Porteur or m is Giravion else Touches.MACHINE
 
 func _entree_conduite(e: InputEvent) -> void:
 	if e is InputEventMouseMotion:
@@ -94,25 +99,25 @@ func _entree_conduite(e: InputEvent) -> void:
 	if Touches.chiffre(e) > 0:
 		conduite.choisir_poste(Touches.chiffre(e) - 1)
 		return
-	if Touches.veut_piler(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE):
+	if Touches.veut_piler(e, groupe_de(conduite)):
 		if conduite.has_method("freiner_d_urgence") and not conduite.freiner_d_urgence():
 			Sons.jouer("refus", 0.4)
 		return
-	match Touches.action(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE):
+	match Touches.action(e, groupe_de(conduite)):
 		"tirer":
 			if conduite.outil == Machine.Outil.DRONES:
 				(convoi as Surface).commander_drones()
 			elif conduite.outil == Machine.Outil.CAPACITE and not conduite.volant and not conduite.utiliser_capacite(): # foreuse et arme se tiennent, elles
 				Sons.jouer("refus", 0.5)
 		"precedente", "suivante":
-			conduite.outil_suivant(-1 if Touches.action(e, Touches.MACHINE) == "precedente" else 1)
+			conduite.outil_suivant(-1 if Touches.action(e, groupe_de(conduite)) == "precedente" else 1)
 		"cibler", "radar", "impulsion":
 			if convoi is Surface:
-				(convoi as Surface).commander_radar(Touches.action(e, Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE))
+				(convoi as Surface).commander_radar(Touches.action(e, groupe_de(conduite)))
 		"vue":
 			rendre_commandes()
 		"turbo":
-			if not conduite is Porteur and not conduite.utiliser_capacite():
+			if not conduite is Porteur and not conduite is Giravion and not conduite.utiliser_capacite():
 				Sons.jouer("refus", 0.6)
 
 func _process(_d: float) -> void:

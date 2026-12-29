@@ -34,6 +34,9 @@ enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 ## Multiplicateur de dégâts contre la coque.
 @export var contre_coque := 1.0
 
+## Multiplicateur de dégâts contre un bâtiment ou une tourelle fixe.
+@export var contre_batiment := 1.0
+
 ## Projectiles tirés en même temps (chevrotine).
 @export var plombs := 1
 ## Rayon de l'explosion à l'impact. 0 = pas d'explosion.
@@ -72,6 +75,9 @@ enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 @export var dispersion := 1.5
 ## Vitesse de rotation de la tourelle, en degrés par seconde.
 @export var vitesse_rotation := 150.0
+
+## Bombe : elle tombe du ventre du vaisseau avec son élan. Ne sert qu'au-dessus d'une planète, et ne verrouille que les bâtiments et les tourelles.
+@export var largage := false
 
 @export_group("Missile")
 @export var guidage := Guidage.AUCUN

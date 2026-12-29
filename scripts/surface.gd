@@ -221,7 +221,7 @@ func ajouter_visiteur(j: JumeauSol) -> void:
 		if not ResourceLoader.exists(Jeu.DOSSIER_MACHINES + id + ".tres"):
 			return
 		var f := Profil.fiche_mecha(id)
-		m = Mecha.new() if f.genre == DonneesMachine.Genre.MECHA else Speeder.new()
+		m = nouvelle_machine(f)
 		m.jumeau = j
 		add_child(m)
 		m.installer(self, f, e.pos, e.cap)
@@ -256,6 +256,7 @@ func ajouter_batiment_voisin(f: DonneesBatiment, d: Dictionary, peer: int, n: in
 	b.rotation.y = float(d.get("angle", 0.0))
 	b.coque = clampf(float(d.get("vie", 1.0)), 0.01, 1.0) * f.coque
 	b.alimente = bool(d.get("courant", false))
+	b.recevoir_dome(float(d.get("dome", 0.0)))
 	if not d.get("neuf", false):
 		b.etape = Batiment.Etape.EN_SERVICE
 		b.position = b._sol
@@ -602,7 +603,7 @@ func refus_largage(f: Resource, p: Vector3) -> String:
 		return "Trop loin du vaisseau"
 	if f is DonneesMachine:
 		for m in machines:
-			if m.fiche == f and f.genre != DonneesMachine.Genre.MECHA: # les IA sont uniques, pas les méchas
+			if m.fiche == f and f.genre in [DonneesMachine.Genre.ROUES, DonneesMachine.Genre.SPEEDER]: # les camions et les motos sont uniques, pas les autres
 				return "%s est déjà au sol" % f.ia
 		var maxi := MACHINES_ESSAI if Profil.sol_libre and Jeu.aventure else region().machines_max
 		if machines.size() - 1 >= maxi:
@@ -655,7 +656,7 @@ func larguer(f: Resource, p: Vector3) -> bool:
 		effets.rayon(porteur.position, m.position + Vector3.UP * 20.0, f.couleur, 9.0, 0.5)
 		interface.refaire_fiches()
 		commandes.selectionner([m])
-		parler(m, "mecha_pose" if m is Mecha else ("speeder_pose" if m is Speeder else "deployee"), {}, 1.0)
+		parler(m, "mecha_pose" if m is Mecha else ("char_pose" if m is Char else ("giravion_pose" if m is Giravion else ("speeder_pose" if m is Speeder else "deployee"))), {}, 1.0)
 		return true
 	var g := gisement_libre(p) if f.role == DonneesBatiment.Role.FOREUSE else {}
 	var b := _poser_batiment(f, p, g)
@@ -696,7 +697,7 @@ func _poser_batiment(f: DonneesBatiment, p: Vector3, g: Dictionary) -> Batiment:
 func ajouter_machine(f: DonneesMachine, pos: Vector3, angle: float) -> Machine:
 	if f.genre == DonneesMachine.Genre.ROUES:
 		return super(f, pos, angle)
-	var m: Machine = Mecha.new() if f.genre == DonneesMachine.Genre.MECHA else Speeder.new()
+	var m := nouvelle_machine(f)
 	add_child(m)
 	m.set_meta("fiche", f) # un mécha travaille sur une copie de sa fiche, au nom de son pilote
 	m.installer(self, f, pos, angle)
@@ -704,6 +705,13 @@ func ajouter_machine(f: DonneesMachine, pos: Vector3, angle: float) -> Machine:
 	m.perdue.connect(_sur_perte)
 	machines.append(m)
 	return m
+
+static func nouvelle_machine(f: DonneesMachine) -> Machine:
+	match f.genre:
+		DonneesMachine.Genre.MECHA: return Mecha.new()
+		DonneesMachine.Genre.CHAR: return Char.new()
+		DonneesMachine.Genre.GIRAVION: return Giravion.new()
+	return Speeder.new()
 
 ## Toutes les machines de combat sont armées, en aventure comme dans les missions.
 func _armer(m: Machine, f: DonneesMachine) -> void:
@@ -867,8 +875,8 @@ func cible_en_vol(p: Vector3, portee: float) -> Node3D:
 	if porteur and porteur.pilote and porteur.vivant and not en_transit and porteur.hauteur_sol > 14.0 and porteur.position.distance_to(p) < portee:
 		mieux = porteur
 		portee = porteur.position.distance_to(p)
-	for m in visiteurs:
-		if m is Porteur and m.pilote and m.vivant and m.visible and m.hauteur_sol > 14.0 and m.position.distance_to(p) < portee:
+	for m in toutes():
+		if m != porteur and m.vivant and m.visible and en_l_air(m) and m.position.distance_to(p) < portee:
 			mieux = m
 			portee = m.position.distance_to(p)
 	return mieux
@@ -925,26 +933,49 @@ func connu(h: Hostile) -> bool:
 	var m := commandes.conduite
 	return m == null or not is_instance_valid(m) or m.radar == null or m.radar.connait(h)
 
+## Ce qu'une arme peut accrocher. Une bombe : les bâtiments et les tourelles. Un missile : aussi les machines des joueurs adverses.
+## Contre un joueur, un canon ne reçoit que le repère d'avance : c'est à toi de viser.
+func _accrochables(arme: DonneesArme) -> Array:
+	if arme.largage:
+		return infrastructures()
+	if visiteurs.is_empty():
+		return hostiles
+	var l := []
+	l.append_array(hostiles)
+	l.append_array(visiteurs.filter(Reseau.sol.attaquable))
+	return l
+
+## Ce qui est bâti chez l'ennemi : ses tourelles, et les bases des joueurs adverses.
+func infrastructures() -> Array:
+	var l := []
+	l.append_array(hostiles.filter(func(h: Hostile) -> bool: return h.vivant and h.fixe()))
+	l.append_array(batiments_voisins.filter(Reseau.sol.attaquable_bati))
+	return l
+
 func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 	var oeil := camera.oeil_visee()
 	var dir := camera.direction_visee()
 	var devant := maxf((m.position - oeil).dot(dir), 0.0) # la caméra est derrière la machine
 	var ecart := cos(deg_to_rad(CameraTactique.pilotage().aide_visee_sol))
-	var mieux: Hostile = null
-	for h in hostiles:
+	if arme.verrouillage > 0.0:
+		ecart = cos(deg_to_rad(maxf(arme.cone * 0.5, CameraTactique.pilotage().aide_visee_sol)))
+	var mieux: Node3D = null
+	for h: Node3D in _accrochables(arme):
 		var d := TirsSol.centre_de(h) - oeil
 		if d.length() < arme.portee + devant and d.dot(dir) > devant and d.normalized().dot(dir) > ecart:
 			ecart = d.normalized().dot(dir)
 			mieux = h
 	var tenue := m.radar.tenue() as Hostile if m.radar else null # verrouillée : la viser, ou viser son point d'avance, suffit
-	if tenue and TirsSol.centre_de(tenue).distance_to(de) < arme.portee:
+	if tenue and not arme.largage and TirsSol.centre_de(tenue).distance_to(de) < arme.portee:
 		var aide := deg_to_rad(Radar.reglages().aide_canon)
-		if dir.angle_to(TirsSol.centre_de(tenue) - oeil) < aide or dir.angle_to(anticiper(de, TirsSol.centre_de(tenue), tenue.vit, arme, m.vitesse_reelle()) - oeil) < aide:
+		if dir.angle_to(TirsSol.centre_de(tenue) - oeil) < aide or dir.angle_to(anticiper(de, TirsSol.centre_de(tenue), tenue.vitesse_reelle(), arme, m.vitesse_reelle()) - oeil) < aide:
 			mieux = tenue
 	if m.arme_sol:
 		m.arme_sol.cible = mieux
+	if mieux is Machine and arme.type != DonneesArme.Type.MISSILE: # un joueur : le tir part droit dans le viseur
+		return oeil + dir * oeil.distance_to(mieux.position)
 	if mieux:
-		return anticiper(de, TirsSol.centre_de(mieux), mieux.vit, arme, m.vitesse_reelle())
+		return anticiper(de, TirsSol.centre_de(mieux), mieux.vitesse_reelle(), arme, m.vitesse_reelle())
 	var p := oeil + dir * (arme.portee + devant)
 	for i in int(arme.portee / 8.0):
 		var q := oeil + dir * (devant + 10.0 + i * 8.0)
@@ -953,22 +984,133 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 			break
 	return anticiper(de, p, Vector3.ZERO, arme, m.vitesse_reelle())
 
-## Tout ce que nos tirs peuvent toucher : les ennemis, et les machines des joueurs adverses.
+## Tout ce que nos tirs peuvent toucher : les ennemis, les machines et les bases des joueurs adverses.
 func adversaires() -> Array:
-	if visiteurs.is_empty():
+	if visiteurs.is_empty() and batiments_voisins.is_empty():
 		return hostiles
 	var l := []
 	l.append_array(hostiles)
 	l.append_array(visiteurs.filter(Reseau.sol.attaquable))
+	l.append_array(batiments_voisins.filter(Reseau.sol.attaquable_bati))
 	return l
 
-func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
+## Ce joueur nous a-t-il attaqués ? Nos défenses automatiques ne tirent sur personne d'autre.
+func joueur_hostile(p: int) -> bool:
+	if Reseau.rencontre.par_equipes():
+		return Reseau.rencontre.combat() and not Reseau.allie(p)
+	return Reseau.joueurs.has(p) and Reseau.joueurs[p].hostile > Reseau.horloge()
+
+func en_l_air(n: Node3D) -> bool:
+	if n is Hostile:
+		return n.fiche.comportement == DonneesHostile.Comportement.DRONE
+	return n is Porteur and n.pilote and n.hauteur_sol > 14.0 or n is Giravion and n.en_vol()
+
+## Ce que vise une défense automatique. « antiaerien » : d'abord ce qui vole. « sol » : sinon, ce qui est au sol.
+func cible_auto(p: Vector3, portee: float, antiaerien := false, sol := true) -> Node3D:
+	var l := []
+	l.append_array(hostiles)
+	l.append_array(visiteurs.filter(func(m: Machine) -> bool: return joueur_hostile(m.jumeau.peer) and Reseau.sol.attaquable(m)))
+	var mieux: Node3D = null
+	var note := INF
+	for n: Node3D in l:
+		var d := n.position.distance_to(p)
+		var vole := en_l_air(n)
+		if d > portee or not vole and not sol or n is Porteur and not antiaerien:
+			continue
+		if antiaerien and not vole:
+			d += portee
+		if d < note:
+			note = d
+			mieux = n
+	return mieux
+
+# ------------------------------------------------------------------ dômes
+var _domes: Array[Batiment] = []
+var _nb_batis := -1
+
+func _compter_les_domes() -> void:
+	var n := batiments.size() * 1000 + batiments_voisins.size()
+	if n != _nb_batis:
+		_nb_batis = n
+		_domes.clear()
+		for b: Batiment in batiments + batiments_voisins:
+			if b.fiche.role == DonneesBatiment.Role.DOME:
+				_domes.append(b)
+
+## Ce dôme arrête-t-il les tirs de ce camp ? « de » : le joueur qui tire, 0 pour nous.
+func _dome_arrete(b: Batiment, camp: int, de: int) -> bool:
+	if not is_instance_valid(b) or not b.dome_leve():
+		return false
+	if camp == 1:
+		return true
+	if b.voisin == de or not Reseau.reglages().pvp:
+		return false
+	if de == 0 or b.voisin == 0:
+		return not Reseau.allie(b.voisin + de)
+	return true
+
+## Le premier dôme que ce trajet traverse de dehors en dedans : [dôme, point]. Vide s'il n'y en a pas.
+func dome_sur(a: Vector3, b: Vector3, camp: int, de: int) -> Array:
+	var r := []
+	for d in _domes:
+		if not _dome_arrete(d, camp, de):
+			continue
+		var o := a - d.position
+		var v := b - a
+		var c := o.length_squared() - d.fiche.rayon_effet * d.fiche.rayon_effet
+		if c <= 0.0: # il part de dedans
+			continue
+		var q := v.length_squared()
+		var k := o.dot(v)
+		var delta := k * k - q * c
+		if k >= 0.0 or delta < 0.0 or q < 0.0001:
+			continue
+		var t := (-k - sqrt(delta)) / q
+		if t <= 1.0 and (r.is_empty() or t < r[2]):
+			r = [d, a + v * t, t]
+	return r
+
+## « p » est-il sous un dôme qui le protège de ce qui éclate en « de_la » ?
+func a_couvert(p: Vector3, de_la: Vector3, camp: int, de: int) -> bool:
+	for d in _domes:
+		if _dome_arrete(d, camp, de) and d.position.distance_to(p) < d.fiche.rayon_effet and d.position.distance_to(de_la) >= d.fiche.rayon_effet - 1.0:
+			return true
+	return false
+
+## Où tombe une bombe lâchée d'ici à cette vitesse.
+func chute_de_bombe(p: Vector3, vit: Vector3, arme: DonneesArme) -> Vector3:
+	var v := vit + Vector3.DOWN * arme.vitesse_projectile
+	var g := Physique.pesanteur(trajet) * arme.chute
+	for i in 240:
+		v.y -= g * 0.05
+		p += v * 0.05
+		if p.y < relief.hauteur(p.x, p.z) + 1.0:
+			break
+	return p
+
+func sous_un_dome(p: Vector3) -> bool:
+	return _domes.any(func(d: Batiment) -> bool: return is_instance_valid(d) and d.dome_leve() and d.position.distance_to(p) < d.fiche.rayon_effet)
+
+func frapper_dome(b: Batiment, d: float, arme: DonneesArme, ou: Vector3, camp: int, de: int, voulu: bool) -> void:
+	b._dome.frapper(ou)
+	d *= arme.contre_bouclier
+	if camp == 1 or de != 0:
+		if camp == 1: # le tir d'un ennemi du jeu : chacun compte pour ce qui est à lui
+			b.absorber(d, ou)
+	else:
+		Reseau.sol.frapper_batiment(b, d, arme, ou, true, voulu)
+
+func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, voulu := true) -> void:
 	var fin := a + dir * arme.portee
 	for i in range(1, int(arme.portee / 12.0)):
 		var q := a + dir * i * 12.0
 		if q.y < relief.hauteur(q.x, q.z):
 			fin = q
 			break
+	var dome := dome_sur(a, fin, 0, 0)
+	if not dome.is_empty():
+		fin = dome[1]
+	var arrete := dome.is_empty()
 	var long := a.distance_to(fin)
 	var sur_ligne := adversaires().filter(func(h: Node3D) -> bool:
 		var t := (TirsSol.centre_de(h) - a).dot(dir)
@@ -978,21 +1120,28 @@ func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 		var h: Node3D = sur_ligne[k]
 		if k == arme.perce:
 			fin = TirsSol.centre_de(h)
+			arrete = true
 		if arme.zone > 0.0:
 			tirs._boum(h.position, arme)
-		tirs.toucher(h, arme.degats, arme, TirsSol.centre_de(h))
+		tirs.toucher(h, arme.degats, arme, TirsSol.centre_de(h), voulu)
+	if not arrete:
+		frapper_dome(dome[0], arme.degats, arme, fin, 0, 0, voulu)
 	effets.rayon(a, fin, arme.couleur, arme.epaisseur, 0.35)
 	Reseau.sol.faisceau_parti(0, a, fin, arme.couleur, arme.epaisseur, 0.35, arme.son)
 	effets.etincelles(fin, arme.couleur, 6, 60.0, 0.4, 2.0)
 
 ## Gros laser : brûle tout ce qu'il traverse pendant « secondes » (0 : on cherche seulement où il s'arrête). Renvoie son bout.
-func bruler_au_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, secondes: float) -> Vector3:
+func bruler_au_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, secondes: float, voulu := true) -> Vector3:
 	var fin := a + dir * arme.portee
 	for i in range(1, int(arme.portee / 6.0)):
 		var q := a + dir * i * 6.0
 		if q.y < relief.hauteur(q.x, q.z):
 			fin = q
 			break
+	var dome := dome_sur(a, fin, 0, 0)
+	if not dome.is_empty():
+		fin = dome[1]
+	var arrete := dome.is_empty()
 	var long := a.distance_to(fin)
 	var l := []
 	for h: Node3D in adversaires():
@@ -1004,21 +1153,30 @@ func bruler_au_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, secondes: floa
 	for k in mini(l.size(), arme.perce + 1):
 		if k == arme.perce:
 			fin = a + dir * l[k][0]
+			arrete = true
 		if secondes > 0.0:
-			tirs.toucher(l[k][1], arme.degats * secondes, arme, TirsSol.centre_de(l[k][1]))
+			tirs.toucher(l[k][1], arme.degats * secondes, arme, TirsSol.centre_de(l[k][1]), voulu)
+	if not arrete and secondes > 0.0:
+		frapper_dome(dome[0], arme.degats * secondes, arme, fin, 0, 0, voulu)
 	return fin
 
-func tirer_arc(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
+func tirer_arc(a: Vector3, dir: Vector3, arme: DonneesArme, voulu := true) -> void:
 	var touches := []
 	var p := a
 	var h: Node3D = null
 	var mieux := 0.55
-	var tous := adversaires()
+	var tous := adversaires().filter(func(c: Node3D) -> bool: return not a_couvert(TirsSol.centre_de(c), a, 0, 0))
 	for c: Node3D in tous:
 		var d := TirsSol.centre_de(c) - a
 		if d.length() < arme.portee and d.normalized().dot(dir) > mieux:
 			mieux = d.normalized().dot(dir)
 			h = c
+	var dome := dome_sur(a, a + dir * arme.portee, 0, 0)
+	if h == null and not dome.is_empty():
+		frapper_dome(dome[0], arme.degats, arme, dome[1], 0, 0, voulu)
+		effets.arc(a, dome[1], arme.couleur, arme.epaisseur)
+		Reseau.sol.faisceau_parti(1, a, dome[1], arme.couleur, arme.epaisseur, 0.1, arme.son)
+		return
 	if h == null:
 		effets.arc(a, a + dir * arme.portee * 0.6, arme.couleur, arme.epaisseur)
 		Reseau.sol.faisceau_parti(1, a, a + dir * arme.portee * 0.6, arme.couleur, arme.epaisseur, 0.1, arme.son)
@@ -1029,7 +1187,7 @@ func tirer_arc(a: Vector3, dir: Vector3, arme: DonneesArme) -> void:
 		Reseau.sol.faisceau_parti(1, p, q, arme.couleur, arme.epaisseur, 0.1, arme.son if k == 0 else "")
 		p = q
 		touches.append(h)
-		tirs.toucher(h, arme.degats * pow(0.8, k), arme, q)
+		tirs.toucher(h, arme.degats * pow(0.8, k), arme, q, voulu)
 		var suivant: Node3D = null
 		var dmin := 130.0
 		for c: Node3D in tous:
@@ -1486,6 +1644,7 @@ var consignes := ConsignesSol.new(self)
 
 func _process(delta: float) -> void:
 	super(delta)
+	_compter_les_domes()
 	_surveiller_limite(delta)
 	_tenir_radar(delta)
 	consignes.avancer(delta)

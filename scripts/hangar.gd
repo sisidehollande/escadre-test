@@ -910,7 +910,7 @@ func _garage() -> void:
 	d.get_v_scroll_bar().value_changed.connect(func(x: float) -> void: _defile_garage = int(x))
 
 ## Rayons du garage : nom, genres de pièces.
-const RAYONS := [["Armes", [DonneesModule.Genre.CANON, DonneesModule.Genre.LEURRES, DonneesModule.Genre.PAILLETTES, DonneesModule.Genre.DRONES, DonneesModule.Genre.REPULSEUR]],
+const RAYONS := [["Armes", [DonneesModule.Genre.CANON, DonneesModule.Genre.BOMBES, DonneesModule.Genre.LEURRES, DonneesModule.Genre.PAILLETTES, DonneesModule.Genre.DRONES, DonneesModule.Genre.REPULSEUR]],
 	["Moteurs", [DonneesModule.Genre.MOTEUR, DonneesModule.Genre.CHAMBRE, DonneesModule.Genre.TUYERE, DonneesModule.Genre.POMPE, DonneesModule.Genre.RADIATEUR, DonneesModule.Genre.RESERVOIR, DonneesModule.Genre.FREIN]], ["Équipement", []]]
 var _rayon := 0
 var _a_evaluer: Array = []  ## lignes qui attendent leur calcul : [ligne, plan, pièce]
@@ -988,7 +988,7 @@ func _armurerie() -> void:
 			continue
 		var n := Profil.possedes(a[0])
 		_choix_arme(l, a[1], a[0], Plan.module(a[0]).nom, "x%d" % n if n > 0 else "%d cr" % Plan.module(a[0]).prix, n > 0)
-	l.add_child(_label("Speeders et méchas", Jeu.JOUEUR))
+	l.add_child(_label("Machines au sol", Jeu.JOUEUR))
 	for id in Armurerie.armes_sol():
 		var a := Profil.possede_arme(id)
 		_choix_arme(l, id, "", Armurerie.fiche(id).nom, "à toi" if a else "%d cr" % Armurerie.fiche(id).prix, a)

@@ -244,6 +244,21 @@ def sagaie():
     d.module("12_reservoir", 25, 67); d.module("15_scanner", 26, 26); d.module("06_foreuse_taupe", 26, 74)
     d.finir("o_sagaie", "Sagaie")
 
+def raie():
+    """Bombardier d'altitude (version 32) : une aile, rien d'autre. Des soutes à bombes, aucun canon."""
+    d = Navire("n_bombardier_d_altitude", 88, 52)
+    d.forme([(0, 3), (4, 5), (11, 14), (27, 24), (41, 32), (43, 37), (36, 38), (29, 35), (20, 42), (12, 38), (6, 46), (0, 46)], (11, 13, 14), True, 3)
+    d.forme([(0, 5), (4, 9), (8, 18), (9, 32), (5, 42), (0, 42)], (13, 14, 15), True, 5)
+    d.forme([(12, 20), (24, 27), (25, 33), (18, 37), (12, 35)], (12, 13, 14), True, 4, True)
+    d.plaques(170, [12, 13, 13, 14, 14, 15], 33)
+    d.trait(33, 35, 30, 42, 26); d.trait(35, 36, 32, 42, 25); d.trait(40, 42, 1, 6, 26); d.trait(20, 21, 12, 17, 25)
+    d.trait(8, 12, 0, 3, BLEUTE, 7); d.trait(12, 13, 0, 4, 11); d.trait(32, 33, 38, 41, ROUGE_L); d.hublots(16, 36, 2, (9,), [ORANGE, JAUNE], 34, .5)
+    d.paire("02_moteur_comete", 24, 35, 6); d.paire("02_moteur_comete", 37, 42, 6)
+    d.paire("2r_soute_bombes", 37, 15, 6); d.paire("2r_soute_bombes", 25, 24, 6); d.paire("2s_bombe_planante", 38, 24, 4)
+    d.paire("2g_lance_leurres", 19, 29, 4); d.paire("2h_lance_paillettes", 32, 22, 4)
+    d.module("11_bouclier", 41, 32); d.paire("12_reservoir", 32, 28, 4); d.module("13_oxygene", 41, 37)
+    d.finir("u_raie", "Raie")
+
 # ------------------------------------------------------------------ escadre de bord (version 20) : les petits vaisseaux que les géants emportent
 def moucheron():
     """Chasseur de bord : une goutte et trois ailerons plats. Fait en série, jamais seul."""
@@ -297,6 +312,7 @@ def taupin():
     d.finir("t_taupin", "Taupin")
 
 GABARITS = {
+    "n_bombardier_d_altitude": dict(nom="Bombardier d'altitude", description="Une aile pleine de bombes, pour raser une base. Aucun canon : il se fait escorter.", largeur=88, longueur=52, echelle=1.2, pixels=2100, prix=6200, plan="u_raie", coque=1.25, vitesse=1.0, virage=0.8, soute=0.5, bouclier=1.3, encombrement=0, radar=0.9, radar_secteur=200.0, radar_tour=2.4, radar_ecoute=1.1),
     "i_chasseur_de_bord": dict(nom="Chasseur de bord", description="Minuscule et bon marché. Tient partout sur un pont, et ne vient jamais seul.", largeur=24, longueur=26, pixels=340, prix=420, plan="p_moucheron", coque=0.75, vitesse=1.45, virage=1.6, degats=1.1, soute=0.2, autonomie=0.5, encombrement=1),
     "j_intercepteur_de_bord": dict(nom="Intercepteur de bord", description="Deux missiles infrarouges et un moteur trop gros pour lui.", largeur=28, longueur=32, pixels=580, prix=1100, plan="q_lynx", coque=0.65, vitesse=1.6, virage=1.45, degats=1.15, soute=0.2, autonomie=0.6, encombrement=1),
     "k_bombardier_de_bord": dict(nom="Bombardier de bord", description="Une tête pleine de torpilles. Lent, solide, fait pour les gros.", largeur=40, longueur=38, pixels=780, prix=1900, plan="r_cogneur", coque=1.3, vitesse=1.05, virage=1.05, degats=1.35, soute=0.3, autonomie=0.8, encombrement=2),
@@ -328,6 +344,6 @@ def escadre():
 
 if __name__ == "__main__":
     gabarits(); escadre()
-    harpie(); requin(); vagabond(); estafette(); crabe(); sextant(); murene(); enclume(); albatros(); bastion(); sagaie()
+    harpie(); requin(); vagabond(); estafette(); crabe(); sextant(); murene(); enclume(); albatros(); bastion(); sagaie(); raie()
     harpie(KAKI, ROUGE_L, "bandit_3_ecorcheur", "Écorcheur", "03_canon_leger")
     enclume((43, 44, 44), 30, "bandit_4_casseur", "Casseur", "@6_rafistole", True)

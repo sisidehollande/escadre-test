@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="DonneesArme" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_arme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Missile antiaérien"
+description = "Verrouille vite, et de loin. Les paillettes le trompent."
+prix = 980
+type = 2
+modele = "res://modeles/arme_missiles_sol.vox"
+degats = 78.0
+zone = 26.0
+cadence = 4.0
+portee = 1100.0
+vitesse_projectile = 560.0
+guidage = 3
+verrouillage = 1.0
+cone = 11.0
+agilite = 125.0
+longueur = 11.0
+epaisseur = 2.2
+couleur = Color(0.2745, 0.7843, 0.9333, 1)
+son = "missile"
+chargeur = 10

@@ -274,7 +274,7 @@ func _impact(c: Dictionary) -> void:
 	c.n.queue_free()
 	_impact_ailleurs(c)
 	for m in vivantes():
-		if not m.volant and Machine._plat(m.position - c.pos).length() < c.rayon + m.demi_large * 0.7:
+		if not m.volant and absf(m.position.y - c.pos.y) < 60.0 and Machine._plat(m.position - c.pos).length() < c.rayon + m.demi_large * 0.7:
 			if m.protege > 0.0: # un seul bloc par secousse peut faire mal
 				continue
 			m.protege = 4.0
@@ -285,7 +285,7 @@ func _impact(c: Dictionary) -> void:
 func _controler() -> void:
 	var t := tete()
 	for m in vivantes():
-		if m.volant:
+		if m.volant or m is Giravion and m.en_vol():
 			continue
 		m.a_portee_radio = magnetique < 0.5 or m == t or m.position.distance_to(t.position) < trajet.portee_radio_orage
 		for c in relief.crevasses:

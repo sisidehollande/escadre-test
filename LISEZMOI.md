@@ -162,6 +162,7 @@ Un joueur héberge, jusqu'à sept autres le rejoignent. Tout le monde doit avoir
 - **Vaisseau détruit :** tu le gardes, réparé, avec tes crédits. Mais 80 % de ta soute part à la dérive, et le premier qui ramasse un bloc l'emporte.
 - Un vaisseau camouflé disparaît aussi pour les autres joueurs.
 - Tes tourelles automatiques ne visent un joueur que s'il s'est battu avec toi.
+- Les bases se détruisent aussi entre joueurs, sauf entre alliés. Une balle perdue d'une tourelle ne compte pas : il faut tirer soi-même.
 - Échap n'arrête pas le jeu : ton vaisseau reste sur place, et il peut être attaqué.
 
 **Ce qui est commun :** la carte, les astéroïdes et leur minerai, les épaves, la météo, le marchand, les bandits qui t'attaquent (un ami peut les abattre, et il touche la prime). **Ce qui est à toi :** vaisseaux, crédits, contrats et bases, dans une sauvegarde à part de tes parties en solo.
@@ -248,6 +249,7 @@ Si la chaleur dépasse ce que le vaisseau évacue, la poussée est bridée.
 | Estafette | Corvette | 4200 | six moteurs, six canons, scanner |
 | Murène | Raider | 4600 | deux camouflages, torpilles et plasma, aucun bouclier |
 | Sextant | Explorateur | 4800 | réserves et scanner doublés, fort bouclier, drones mineurs |
+| Raie | Bombardier d'altitude | 6200 | quatre soutes à bombes, deux râteliers de bombes planantes, aucun canon |
 | Enclume | Escorteur | 5600 | sept armes, blindage partout, presque pas de soute |
 | Albatros | Porte-vaisseaux | 15 000 | douze places de pont, ne se pose pas sans astroport |
 | Moucheron | Chasseur de bord | 420 | minuscule, une place de pont |
@@ -472,6 +474,8 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 | Raffinerie | 18 fer, 4 cobalt | transforme les matières |
 | Garage | 16 fer, 4 alliage | deux machines y restent et travaillent sans toi |
 | Tourelle | 10 fer, 3 cobalt | défend la base, même en ton absence |
+| Dôme | 6 alliage, 3 cristal | arrête les bombes et les tirs venus de dehors (14 courant) |
+| Antiaérien | 12 fer, 5 cobalt | tire sur ce qui vole, missiles et bombes compris (4 courant) |
 | Plateforme | 20 fer, 8 alliage | une navette vend 30 unités toutes les 75 s, à 80 % du prix |
 
 | Recette | Entrée | Prix de base |
@@ -485,6 +489,15 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 | Composants | 1 verre, 1 alliage, 1 or | 165 |
 
 **Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 80 secondes pour revenir. Sinon, chaque tourelle arrête deux pillards, et les autres volent une partie du stock.
+
+### Bombarder et se protéger
+- **La Raie** est un bombardier : quatre soutes à bombes, deux râteliers de bombes planantes, des leurres, aucun canon. Les soutes se montent aussi sur tes propres vaisseaux (garage, rayon Armes). Elles ne servent qu'au-dessus d'une planète.
+- **Bombes :** choisis-les, la vue plonge vers le sol. Les cercles montrent où tombe le tapis ; ils passent au rouge quand un bâtiment est dessous.
+- **Bombe planante :** garde un bâtiment ou une tourelle dans le viseur le temps du verrouillage, puis lâche. Elle ne verrouille ni les bêtes, ni les motards, ni les vaisseaux.
+- Les ennemis du jeu n'ont pas de bombes. Ta base ne craint que celles des autres joueurs.
+- **Dôme :** il laisse sortir tes tirs et ceux de tes alliés. Vide, il tombe pour 20 secondes. Sans courant aussi. Les machines, elles, peuvent entrer : garde une tourelle dedans.
+- **Antiaérien :** il vise d'abord les missiles et les bombes, puis les drones et les appareils ennemis. Il ne tire jamais sur un joueur qui ne t'a pas attaqué.
+- Réglages : `rayon_effet`, `bouclier`, `bouclier_regen` et `bouclier_attente` dans `donnees/batiments/b_dome.tres`, `contre_batiment` dans les fiches d'armes.
 
 ### Réglages vidéo et son
 - Menu **Options** (écran titre, ou Échap en jeu), pages **Vidéo**, **Son** et **Touches**.
@@ -513,7 +526,7 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 
 ### Sur les planètes
 
-Il faut une **rampe** (un speeder) ou une **baie** (un mécha, ou deux speeders) sur le vaisseau qui descend. En partie libre, prends le **Percheron** : il a deux baies et deux rampes.
+Il faut une **rampe** (un speeder) ou une **baie** (un mécha, un char, un giravion, ou deux speeders) sur le vaisseau qui descend. En partie libre, prends le **Percheron** : il a deux baies et deux rampes.
 
 | Machine | Prix | Rôle |
 |---|---|---|
@@ -522,6 +535,9 @@ Il faut une **rampe** (un speeder) ou une **baie** (un mécha, ou deux speeders)
 | Cabri, mécha | 225 | éclaireur, sonar |
 | Bélier, mécha | 300 | fore le plus vite |
 | Golem, mécha | 375 | grosse soute, réparations |
+| Auroch, char | 550 | obusier à plasma, très blindé, lent. Q et D tournent la caisse, la souris tourne la tourelle |
+| Hérisson, antiaérien | 450 | quadritube dont les obus éclatent près de leur cible, missiles à verrouillage rapide |
+| Martinet, giravion | 600 | tient l'air sur place. Espace et Ctrl : monter, descendre. E : turbo. A et W : leurres |
 
 **Voler au-dessus du sol** (V, vaisseau sélectionné)
 
@@ -551,6 +567,7 @@ Un piqué fait gagner de la vitesse, une chandelle en fait perdre. Le vaisseau r
 | B | ouvrir la base |
 
 - **Speeder :** il a de l'élan. Il dérape dans les virages, décolle sur les bosses, et le turbo se recharge quand tu le lâches.
+- **Giravion :** les bêtes ne l'attrapent pas en vol, mais les batteries antiaériennes le visent. Descendu au ras du sol, il se cache derrière le relief.
 - **Camps de bandits :** quatre à six par planète, gardés par des tourelles, des drones et des motards. En raser un rapporte des crédits, de la ferraille, et parfois une arme.
 - **Motards :** ils attaquent de temps en temps. Les canons de ton vaisseau protègent les machines proches de lui, et les machines armées se défendent seules.
 
@@ -725,6 +742,7 @@ Dans Godot, double-clique sur une fiche : ses valeurs s'affichent à droite, dan
 | haut de `scripts/aventure.gd` | consommation, fréquence des événements et des attaques |
 | haut de `scripts/colonie.gd` | rendement des bases, navette, fréquence des pillages |
 | haut de `scripts/speeder.gd` | élan, adhérence, turbo, sauts |
+| haut de `scripts/giravion.gd` | montée, plafond, glisse du giravion |
 | haut de `scripts/armurerie.gd` | gain et prix des améliorations d'armes |
 | haut de `scripts/profil.gd` | chantier naval, prix des méchas et des astroports |
 
@@ -745,6 +763,10 @@ Les volcans, terrasses et dunes se règlent dans le groupe **Relief particulier*
 
 Duplique `donnees/machines/mecha_belier.tres`, change ses chiffres et son modèle : il apparaît tout seul dans le menu de largage.
 Le modèle contient le torse. Les bras se choisissent dans la fiche, les jambes communes sont `mecha_cuisse`, `mecha_tibia` et `mecha_pied`. `mecha.gd` les anime.
+
+### Ajouter un char ou un giravion
+
+Duplique une fiche de `donnees/machines/` : `genre = 3` pour un char (avec un modèle de `tourelle`), `4` pour un giravion. Dans le modèle, un voxel magenta (255) marque le pied de la tourelle, ou l'axe de chaque rotor.
 
 ### Ajouter un drone
 
@@ -835,6 +857,8 @@ Le nez du vaisseau est vers l'arrière-plan (axe Y positif). Garde un seul objet
 | `commandes_surface.gd`, `interface_surface.gd`, `voile.gd` | commandes, affichage et nuages de la descente |
 | `machine.gd` | conduite, énergie, suspension et capacités des machines |
 | `speeder.gd` | speeders en lévitation |
+| `char.gd`, `giravion.gd` | chars à tourelle, giravions (réglages de vol en haut du fichier) |
+| `dome.gd` | la bulle du dôme, son dessin (`shaders/dome.gdshader`) |
 | `balise.gd` | balise lumineuse et icône des bases |
 | `mecha.gd` | marche, sauts, forage, soute et oxygène des méchas |
 | `relief.gd` | sol de la planète et recherche de chemin |

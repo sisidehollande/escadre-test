@@ -81,6 +81,12 @@ func ordre_aller(point: Vector3) -> void:
 		k += 1
 	if k > 0:
 		Sons.jouer("ordre", 0.6)
+	for m in selection.filter(func(a: Machine) -> bool: return a is Giravion): # il va tout droit
+		selection.erase(m)
+		m.aller(PackedVector3Array([point + Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * 60.0 * sqrt(k)]))
+		convoi.interface.marque(m.route[0], Jeu.JOUEUR)
+		k += 1
+		Sons.jouer("ordre", 0.6)
 	if not selection.is_empty():
 		super(point)
 	selection.assign(tous)
@@ -97,7 +103,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if conduite and roue().ouverte:
 		roue().entree(e)
 		return
-	var t := Touches.action(e, Touches.ENSEMBLE if conduite == null else (Touches.VAISSEAU_AU_SOL if conduite is Porteur else Touches.MACHINE))
+	var t := Touches.action(e, Touches.ENSEMBLE if conduite == null else groupe_de(conduite))
 	if Jeu.aventure and t == "base":
 		convoi.interface.ouvrir_base()
 		return
@@ -123,6 +129,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if t == "atterrir":
 				surface().remonter()
 				return
+		if conduite is Porteur or conduite is Giravion:
 			if t in ["leurres", "paillettes"]:
 				if not conduite.lacher_leurres(Leurres.Genre.FUSEES if t == "leurres" else Leurres.Genre.PAILLETTES):
 					Sons.jouer("refus", 0.4)

@@ -257,6 +257,10 @@ func _aller(m: Machine, c: Dictionary, p: Vector3, marge: float) -> void:
 	var fin := m.destination()
 	if m.route.size() > 0 and Machine._plat(fin - p).length() < 45.0 + reste * 0.12 or c.attente > 0.0:
 		return
+	if m is Giravion: # il vole : tout droit
+		c.attente = 0.4
+		m.route = PackedVector3Array([Vector3(p.x, 0, p.z)])
+		return
 	c.attente = 0.6 if reste < 900.0 else 2.0 # plus c'est loin, moins on recalcule
 	var r := s.relief.chemin_mecha(m.position, p) if m is Mecha else s.relief.chemin(m.position, p)
 	if r.is_empty() and m is Speeder: # il passe là où des roues ne passent pas

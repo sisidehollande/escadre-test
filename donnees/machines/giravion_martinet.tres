@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="DonneesMachine" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_machine.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+nom = "Martinet"
+ia = "Martinet"
+genre = 4
+description = "Giravion de combat à rotors carénés. Il tient l'air sur place. Attention à l'antiaérien."
+modele = "res://modeles/giravion_martinet.vox"
+couleur = Color(0.2745, 0.7843, 0.9333, 1)
+cout = 120
+encombrement = 2
+coque = 170.0
+vitesse = 190.0
+acceleration = 105.0
+virage = 105.0
+masse = 3.0
+fragilite = 1.3
+energie = 240.0
+conso_moteur = 0.3
+conso_chauffage = 0.12
+leurres = 4
+paillettes = 4
+arme = "sol_impulsion"
+armes_serie = Array[String](["sol_impulsion", "sol_roquettes", "sol_missile_ir"])
+montage = Vector3(0, -0.45, -0.72)
+emplacements = 3
+sonar = 600.0

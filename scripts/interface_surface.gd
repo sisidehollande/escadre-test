@@ -96,8 +96,8 @@ func _creer_largage() -> void:
 		if f.aventure_seule:
 			continue
 		_ligne(v, f, "%s\nÉnergie %+d" % [f.description, f.energie])
-	for genre in [DonneesMachine.Genre.MECHA, DonneesMachine.Genre.SPEEDER]:
-		v.add_child(_label(["Camions", "Méchas", "Speeders"][genre], Jeu.JOUEUR))
+	for genre in [DonneesMachine.Genre.MECHA, DonneesMachine.Genre.SPEEDER, DonneesMachine.Genre.CHAR, DonneesMachine.Genre.GIRAVION]:
+		v.add_child(_label(["Camions", "Méchas", "Speeders", "Chars", "Giravions"][genre], Jeu.JOUEUR))
 		for f in Jeu.charger_fiches(Jeu.DOSSIER_MACHINES):
 			if f.cout > 0 and f.genre == genre:
 				_ligne(v, f, f.description)
@@ -310,7 +310,7 @@ func a_cacher() -> Array:
 func _reperes_conduite(d: Control, m: Machine) -> void:
 	_dessiner_hostiles(d)
 	HudMissiles.alerte(d, convoi.camera, m, surface().tirs.menaces(m), false, convoi.temps, m is Porteur and m.armature.hors_service("3_radar"))
-	if m is Porteur:
+	if m is Porteur or m is Giravion:
 		HudMissiles.reserve(d, m.reserve, Vector2(11, d.size.y - 57))
 	d.draw_rect(Rect2(4, 4, 92, 16), Color(Jeu.FOND, 0.75))
 	_texte(d, ("Soute %d/%d" % [Profil.charge(), Profil.places()]) if Jeu.aventure else "Ferraille %d" % surface().ferraille, Vector2(9, 15), Jeu.ACCENT)
@@ -461,7 +461,7 @@ func _radar(d: Control, m: Machine) -> void:
 		var arme := m.arme_sol.arme
 		portee = arme.portee
 		if arme.type == DonneesArme.Type.PROJECTILE:
-			avance = Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(cible), cible.vit, arme, m.vitesse_reelle())
+			avance = Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(cible), cible.vitesse_reelle(), arme, m.vitesse_reelle())
 	HudRadar.marques(d, convoi.camera, r, avance, portee * 1.15, convoi.temps)
 
 func _viser(d: Control, m: Machine, c: Vector2) -> void:
@@ -471,6 +471,9 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 			d.draw_line(c + v * 8.0, c + v * 12.0, Color.WHITE, 1.0)
 	var h := m.arme_sol.cible
 	var arme := m.arme_sol.arme
+	if arme.largage and arme.type != DonneesArme.Type.MISSILE:
+		_repere_de_bombe(d, m, arme)
+		return
 	if arme.type == DonneesArme.Type.FAISCEAU:
 		HudVol.jauge_laser(d, c, arme, m.arme_sol.part_charge, m.arme_sol.tient, m.arme_sol.charge(), true)
 	if arme.verrouillage > 0.0:
@@ -479,8 +482,31 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 			HudMissiles.accrochage(d, convoi.camera, arme, TirsSol.centre_de(h), m.arme_sol.verrou, m.arme_sol._voit, convoi.temps)
 		return
 	if h and is_instance_valid(h) and h.vivant and not (m.radar and m.radar.tenue() == h) and not convoi.camera.is_position_behind(h.position):
-		var a := convoi.camera.unproject_position(Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(h), h.vit, m.arme_sol.arme)).round()
+		var a := convoi.camera.unproject_position(Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(h), h.vitesse_reelle(), m.arme_sol.arme)).round()
 		d.draw_rect(Rect2(a - Vector2(2, 2), Vector2(5, 5)), m.arme_sol.arme.couleur, false, 1.0)
+
+## Là où tomberaient les bombes si on les lâchait maintenant : le tapis entier, de la première à la dernière.
+func _repere_de_bombe(d: Control, m: Machine, arme: DonneesArme) -> void:
+	var de := m.position + Vector3.DOWN * (m.modele.taille.y * 0.5 + 4.0)
+	var vit := m.vitesse_reelle()
+	var a := surface().chute_de_bombe(de, vit, arme)
+	var b := surface().chute_de_bombe(de + vit * 0.15 * (arme.rafale - 1), vit, arme)
+	var pret := m.arme_sol.charge() >= 1.0 and m.arme_sol.compte() != 0
+	var c := arme.couleur if pret else Color(Jeu.TEXTE_DOUX, 0.7)
+	for x in surface().infrastructures(): # dessous, ça vaut le coup
+		if pret and Machine._plat(x.position - a.lerp(b, 0.5)).length() < arme.zone + a.distance_to(b) * 0.5:
+			c = Jeu.ENNEMI
+	if convoi.camera.is_position_behind(a) or convoi.camera.is_position_behind(b):
+		return
+	_cercle(a, arme.zone, c, 28)
+	if a.distance_to(b) > 12.0:
+		_cercle(b, arme.zone, c, 28)
+		for i in 7:
+			d.draw_rect(Rect2(_ecran(a.lerp(b, i / 6.0)), Vector2(2, 1)), c)
+	var e := _ecran(a)
+	d.draw_line(e - Vector2(5, 0), e + Vector2(5, 0), c, 1.0)
+	d.draw_line(e - Vector2(0, 5), e + Vector2(0, 5), c, 1.0)
+	_texte(d, "%.1f s" % (Machine._plat(a - de).length() / maxf(Machine._plat(vit).length(), 1.0)) if Machine._plat(vit).length() > 20.0 else "", e + Vector2(9, 3), c)
 
 ## Cadre et barre de vie des hostiles visibles.
 func _dessiner_hostiles(d: Control) -> void:
@@ -623,6 +649,8 @@ func _dessiner_etat(d: Control) -> void:
 			d.draw_rect(Rect2(e - Vector2(12, 0), Vector2(roundf(24 * part), 2)), Jeu.VERT if part > 0.4 else Jeu.ENNEMI)
 		if not b.alimente and fmod(convoi.temps, 1.0) < 0.65:
 			_texte(d, "Pas de courant", e - Vector2(38, 4), Jeu.ENNEMI)
+		elif b.fiche.role == DonneesBatiment.Role.DOME:
+			_texte(d, "Dôme %d %%" % roundi(100.0 * b.bouclier / b.fiche.bouclier) if b.dome_leve() else "Dôme : %d s" % ceili(b.releve), e - Vector2(18, 4), Jeu.JOUEUR if b.dome_leve() else Jeu.ENNEMI)
 		elif b.fiche.role == DonneesBatiment.Role.FOREUSE:
 			_texte(d, str(int(b.gisement.stock)) if b.gisement.stock > 0.0 else ("Épuisé" if b.dossier.is_empty() else "Filet"), e - Vector2(9, 4), Jeu.ACCENT)
 	for g in convoi.relief.gisements:
@@ -650,6 +678,8 @@ func _dessiner_placement(o: CommandesSurface) -> void:
 	var r := 30.0
 	if o.a_poser is DonneesBatiment:
 		r = LecteurVox.charger(o.a_poser.modele).taille.x * 0.5
+		if o.a_poser.rayon_effet > 0.0:
+			_cercle(o.point_pose, o.a_poser.rayon_effet, Color(Jeu.JOUEUR, 0.8), 90)
 		if o.a_poser.rayon_reseau > 0.0:
 			_cercle(o.point_pose, o.a_poser.rayon_reseau, Color(Jeu.VERT, 0.55), 60)
 			for b in s.batiments: # à quoi serait-il relié ?

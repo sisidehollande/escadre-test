@@ -381,7 +381,7 @@ var _cle_bilan := 0
 func _calculer_bilan() -> Dictionary:
 	var n := nb_pixels()
 	var b := {"pixels": n, "coque": 40.0 + n * 0.55, "masse": 4.0 + n * 0.1, "poussee": 0.0, "soute": 10, "oxygene": 100.0, "carburant": 100.0,
-		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "onde": 0.0, "baies": 0, "canons": 0, "ponts": 0,
+		"bouclier": 0.0, "forage": 0.0, "grappin": 0.0, "scanner": 0.0, "onde": 0.0, "bombes": 0, "baies": 0, "canons": 0, "ponts": 0,
 		"conso": 1.0, "chaleur": 0.0, "froid": FROID, "manoeuvre": 0.0, "desaxe": 0.0, "furtif": 0.0, "drones": [] as Array[String],
 		"frein": 0.0, "radar": 0.0, "ecoute": 0.0, "leurres": Leurres.reglages().salves_de_base.x, "paillettes": Leurres.reglages().salves_de_base.y}
 	var gm := Vector2.ZERO  # centre de masse et centre de poussée, en pixels du plan
@@ -422,6 +422,7 @@ func _calculer_bilan() -> Dictionary:
 			DonneesModule.Genre.RADAR: b.radar += f.valeur
 			DonneesModule.Genre.ECOUTE: b.ecoute += f.valeur
 			DonneesModule.Genre.REPULSEUR: b.onde = maxf(b.onde, f.valeur)
+			DonneesModule.Genre.BOMBES: b.bombes += 1
 			DonneesModule.Genre.LEURRES: b.leurres += roundi(f.valeur)
 			DonneesModule.Genre.PAILLETTES: b.paillettes += roundi(f.valeur)
 			DonneesModule.Genre.DRONES:
@@ -488,6 +489,8 @@ func fiche(cle: String) -> DonneesVaisseau:
 	var canons := []
 	for m in modules:
 		var d := module(m.id)
+		if d.genre == DonneesModule.Genre.BOMBES:
+			f.bombes.append(_arme_de(d, cle.begins_with("plan:joueur")))
 		if d.genre == DonneesModule.Genre.CANON:
 			var dessin: Array = dessin_de(m)[0]
 			for y in dessin.size():
@@ -698,7 +701,7 @@ func organes(m: LecteurVox.Modele) -> Array:
 						r = r.merge(rect(modules[montes[i].tuyere]))
 					p.valeur = maxf(montes[i].poussee, 1.0)
 				haut = 9.0
-			DonneesModule.Genre.CANON: p.nom = f.arme.nom
+			DonneesModule.Genre.CANON, DonneesModule.Genre.BOMBES: p.nom = f.arme.nom
 			DonneesModule.Genre.FOREUSE, DonneesModule.Genre.GRAPPIN: p.nom = f.nom.get_slice(" ", 0)
 			DonneesModule.Genre.AILE: haut = 3.0
 		p["centre"] = _dans_le_modele(m, Vector3(r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5, MILIEU + (3.0 if f.genre == DonneesModule.Genre.CANON else 0.5)))

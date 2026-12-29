@@ -302,6 +302,9 @@ static func _canons_vivants(a: Armature, armes: Array, nom: String, nombre: int)
 	for o in a.de("a_canon"):
 		if o.pv <= 0.0 and o.tourelle >= 0 and o.tourelle < armes.size() and armes[o.tourelle].nom == nom:
 			n -= 1
+	for o in a.de("l_bombes"):
+		if o.pv <= 0.0 and o.nom.begins_with(nom):
+			n -= 1
 	return n
 
 ## Un vaisseau dans l'espace. « plan » : son dessin. « commun » : il porte la soute et les réserves de tous.
@@ -330,7 +333,7 @@ static func d_un_vaisseau(v: Vaisseau, plan: Plan, commun: bool) -> Dictionary:
 		d.chiffres.append(["Onde", ("%d %%" % roundi(v.onde * 100.0)) if v.a_une_onde() else "hors service", teinte(v.onde if v.a_une_onde() else 0.0)])
 	if v.a_des_retrofusees():
 		d.chiffres.append(["Rétros", "%d %%" % roundi(v.retro * 100.0), teinte(v.retro)])
-	d["armes"] = _les_armes(v.fiche.armes, v.chargeurs, v.reserve, func(nom: String, n: int) -> int: return _canons_vivants(v.armature, v.fiche.armes, nom, n))
+	d["armes"] = _les_armes(v.fiche.armes + v.fiche.bombes, v.chargeurs, v.reserve, func(nom: String, n: int) -> int: return _canons_vivants(v.armature, v.fiche.armes, nom, n))
 	if commun and Jeu.aventure and not b.is_empty():
 		d["soute"] = _la_soute(int(b.soute))
 	return d
@@ -351,7 +354,7 @@ static func d_un_porteur(p: Porteur, plan: Plan) -> Dictionary:
 		["Pesanteur", _g(Physique.pesanteur(p.convoi.trajet))], ["Air", "x%s" % str(snappedf(p.convoi.trajet.densite_air, 0.01)).replace(".", ",")]]
 	if p.radar:
 		d.chiffres.append(_du_radar(p.radar.portee, p.armature))
-	d["armes"] = _les_armes(p.armes_vaisseau, p.chargeurs, p.reserve, func(nom: String, n: int) -> int: return _canons_vivants(p.armature, p.armes_vaisseau, nom, n))
+	d["armes"] = _les_armes(p.armes_vaisseau + p.bombes_vaisseau, p.chargeurs, p.reserve, func(nom: String, n: int) -> int: return _canons_vivants(p.armature, p.armes_vaisseau, nom, n))
 	d["soute"] = _la_soute(int(b.soute))
 	for id: String in Profil.mechas:
 		if int(Profil.mechas[id]) > 0:

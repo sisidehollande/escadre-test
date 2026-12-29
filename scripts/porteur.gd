@@ -87,6 +87,7 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 		_corps.add_child(t)
 		_tourelles.append(t)
 	armes_vaisseau = f.armes
+	bombes_vaisseau = f.bombes
 	if Jeu.aventure and jumeau == null: # ses canons servent aussi au-dessus du sol, un poste par type d'arme
 		var compte := {}
 		for a in f.armes:
@@ -101,6 +102,15 @@ func installer_vaisseau(c: Convoi, f: DonneesVaisseau, coque_part: float, pos: V
 				armer(groupe, _corps, Vector3(0, -modele.taille.y * 0.2, -demi_long * 0.4), Vector3.ZERO)
 				arsenal[-1]._mesh.visible = false
 				arsenal[-1].par_coup = groupe.get_meta("canons")
+		var racks := {}
+		for a in f.bombes: # une salve lâche une bombe par soute
+			racks[a.nom] = int(racks.get(a.nom, 0)) + 1
+		for a in f.bombes:
+			if racks.has(a.nom):
+				armer(a, _corps, Vector3(0, -modele.taille.y * 0.3, 0), Vector3.ZERO)
+				arsenal[-1]._mesh.visible = false
+				arsenal[-1].par_coup = racks[a.nom]
+				racks.erase(a.nom)
 		if not f.drones.is_empty():
 			escadrille = EscadrilleSol.new()
 			c.add_child(escadrille)
@@ -166,7 +176,16 @@ func cadrage() -> Dictionary:
 		"champ": 58.0 + 42.0 * pow(e, 1.1),
 		"roulis": _roulis * 0.22,
 		"tremble": (0.08 + 0.3 * float(turbo_actif)) * e * e + 0.28 * secousse_vent,
+		"plongee": 0.48 if bombarde() else 0.0,
 	}
+
+## Soutes à bombes de ce type encore en état.
+func soutes_en_etat(nom: String) -> int:
+	return armature.de("l_bombes").filter(func(o: Armature.Organe) -> bool: return o.pv > 0.0 and o.nom.begins_with(nom)).size()
+
+## Des bombes sont-elles prêtes à tomber ? La vue plonge alors vers le sol, pour voir où.
+func bombarde() -> bool:
+	return conduit and outil == Outil.ARME and arme_sol != null and is_instance_valid(arme_sol) and arme_sol.arme.largage and arme_sol.arme.type != DonneesArme.Type.MISSILE
 
 func en_stationnaire() -> bool:
 	return allure_air < CameraTactique.pilotage().stationnaire
@@ -263,6 +282,7 @@ func lacher_leurres(genre: int) -> bool:
 	if not vivant or not reserve.prendre(genre):
 		return false
 	(convoi as Surface).tirs.leurres.lacher(self, genre, position, vel, -avant(), demi_large)
+	Reseau.sol.leurres_partis(self, genre)
 	return true
 
 var _reflexe := 0.0
@@ -769,6 +789,7 @@ func _faire_feu(delta: float) -> void:
 	super(delta * part * armature.courant())
 
 var armes_vaisseau: Array[DonneesArme] = []
+var bombes_vaisseau: Array = []
 var _dit_canon := 0.0
 
 func gachette_tenue() -> bool:

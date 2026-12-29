@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DonneesBatiment" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_batiment.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+aventure_seule = true
+nom = "Dôme"
+description = "Bouclier contre les bombes et les tirs venus de dehors."
+role = 9
+modele = "res://modeles/dome_bouclier.vox"
+materiaux = {"a_alliage": 6, "9_cristal": 3}
+coque = 300.0
+energie = -14
+rayon_reseau = 90.0
+rayon_effet = 230.0
+bouclier = 1100.0
+bouclier_regen = 26.0
+bouclier_attente = 20.0

@@ -266,6 +266,8 @@ func _process(delta: float) -> void:
 			cible = surface.cible_proche(position, fiche.capteurs * (2.2 if alerte > 0.0 else 1.0), camp == -1)
 		if cible and camp == PARIAS and alerte <= 0.0 and not surface.voit(position + Vector3.UP * 12.0, TirsSol.centre_de(cible)): # un mur suffit à se cacher
 			cible = null
+		if cible is Giravion and cible.en_vol() and est_bete(): # hors de portée
+			cible = null
 		if cible and est_bete() and not surface.peut_chasser(self):
 			cible = null
 		if cible and avant == null and fiche.cri != "" and a_pattes():
@@ -366,7 +368,7 @@ func _mordre(delta: float) -> void:
 	if cible == null or not is_instance_valid(cible) or not cible.vivant or _recharge > 0.0:
 		return
 	var d := Machine._plat(cible.position - position)
-	if d.length() > TirsSol.rayon_de(cible) + rayon + 10.0 or absf(TirsSol.centre_de(cible).y - position.y) > 60.0:
+	if d.length() > TirsSol.rayon_de(cible) + rayon + 10.0 or absf(TirsSol.centre_de(cible).y - position.y) > (32.0 if cible is Giravion else 60.0):
 		return
 	if surface.temps - float(cible.get_meta("mordue", -9.0)) < ENTRE_MORSURES: # une seule bête à la fois : les autres attendent leur tour
 		return
