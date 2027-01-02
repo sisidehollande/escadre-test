@@ -5,8 +5,9 @@
 [resource]
 script = ExtResource("1")
 nom = "Explosive"
-description = "Explose à l'impact. Cadence -25 %."
+description = "Explose à l'impact, mais perce moins. Cadence -25 %."
 prix = 450
 couleur = Color(0.949, 0.3373, 0.2941, 1)
 cadence = 0.75
 zone = 22.0
+penetration = 0.75

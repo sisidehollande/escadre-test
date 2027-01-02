@@ -4,8 +4,8 @@
 
 [resource]
 script = ExtResource("1")
-nom = "Obusier à plasma"
-description = "Le gros canon des chars. Lent, il ouvre un bâtiment en deux."
+nom = "Canon de char"
+description = "Lent à recharger. De face, il perce tout ce qui roule. De biais, son obus peut glisser."
 prix = 900
 modele = "res://modeles/arme_canon_char.vox"
 degats = 88.0
@@ -13,12 +13,15 @@ contre_batiment = 1.6
 zone = 26.0
 cadence = 2.6
 portee = 520.0
-vitesse_projectile = 560.0
-chute = 0.5
-dispersion = 0.3
+vitesse_projectile = 1000.0
+chute = 1.0
+dispersion = 0.15
 longueur = 11.0
 epaisseur = 4.2
 couleur = Color(1.0000, 0.6275, 0.5333, 1)
 son = "canon_lourd"
 chargeur = 40
 cratere = 13.0
+obus = 1
+penetration = 200.0
+trainee = 0.2

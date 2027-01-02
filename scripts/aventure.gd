@@ -1368,12 +1368,24 @@ func _suivre_raid(delta: float) -> void:
 		_prochain_raid = randf_range(DELAI_RAID.x, DELAI_RAID.y)
 		lancer_raid()
 
+## Un petit vaisseau n'attire jamais une armada, un géant n'est pas attaqué par un seul chasseur.
+const GROS_VAISSEAU := 5000
+const RAID_MAX := {0: 3, 900: 4, 1800: 5, 3000: 6, 5000: 7, 12000: 9, 18000: 12} ## prix du gabarit -> bandits au plus
+
+static func taille_du_raid(voulu: int, prix: int) -> int:
+	var haut := 3
+	for p: int in RAID_MAX:
+		if prix >= p:
+			haut = RAID_MAX[p]
+	return clampi(voulu + (haut / 3 if prix >= GROS_VAISSEAU else 0), 1, haut)
+
 func lancer_raid() -> void:
-	var nb := clampi(1 + valeur_soute() / 220 + Profil.escales / 5, 1, 6)
+	var nb := taille_du_raid(1 + valeur_soute() / 220 + Profil.escales / 5, Profil.plan.fiche_gabarit().prix)
+	var gros := Profil.plan.fiche_gabarit().prix >= GROS_VAISSEAU
 	var av := vaisseau.avant()
 	var centre := vaisseau.position + av * 330.0
 	for i in nb:
-		var f := secteur.assaut[i % secteur.assaut.size()]
+		var f := secteur.assaut[(secteur.assaut.size() - 1 - i if gros else i) % secteur.assaut.size()] # devant un géant, ils envoient d'abord les lourds
 		var p := centre + Vector3((i - (nb - 1) * 0.5) * 75.0, randf_range(-30, 30), randf_range(-40, 40)).rotated(Vector3.UP, vaisseau.cap)
 		var b := ajouter(f, Vaisseau.ENNEMI, p, vaisseau.cap + PI)
 		b.arriver_en_saut()

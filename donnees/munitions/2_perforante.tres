@@ -5,9 +5,10 @@
 [resource]
 script = ExtResource("1")
 nom = "Perforante"
-description = "Coque +35 %, traverse une cible de plus. Bouclier -30 %."
+description = "Perce 40 % de blindage en plus, coque +35 %, traverse une cible de plus. Bouclier -30 %."
 prix = 250
 couleur = Color(1.0, 1.0, 1.0, 1)
 contre_coque = 1.35
 contre_bouclier = 0.7
 perce = 1
+penetration = 1.4

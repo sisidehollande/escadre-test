@@ -102,3 +102,13 @@ static func jauge_laser(d: Control, c: Vector2, arme: DonneesArme, charge: float
 	d.draw_arc(o, 16.0, 0, TAU, 32, Color(t, 0.25), 1.0)
 	if part > 0.0:
 		d.draw_arc(o, 16.0, -PI * 0.5, -PI * 0.5 + TAU * part, 32, t, 2.0 if tient > 0.0 or charge > 0.0 else 1.0)
+
+## Rond d'avance : viser là pour toucher une cible qui bouge. Un trait le relie à elle.
+static func repere_d_avance(d: Control, cible: Vector2, ou: Vector2, t: Color) -> void:
+	ou = ou.round()
+	if cible.distance_to(ou) > 12.0:
+		var v := (ou - cible).normalized()
+		d.draw_line(cible + v * 6.0, ou - v * 6.0, Color(t, 0.35), 1.0)
+	d.draw_arc(ou + Vector2(0.5, 0.5), 5.0, 0, TAU, 14, Color(Jeu.FOND, 0.7), 2.0)
+	d.draw_arc(ou + Vector2(0.5, 0.5), 5.0, 0, TAU, 14, t, 1.0)
+	d.draw_rect(Rect2(ou, Vector2(1, 1)), t)

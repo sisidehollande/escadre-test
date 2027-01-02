@@ -56,6 +56,8 @@ enum Capacite { AUCUNE, SONAR, TRANSFERT, ATELIER }
 
 @export_group("Mécanique")
 @export var coque := 100.0
+## Épaisseur de ses flancs, en millimètres. L'avant est plus épais, l'arrière plus mince (voir donnees/balistique.tres). 0 = aucune tôle.
+@export var blindage := 0.0
 @export var vitesse := 34.0
 @export var acceleration := 12.0
 ## Vitesse de virage en degrés par seconde.

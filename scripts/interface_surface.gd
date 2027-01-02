@@ -325,7 +325,11 @@ func _reperes_conduite(d: Control, m: Machine) -> void:
 		if k.vu and k.reste > 0 and k.pos.distance_to(m.position) > 170.0:
 			_fleche(k.pos, Jeu.ENNEMI, "Camp %d" % int(k.pos.distance_to(m.position) / 10.0))
 	if surface().balise:
-		_vers_la_base(d, m)
+		_vers_la_base(d, m, surface().balise.position, "Ta base", Balise.COULEUR)
+	var rang := 0
+	for p: int in surface().balises_voisines:
+		rang += 1
+		_vers_la_base(d, m, surface().balises_voisines[p].position, "Base de %s" % Reseau.pseudo_de(p), Jeu.VERT if Reseau.allie(p) else Jeu.ENNEMI, rang)
 	_dessiner_voisins(d, m)
 	if Jeu.aventure:
 		_dessiner_drones(d, Vector2(172, d.size.y - 40))
@@ -382,29 +386,28 @@ func _dessiner_voisins(d: Control, m: Machine) -> void:
 		d.draw_rect(Rect2(e - Vector2(11, 3), Vector2(roundf(22.0 * clampf(v.coque / v.fiche.coque, 0.0, 1.0)), 1)), c)
 
 ## Où est ma base : une maison au-dessus d'elle, ou une flèche au bord de l'écran quand elle est hors de vue.
-func _vers_la_base(d: Control, m: Machine) -> void:
-	var p := surface().balise.position
+func _vers_la_base(d: Control, m: Machine, p: Vector3, texte: String, teinte: Color, rang := 0) -> void:
 	var l := Machine._plat(p - m.position).length()
 	if l < 140.0:
 		return
-	var nom := "Ta base %d" % int(l / 10.0)
+	var nom := "%s %d" % [texte, int(l / 10.0)]
 	var w := Jeu.police_texte.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 	var cam := convoi.camera
 	if not cam.is_position_behind(p):
 		var e := _ecran(p)
 		if e.x > 8 and e.x < d.size.x - 8:
 			e.y = clampf(e.y, 60.0, d.size.y - 90.0)
-			Balise.icone(d, e)
-			_texte(d, nom, (e - Vector2(w * 0.5, 7)).round(), Balise.COULEUR)
+			Balise.icone(d, e, teinte)
+			_texte(d, nom, (e - Vector2(w * 0.5, 7)).round(), teinte)
 			return
 	var v := p - m.position
 	var droite := angle_difference(m.visee + cam.regard.x, atan2(-v.x, -v.z)) < 0.0
 	var x := d.size.x - 12.0 if droite else 12.0
 	var s := 1.0 if droite else -1.0
-	var y := roundf(d.size.y * 0.42)
-	d.draw_colored_polygon(PackedVector2Array([Vector2(x + s * 5, y), Vector2(x - s, y - 4), Vector2(x - s, y + 4)]), Balise.COULEUR)
-	Balise.icone(d, Vector2(x - s * 8, y + 1))
-	_texte(d, nom, Vector2(x - 14 - w if droite else x + 14, y + 3), Balise.COULEUR)
+	var y := roundf(d.size.y * 0.42) + rang * 13.0
+	d.draw_colored_polygon(PackedVector2Array([Vector2(x + s * 5, y), Vector2(x - s, y - 4), Vector2(x - s, y + 4)]), teinte)
+	Balise.icone(d, Vector2(x - s * 8, y + 1), teinte)
+	_texte(d, nom, Vector2(x - 14 - w if droite else x + 14, y + 3), teinte)
 
 ## Cases des drones du vaisseau, repère au-dessus de chacun, et ce que ferait un clic.
 func _dessiner_drones(d: Control, o: Vector2) -> void:
@@ -453,6 +456,8 @@ func _radar(d: Control, m: Machine) -> void:
 				points.append([k.pos, Color("ffe795"), 1])
 	if surface().balise:
 		points.append([surface().balise.position, Balise.COULEUR, 3])
+	for p: int in surface().balises_voisines:
+		points.append([surface().balises_voisines[p].position, Jeu.VERT if Reseau.allie(p) else Jeu.ENNEMI, 3])
 	HudRadar.ecran(d, r, Vector2(d.size.x - 40, 40), 34.0, m.visee + convoi.camera.regard.x, points, convoi.temps)
 	var cible := r.tenue() as Hostile
 	var avance := Vector3.INF
@@ -481,9 +486,15 @@ func _viser(d: Control, m: Machine, c: Vector2) -> void:
 		if h and is_instance_valid(h) and h.vivant:
 			HudMissiles.accrochage(d, convoi.camera, arme, TirsSol.centre_de(h), m.arme_sol.verrou, m.arme_sol._voit, convoi.temps)
 		return
-	if h and is_instance_valid(h) and h.vivant and not (m.radar and m.radar.tenue() == h) and not convoi.camera.is_position_behind(h.position):
-		var a := convoi.camera.unproject_position(Surface.anticiper(m.arme_sol.global_position, TirsSol.centre_de(h), h.vitesse_reelle(), m.arme_sol.arme)).round()
-		d.draw_rect(Rect2(a - Vector2(2, 2), Vector2(5, 5)), m.arme_sol.arme.couleur, false, 1.0)
+	if h and is_instance_valid(h) and h.vivant and arme.type == DonneesArme.Type.PROJECTILE and not convoi.camera.is_position_behind(h.position):
+		var ou := s.repere_d_avance(m.arme_sol.global_position, h, arme, m)
+		var t := Balistique.pronostic_sol(arme, m.arme_sol.global_position, h, m.vitesse_reelle(), convoi.trajet)
+		if t == Color.WHITE:
+			t = arme.couleur
+		if h is Machine or not Balistique.assistee():
+			HudVol.repere_d_avance(d, _ecran(TirsSol.centre_de(h)), _ecran(ou), t)
+		else:
+			d.draw_rect(Rect2(_ecran(ou) - Vector2(2, 2), Vector2(5, 5)), t, false, 1.0)
 
 ## Là où tomberaient les bombes si on les lâchait maintenant : le tapis entier, de la première à la dernière.
 func _repere_de_bombe(d: Control, m: Machine, arme: DonneesArme) -> void:

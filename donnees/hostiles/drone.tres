@@ -13,5 +13,6 @@ coque = 30.0
 vitesse = 120.0
 capteurs = 520.0
 distance = 90.0
-butin = 20
+butin = 10
 masse = 0.4
+blindage = 5.0

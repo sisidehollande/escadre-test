@@ -35,18 +35,11 @@ static func vitesse_obus(dir: Vector3, vitesse: float, tireur: Vector3) -> float
 
 ## Seul ce qui pèse garde l'élan du tireur. La lumière et le plasma n'ont pas de masse à emporter.
 static func a_une_masse(arme: DonneesArme) -> bool:
-	return arme.chargeur > 0 and arme.type == DonneesArme.Type.PROJECTILE
+	return arme.type == DonneesArme.Type.PROJECTILE and not arme.energie and (arme.chargeur > 0 or arme.obus != DonneesArme.Obus.AUCUN)
 
 ## Vitesse utile d'un tir, pour savoir où viser une cible qui bouge.
 static func vitesse_utile(arme: DonneesArme, dir: Vector3, tireur: Vector3) -> float:
 	return vitesse_obus(dir, arme.vitesse_projectile, tireur) if a_une_masse(arme) else arme.vitesse_projectile
-
-## Là où il faut tirer pour toucher une cible qui bouge : l'endroit où elle sera quand le tir arrivera.
-static func avance(arme: DonneesArme, ici: Vector3, cible: Vector3, vit_cible: Vector3, tireur: Vector3) -> Vector3:
-	var p := cible
-	for i in 4: # plus la cible fuit, plus le tir vole longtemps : on affine
-		p = cible + vit_cible * minf(ici.distance_to(p) / maxf(vitesse_utile(arme, (p - ici).normalized(), tireur), 1.0), 3.0)
-	return p
 
 ## Attraction des planètes en « p », dans l'espace.
 static func attraction(p: Vector3, planetes: Array) -> Vector3:

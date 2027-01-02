@@ -24,9 +24,9 @@ func _init() -> void:
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(h)
-	for i in 3:
-		_onglets.append(_bouton(["Son", "Touches", "Vidéo"][i], 90, montrer.bind(i)))
-	for i in [2, 0, 1]:
+	for i in 4:
+		_onglets.append(_bouton(["Son", "Touches", "Vidéo", "Combat"][i], 90, montrer.bind(i)))
+	for i in [2, 0, 1, 3]:
 		h.add_child(_onglets[i])
 	_pages = VBoxContainer.new()
 	_pages.add_theme_constant_override("separation", 5)
@@ -53,6 +53,7 @@ func montrer(page: int) -> void:
 	match page:
 		0: _page_son()
 		1: _page_touches()
+		3: _page_combat()
 		_: _page_video()
 
 # ------------------------------------------------------------------ son
@@ -152,6 +153,10 @@ func _case_a_cocher(v: Control, t: String, oui: bool, f: Callable, note: String)
 	n.custom_minimum_size.x = 130
 	n.add_theme_color_override("font_color", Jeu.TEXTE_DOUX)
 	h.add_child(n)
+
+# ------------------------------------------------------------------ combat
+func _page_combat() -> void:
+	_case_a_cocher(_pages, "Visée assistée des canons", Balistique.assistee(), Balistique.assister, "ils tirent seuls devant la cible")
 
 # ------------------------------------------------------------------ touches
 func _page_touches() -> void:

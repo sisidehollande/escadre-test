@@ -77,8 +77,20 @@ func _creer_machines() -> void:
 		ferraille += region().dotation
 	for b in relief.gisements: # un vaisseau ou une machine ne traverse pas un gisement
 		relief._boucher(b.pos, 1)
+	_origine = relief.depart
+	if not relief.sites.is_empty(): # à plusieurs, chacun commence chez soi, loin des autres
+		_ma_place = clampi(Reseau.place, 0, relief.sites.size() - 1)
+		relief.depart = relief.sites[_ma_place]
+		for g in relief.gisements:
+			if g.get("site", -1) == _ma_place:
+				g.vu = true
+				g.noeud.visible = true
 	if Jeu.aventure: # avant le vaisseau : il arrive au-dessus de la base
 		colonie = Profil.colonie(Profil.planete_id(planete))
+		if _ma_place >= 0:
+			if colonie.active() and colonie.place != _ma_place: # un autre joueur a pris ce terrain : la base nous suit
+				colonie.a_replacer = true
+			colonie.place = _ma_place
 		if colonie.a_replacer:
 			_replacer_base()
 	_creer_porteur()
@@ -144,15 +156,18 @@ func _restaurer() -> void:
 		b.reprendre(d)
 	_calculer_reseau()
 
+var _origine := Vector3.ZERO ## le point d'arrivée en solo : les camps s'y réfèrent, pour être à la même place chez tous les joueurs
+var _ma_place := -1           ## notre terrain de départ, -1 en solo
+
 ## Base construite avant l'agrandissement des cartes : on la repose entière sur le terrain plat de l'arrivée.
 func _replacer_base() -> void:
 	var de := relief.depart - colonie.centre()
 	if Profil.astroports.has(Profil.planete_id(planete)): # la piste est au centre
 		de += Vector3(0, 0, 230)
-	var k := 0
+	var k := maxi(_ma_place, 0) * Relief.GISEMENTS_SITE
 	for d in colonie.batiments:
-		d.x += de.x
-		d.z += de.z
+		d.x = clampf(d.x + de.x, -relief.zone.x + 90.0, relief.zone.x - 90.0)
+		d.z = clampf(d.z + de.z, -relief.zone.y + 90.0, relief.zone.y - 90.0)
 		if d.gisement >= 0 and k < relief.gisements.size():
 			d.gisement = k
 			k += 1
@@ -174,6 +189,26 @@ func _caler_gisements() -> void:
 		g.noeud.visible = true
 
 var balise: Balise
+var balises_voisines := {} ## numéro du joueur -> Balise de sa base
+
+## La base d'un autre joueur se voit de loin : on peut aller la défendre, ou l'attaquer.
+func _suivre_bases_voisines() -> void:
+	var coeurs := {}
+	for b in batiments_voisins:
+		if b.en_service() and (not coeurs.has(b.voisin) or b.fiche.role == DonneesBatiment.Role.GENERATEUR and coeurs[b.voisin].fiche.role != DonneesBatiment.Role.GENERATEUR):
+			coeurs[b.voisin] = b
+	for p: int in balises_voisines.keys():
+		if not coeurs.has(p):
+			balises_voisines[p].queue_free()
+			balises_voisines.erase(p)
+	for p: int in coeurs:
+		if not balises_voisines.has(p):
+			var n := Balise.new()
+			add_child(n)
+			n.installer(900.0, 9.0, Jeu.VERT if Reseau.allie(p) else Jeu.ENNEMI)
+			balises_voisines[p] = n
+		var o: Vector3 = coeurs[p]._sol
+		balises_voisines[p].position = Vector3(o.x, relief.hauteur(o.x, o.z) + 95.0, o.z)
 
 ## Plante la balise au cœur de la base, dès le premier bâtiment.
 func _suivre_balise() -> void:
@@ -195,6 +230,7 @@ func _synchroniser() -> void:
 		relief.nouveaux = false
 		Profil.garder_crateres(planete, relief.crateres)
 	_suivre_balise()
+	_suivre_bases_voisines()
 	for b in batiments:
 		if not b.dossier.is_empty():
 			b.dossier.alimente = b.alimente
@@ -748,16 +784,16 @@ func _creer_camps() -> void:
 		for essai in 500:
 			var p := Vector3(rng.randf_range(-relief.zone.x, relief.zone.x) * 0.9, 0, rng.randf_range(-relief.zone.y, relief.zone.y) * 0.9)
 			if i == 0: # le premier est assez près pour qu'on le croise
-				p = relief.depart + Vector3(sin(essai * 2.4), 0, cos(essai * 2.4)) * rng.randf_range(780, 1050)
+				p = _origine + Vector3(sin(essai * 2.4), 0, cos(essai * 2.4)) * rng.randf_range(780, 1050)
 			if absf(p.x) > relief.zone.x - 180.0 or absf(p.z) > relief.zone.y - 180.0 or not relief.praticable(p, 4) or relief.sur_glace(p):
 				continue
-			if relief.dans_un_poste(p, 220.0) or p.distance_to(relief.depart) < 700.0 or camps.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 650.0):
+			if relief.dans_un_poste(p, 220.0) or p.distance_to(_origine) < 700.0 or relief.sites.any(func(s: Vector3) -> bool: return s.distance_to(p) < 1000.0) or camps.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 650.0):
 				continue
 			if relief.gisements.any(func(g: Dictionary) -> bool: return g.pos.distance_to(p) < 120.0):
 				continue
 			p.y = relief.hauteur(p.x, p.z)
 			var cle := "%s:%d" % [Profil.planete_id(planete), i]
-			var rase: bool = Profil.camps.has(cle) and Profil.escales - int(Profil.camps[cle]) <= 6
+			var rase: bool = Profil.camps.has(cle) and Profil.escales - int(Profil.camps[cle]) <= 10
 			var c := {"pos": p, "reste": 0, "vu": false, "noeud": relief._poser("camp_bandit", p, rng.randf() * TAU, 1.25), "cle": cle}
 			camps.append(c)
 			relief._boucher(p, 4)
@@ -798,7 +834,7 @@ func _creer_faune() -> void:
 func _lacher_meute(id: String) -> void:
 	for essai in 200:
 		var p := Vector3(randf_range(-relief.zone.x, relief.zone.x) * 0.92, 0, randf_range(-relief.zone.y, relief.zone.y) * 0.92)
-		if p.distance_to(relief.depart) < 700.0 or relief.dans_un_poste(p, 160.0) or relief.sur_glace(p) or not relief.praticable(p, 3) or machine_proche(p, 700.0):
+		if p.distance_to(relief.depart) < 700.0 or relief.sites.any(func(s: Vector3) -> bool: return s.distance_to(p) < 700.0) or relief.dans_un_poste(p, 160.0) or relief.sur_glace(p) or not relief.praticable(p, 3) or machine_proche(p, 700.0):
 			continue
 		if camps.any(func(c: Dictionary) -> bool: return c.pos.distance_to(p) < 260.0) or hostiles.any(func(h: Hostile) -> bool: return h.camp == Hostile.FAUNE and h.position.distance_to(p) < 600.0):
 			continue
@@ -898,8 +934,7 @@ func voit(a: Vector3, b: Vector3) -> bool:
 static func anticiper(de: Vector3, but: Vector3, vitesse: Vector3, arme: DonneesArme, tireur := Vector3.ZERO) -> Vector3:
 	if arme.type in [DonneesArme.Type.RAYON, DonneesArme.Type.ARC]:
 		return but
-	var t := de.distance_to(but) / Physique.vitesse_utile(arme, (but - de).normalized(), tireur)
-	return but + vitesse * t + Vector3.UP * 0.5 * arme.chute * Physique.pesanteur(Physique.monde) * t * t
+	return Balistique.solution(arme, de, but, vitesse, tireur, Physique.monde)
 
 ## Point visé par le joueur : l'hostile près du viseur, sinon le relief.
 ## Le radar ou le sonar de la machine que l'on conduit.
@@ -976,10 +1011,16 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 			mieux = tenue
 	if m.arme_sol:
 		m.arme_sol.cible = mieux
-	if mieux is Machine and arme.type != DonneesArme.Type.MISSILE: # un joueur : le tir part droit dans le viseur
+	if mieux is Machine and not arme.type in [DonneesArme.Type.MISSILE, DonneesArme.Type.PROJECTILE]: # un joueur : le rayon part droit dans le viseur
 		return oeil + dir * oeil.distance_to(mieux.position)
 	if mieux:
-		return anticiper(de, TirsSol.centre_de(mieux), mieux.vitesse_reelle(), arme, m.vitesse_reelle())
+		var but := anticiper(de, TirsSol.centre_de(mieux), mieux.vitesse_reelle(), arme, m.vitesse_reelle())
+		if arme.type == DonneesArme.Type.PROJECTILE and not arme.largage and (mieux is Machine or not Balistique.assistee()): # l'obus part là où l'on vise, à la bonne hausse pour cette distance
+			var repere := repere_d_avance(de, mieux, arme, m)
+			var vise := oeil + dir * oeil.distance_to(repere)
+			if mieux is Machine or dir.angle_to(repere - oeil) > deg_to_rad(Balistique.reglages().aide_repere) + TirsSol.rayon_de(mieux) * 0.35 / maxf(oeil.distance_to(repere), 1.0):
+				but += vise - repere
+		return but
 	var p := oeil + dir * (arme.portee + devant)
 	for i in int(arme.portee / 8.0):
 		var q := oeil + dir * (devant + 10.0 + i * 8.0)
@@ -987,6 +1028,10 @@ func point_vise(de: Vector3, m: Machine, arme: DonneesArme) -> Vector3:
 			p = q
 			break
 	return anticiper(de, p, Vector3.ZERO, arme, m.vitesse_reelle())
+
+## Là où sera cette cible quand l'obus arrivera : le viseur doit être dessus. La hausse, elle, se règle toute seule.
+func repere_d_avance(de: Vector3, c: Node3D, arme: DonneesArme, m: Machine) -> Vector3:
+	return Balistique.solution(arme, de, TirsSol.centre_de(c), c.vitesse_reelle() if c.has_method("vitesse_reelle") else Vector3.ZERO, m.vitesse_reelle(), trajet, false)
 
 ## Tout ce que nos tirs peuvent toucher : les ennemis, les machines et les bases des joueurs adverses.
 func adversaires() -> Array:
@@ -1170,7 +1215,10 @@ func tirer_rayon(a: Vector3, dir: Vector3, arme: DonneesArme, voulu := true) -> 
 			arrete = true
 		if arme.zone > 0.0:
 			tirs._boum(h.position, arme)
-		tirs.toucher(h, arme.degats, arme, TirsSol.centre_de(h), voulu)
+		var q := Balistique.frapper_sol(arme, h, TirsSol.centre_de(h), dir)
+		tirs.toucher(h, arme.degats * q[1], arme, TirsSol.centre_de(h), voulu)
+		if voulu:
+			tirs.annoncer(q[0], h, TirsSol.centre_de(h))
 	if not arrete:
 		frapper_dome(dome[0], arme.degats, arme, fin, 0, 0, voulu)
 	effets.rayon(a, fin, arme.couleur, arme.epaisseur, 0.35)
@@ -1251,6 +1299,9 @@ func alerter(h: Hostile) -> void:
 		if a.camp == h.camp and a.position.distance_to(h.position) < (420.0 if h.camp >= -1 else 130.0) and a.meute == h.meute:
 			a.alerte = maxf(a.alerte, 9.0)
 
+const PRIME_CAMP := 60
+const PRIME_CAMP_LOIN := 25
+
 func hostile_detruit(h: Hostile) -> void:
 	hostiles.erase(h)
 	var ici := Profil.planete_id(planete)
@@ -1274,7 +1325,7 @@ func hostile_detruit(h: Hostile) -> void:
 		return
 	Profil.camps[c.cle] = Profil.escales
 	annoncer(Contrats.signaler(DonneesContrat.Type.CAMP, ici))
-	var prime := 120 + 90 * h.camp
+	var prime := PRIME_CAMP + PRIME_CAMP_LOIN * h.camp
 	Profil.credits += prime
 	Profil.ranger("5_ferraille", 8)
 	Sons.jouer("victoire")
@@ -1291,8 +1342,8 @@ func hostile_detruit(h: Hostile) -> void:
 func _bandits_au_sol(delta: float) -> void:
 	_attente_defense -= delta
 	if _defense > 0 and _attente_defense <= 0.0 and not hostiles.any(func(h: Hostile) -> bool: return h.camp == -1):
-		message.emit("Base défendue : +%d cr" % (_defense * 40), Jeu.VERT)
-		Profil.credits += _defense * 40
+		message.emit("Base défendue : +%d cr" % (_defense * 30), Jeu.VERT)
+		Profil.credits += _defense * 30
 		_defense = 0
 		Sons.jouer("victoire")
 	touche_confirmee = maxf(touche_confirmee - delta, 0.0)
@@ -1319,7 +1370,11 @@ func _bandits_au_sol(delta: float) -> void:
 	if _prochaine_attaque <= 0.0:
 		_prochaine_attaque = randf_range(DELAI_ATTAQUE.x, DELAI_ATTAQUE.y)
 		if camps.any(func(c: Dictionary) -> bool: return c.reste > 0) and hostiles.filter(func(h: Hostile) -> bool: return h.camp == -1).size() < 6:
-			attaquer_au_sol(clampi(1 + Profil.escales / 5, 1, 4))
+			var autres := visiteurs.filter(func(v: Machine) -> bool: return not v.volant and v.vivant and v.visible)
+			if not autres.is_empty() and randf() < float(autres.size()) / (autres.size() + 1.0): # à plusieurs, chacun son tour
+				lancer_motards(clampi(1 + Profil.escales / 5, 1, 4), false, autres.pick_random().position)
+			else:
+				attaquer_au_sol(clampi(1 + Profil.escales / 5, 1, 4))
 
 ## « base » : ils visent les bâtiments plutôt que la machine la plus proche.
 func attaquer_au_sol(n: int, base := false) -> void:
@@ -1337,12 +1392,49 @@ func attaquer_au_sol(n: int, base := false) -> void:
 
 var _attente_defense := 0.0
 
-func lancer_motards(n: int, base: bool, la: Vector3) -> void:
+## Un endroit à 620 d'ici d'où une moto peut vraiment venir jusqu'à nous.
+func place_d_assaut(la: Vector3) -> Vector3:
 	var a := randf() * TAU
+	var secours := Vector3.INF
+	var chemins := 0
+	for essai in 40:
+		var p := la + Vector3(sin(a), 0, cos(a)) * (620.0 + essai * 8.0)
+		a += 2.4
+		if absf(p.x) > relief.zone.x - 80.0 or absf(p.z) > relief.zone.y - 80.0 or not relief.praticable(p, 2) or relief.dans_un_poste(p, 60.0):
+			continue
+		if secours == Vector3.INF:
+			secours = p
+		var route := relief.chemin(p, la)
+		chemins += 1
+		if route.size() > 2 and route.size() < 120 or chemins >= 5:
+			return p if route.size() > 2 else secours
+	return secours if secours != Vector3.INF else la + Vector3(sin(a), 0, cos(a)) * 400.0
+
+func batiment_proche(p: Vector3) -> Batiment:
+	var mieux: Batiment = null
+	var d := INF
+	for b: Batiment in batiments + batiments_voisins:
+		if b.en_service() and b.position.distance_to(p) < d:
+			d = b.position.distance_to(p)
+			mieux = b
+	return mieux
+
+## Un pillard qui n'a plus rien à faire ici s'en va, sans prime pour personne.
+func hostile_reparti(h: Hostile) -> void:
+	hostiles.erase(h)
+	if not h.distant and Reseau.sol.surface == self:
+		h.dernier = -1
+		Reseau.sol.hostile_mort(h)
+
+func lancer_motards(n: int, base: bool, la: Vector3) -> void:
+	var centre := place_d_assaut(la)
 	for k in n:
-		var p := la + Vector3(sin(a), 0, cos(a)) * 620.0 + Vector3(randf_range(-50, 50), 0, randf_range(-50, 50))
-		p.x = clampf(p.x, -relief.zone.x + 80.0, relief.zone.x - 80.0)
-		p.z = clampf(p.z, -relief.zone.y + 80.0, relief.zone.y - 80.0)
+		var p := centre
+		for essai in 12:
+			p = centre + Vector3(randf_range(-60, 60), 0, randf_range(-60, 60))
+			if relief.praticable(p, 1):
+				break
+			p = centre
 		var h := _ajouter_hostile("motard", p, -1)
 		h.alerte = 60.0
 		h.poste = la

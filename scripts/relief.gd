@@ -13,6 +13,13 @@ var nz := 0
 var demi := Vector2.ZERO      ## moitié du terrain, en unités
 var zone := Vector2.ZERO      ## moitié de la zone de jeu : au-delà, le terrain continue, mais le compte à rebours commence
 var depart := Vector3.ZERO
+## À plusieurs : un terrain de départ par joueur, loin les uns des autres. Les deux premiers sont face à face. Vide en solo.
+var sites: Array[Vector3] = []
+const NB_SITES := 8
+const ANGLES_SITES := [0.0, 180.0, 90.0, 270.0, 45.0, 225.0, 135.0, 315.0]
+const RAYON_SITES := 0.55         ## distance au centre, en part de la zone
+const GISEMENTS_SITE := 4
+const ECART_SITES := 1300.0
 var arrivee := Vector3.ZERO
 var caches: Array[Dictionary] = []     ## {pos, noeud, pleine}
 var crevasses: Array[Dictionary] = []  ## {pos, rayon, angle, vue, noeud}
@@ -110,11 +117,23 @@ func monter() -> void:
 
 func _placer_gisements(rng: RandomNumberGenerator) -> void:
 	var s: DonneesSurface = trajet
+	for i in sites.size(): # chacun a les mêmes gisements autour de sa base, aussi riches
+		for k in GISEMENTS_SITE:
+			for essai in 400:
+				var a := rng.randf() * TAU
+				var p := sites[i] + Vector3(sin(a), 0, cos(a)) * rng.randf_range(230.0, 520.0 + essai * 1.5)
+				if not praticable(p, 5 if essai < 250 else 2) or gisements.any(func(g: Dictionary) -> bool: return p.distance_to(g.pos) < 170.0):
+					continue
+				p.y = hauteur(p.x, p.z)
+				gisements.append({"pos": p, "stock": float((s.stock_gisement.x + s.stock_gisement.y) / 2), "vu": false, "site": i, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": false})
+				break
+	var communs := gisements.size()
 	for essai in 4000:
-		if gisements.size() >= s.gisements:
+		if gisements.size() - communs >= s.gisements:
 			break
 		var p := Vector3(rng.randf_range(-zone.x, zone.x) * 0.95, 0, rng.randf_range(-zone.y, zone.y) * 0.95)
-		if gisements.size() < s.gisements_visibles: # les premiers sont près du point d'arrivée
+		var devant := sites.is_empty() and gisements.size() < s.gisements_visibles
+		if devant: # les premiers sont près du point d'arrivée
 			p = depart + Vector3(rng.randf_range(-620, 620), 0, rng.randf_range(-620, 620))
 		if dans_un_poste(p, 60.0) or not praticable(p, 5) or sur_glace(p) or absf(p.x) > zone.x - 120.0 or absf(p.z) > zone.y - 120.0:
 			continue
@@ -127,24 +146,32 @@ func _placer_gisements(rng: RandomNumberGenerator) -> void:
 			libre = libre and p.distance_to(c.pos) > 90.0
 		if libre:
 			p.y = hauteur(p.x, p.z)
-			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_gisement.x, s.stock_gisement.y)), "vu": gisements.size() < s.gisements_visibles, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": false})
+			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_gisement.x, s.stock_gisement.y)), "vu": devant, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": false})
 	# les filons : praticables à pied, mais trop raides ou trop hauts pour les roues
 	var nb := 0
+	var servis := {} # terrains de départ qui ont déjà leur filon
 	for essai in 6000:
 		if nb >= s.filons:
 			break
 		var p := Vector3(rng.randf_range(-zone.x, zone.x) * 0.95, 0, rng.randf_range(-zone.y, zone.y) * 0.95)
-		if nb == 0:
+		var site := essai / 60 if essai < sites.size() * 60 else -1
+		if servis.has(site):
+			continue
+		if site >= 0:
+			p = sites[site] + Vector3(rng.randf_range(-800, 800), 0, rng.randf_range(-800, 800))
+		elif nb == 0 and sites.is_empty():
 			p = depart + Vector3(rng.randf_range(-700, 700), 0, rng.randf_range(-700, 700))
 		if praticable(p, 1) or _grille_mecha.is_point_solid(_noeud(p)) or sur_glace(p):
 			continue
 		var libre := true
 		for g in gisements:
 			libre = libre and p.distance_to(g.pos) > 200.0
-		if libre and not chemin_mecha(depart, p).is_empty():
+		if libre and not chemin_mecha(depart if site < 0 else sites[site], p).is_empty():
 			p.y = hauteur(p.x, p.z)
-			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_filon.x, s.stock_filon.y)), "vu": nb == 0, "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": true})
+			gisements.append({"pos": p, "stock": float(rng.randi_range(s.stock_filon.x, s.stock_filon.y)), "vu": nb == 0 and sites.is_empty(), "noeud": null, "foreuse": null, "angle": rng.randf() * TAU, "filon": true})
 			nb += 1
+			if site >= 0:
+				servis[site] = true
 
 # ------------------------------------------------------------------ génération
 ## Les bases laissées par les colons : [fiche, position].
@@ -207,6 +234,12 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 		for i in 3:
 			lacs.append([[0.17, 0.80, 0.42][i] + rng.randf_range(-0.05, 0.05), [0.30, 0.34, 0.12][i] + rng.randf_range(-0.04, 0.04), rng.randf_range(0.05, 0.085), rng.randf_range(0.045, 0.075)])
 	_sc["lacs"] = lacs
+	sites.clear()
+	if trajet is DonneesSurface and Profil.multi:
+		_choisir_sites(g)
+		for s in sites:
+			plats.append([s, 230.0])
+	_sc["pistes"] = _tracer_pistes()
 	_choisir_plaines(g)
 	_colonnes.resize(nx)
 	_ensemble(_sculpter_colonne, nx)
@@ -219,6 +252,55 @@ func _sculpter(rng: RandomNumberGenerator) -> void:
 	_colonnes.clear()
 	depart.y = hauteur(depart.x, depart.z)
 	arrivee.y = hauteur(arrivee.x, arrivee.z)
+	for i in sites.size():
+		sites[i].y = hauteur(sites[i].x, sites[i].z)
+
+## À plusieurs, une piste au fond d'un vallon relie chaque terrain de départ à ses voisins : même un char peut aller partout.
+## Chaque piste est une suite de points, en cases, qui serpente un peu.
+const LARGEUR_PISTE := 5.0
+func _tracer_pistes() -> Array:
+	var l := []
+	var tour := sites.duplicate()
+	tour.sort_custom(func(a: Vector3, b: Vector3) -> bool: return atan2(a.x, a.z) < atan2(b.x, b.z))
+	for i in tour.size():
+		var a := Vector2(tour[i].x + demi.x, tour[i].z + demi.y) / CASE
+		var b := Vector2(tour[(i + 1) % tour.size()].x + demi.x, tour[(i + 1) % tour.size()].z + demi.y) / CASE
+		var travers := (b - a).normalized().orthogonal()
+		var avant := a
+		var n := maxi(int(a.distance_to(b) / 14.0), 2)
+		for k in range(1, n + 1):
+			var u := float(k) / n
+			var p: Vector2 = a.lerp(b, u) + travers * (sin(u * TAU) * 9.0 + _sc.sinueux.get_noise_2d(k * 9.0, i * 200.0) * 26.0) * sin(u * PI)
+			l.append([avant, p])
+			avant = p
+	return l
+
+## Un terrain par joueur, à la même distance du centre, loin des bases abandonnées, des lacs et des volcans.
+func _choisir_sites(g: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = g + 501
+	var tour := rng.randf() * TAU
+	for i in NB_SITES:
+		var mieux := Vector3.ZERO
+		var note := -INF
+		for essai in 90:
+			var a := tour + deg_to_rad(ANGLES_SITES[i]) + rng.randf_range(-0.2, 0.2)
+			var p := Vector3(sin(a) * zone.x, 0, cos(a) * zone.y) * RAYON_SITES * rng.randf_range(0.9, 1.1)
+			var ecart := INF
+			for q in postes():
+				ecart = minf(ecart, Vector2(p.x - q[1].x, p.z - q[1].z).length() - q[0].rayon - 600.0)
+			for s in sites:
+				ecart = minf(ecart, p.distance_to(s) - ECART_SITES)
+			ecart = minf(ecart, p.distance_to(depart) - 700.0)
+			var u := Vector2((p.x + demi.x) / CASE, (p.z + demi.y) / CASE)
+			for l: Array in _sc.lacs:
+				ecart = minf(ecart, (Vector2((u.x / nx - l[0]) / l[2], (u.y / nz - l[1]) / l[3]).length() - 1.7) * 900.0)
+			for c: Array in _sc.cones:
+				ecart = minf(ecart, (u.distance_to(c[0]) - c[1]) * CASE - 420.0)
+			if minf(ecart, 250.0) - essai * 0.5 > note:
+				note = minf(ecart, 250.0) - essai * 0.5
+				mieux = p
+		sites.append(mieux)
 
 ## Choisit les plaines : près de l'arrivée et des bases d'abord, puis au hasard, loin des lacs et des volcans.
 func _choisir_plaines(g: int) -> void:
@@ -227,15 +309,16 @@ func _choisir_plaines(g: int) -> void:
 		return
 	var rng := RandomNumberGenerator.new() # le sien : le reste du monde ne change pas de place
 	rng.seed = g + 77
-	var ancres := [depart]
+	var ancres := [depart] if sites.is_empty() else sites.duplicate()
+	var voulues := trajet.plaines + sites.size()
 	for q in postes():
 		ancres.append(q[1])
-	for essai in trajet.plaines * 60:
-		if plaines.size() >= trajet.plaines:
+	for essai in voulues * 60:
+		if plaines.size() >= voulues:
 			break
 		var r := rng.randf_range(trajet.taille_plaine.x, trajet.taille_plaine.y) / CASE
 		var c := Vector2(rng.randf_range(0.07, 0.93) * nx, rng.randf_range(0.07, 0.93) * nz)
-		var pres := plaines.size() < ancres.size() and essai < trajet.plaines * 30
+		var pres := plaines.size() < ancres.size() and essai < voulues * 30
 		if pres:
 			var a: Vector3 = ancres[plaines.size()]
 			c = Vector2(a.x + demi.x, a.z + demi.y) / CASE + Vector2.from_angle(rng.randf() * TAU) * r * rng.randf_range(0.35, 0.8)
@@ -308,6 +391,7 @@ func _sculpter_colonne(x: int) -> void:
 	var etendues := plaines.filter(func(p: Dictionary) -> bool: return absf(x - p.c.x) < p.r * 1.6)
 	var px := x * CASE - demi.x
 	var plats: Array = _sc.plats.filter(func(p: Array) -> bool: return absf(px - p[0].x) < p[1] * 1.9 + 1.0)
+	var pistes: Array = _sc.pistes.filter(func(p: Array) -> bool: return x > minf(p[0].x, p[1].x) - 24.0 and x < maxf(p[0].x, p[1].x) + 24.0)
 	var haut_plateau := trajet.hauteur_plateau
 	var haut_monts := trajet.hauteur_montagnes
 	var haut_dunes := trajet.dunes
@@ -362,6 +446,17 @@ func _sculpter_colonne(x: int) -> void:
 		if d < 21.0:
 			h = lerpf(26.0 + sinueux.get_noise_2d(x * 2, 90) * 16.0, h, smoothstep(7.5, 20.0, d))
 			sol[z] = 0
+		if not pistes.is_empty():
+			var loin := INF
+			for p in pistes:
+				if z > minf(p[0].y, p[1].y) - 24.0 and z < maxf(p[0].y, p[1].y) + 24.0:
+					var ici := Vector2(x, z)
+					loin = minf(loin, ici.distance_to(Geometry2D.get_closest_point_to_segment(ici, p[0], p[1])))
+			if loin < 21.0:
+				h = lerpf(32.0, h, smoothstep(LARGEUR_PISTE, 20.0, loin))
+				if loin < LARGEUR_PISTE + 2.0:
+					gel[z] = 0
+					sol[z] = 0
 		for p in plats:
 			var q := Vector2(x * CASE - demi.x - p[0].x, z * CASE - demi.y - p[0].z).length()
 			if q < p[1] * 1.9:

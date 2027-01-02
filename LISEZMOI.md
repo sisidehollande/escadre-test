@@ -52,7 +52,9 @@ Tu commences à Port Brumaire avec la Luciole, un petit vaisseau, et 120 crédit
 **Partie libre** (menu) : tous les vaisseaux, toutes les pièces et 250 000 crédits, sur une sauvegarde à part. C'est l'endroit pour essayer le Colosse.
 
 **Viser**
-- Les tirs partent là où pointe la croix. Un cadre rouge entoure l'ennemi pris pour cible : les canons anticipent alors sa course. Un cadre gris veut dire qu'il est trop loin.
+- Les tirs partent là où pointe la croix. Un cadre rouge entoure l'ennemi pris pour cible. Un cadre gris veut dire qu'il est trop loin.
+- Un rond relié à la cible montre où viser pour que l'obus et elle arrivent ensemble. **Options, Combat, Visée assistée** : les canons tirent alors tout seuls devant la cible.
+- Couleur de la croix : **vert**, l'obus percera le blindage ; **orange**, peut-être ; **rouge**, non. Voir « Obus et blindages ».
 - Les petits cercles de couleur montrent où regarde chaque arme : une grosse tourelle met du temps à rejoindre la croix, et ne tire qu'une fois alignée.
 - Le petit cercle bleu montre où pointe le nez du vaisseau.
 
@@ -143,6 +145,7 @@ Un joueur héberge, jusqu'à sept autres le rejoignent. Tout le monde doit avoir
 - Les ennemis, les bêtes, le minerai, les coffres, les rochers cassés et la météo sont les mêmes pour tous. La prime va à celui qui abat, un camp rasé paie tout le monde.
 - Les ennemis vivent chez le premier arrivé. S'il repart, le suivant prend la relève sans que rien ne disparaisse.
 - Sans équipe commune, vos tirs vous blessent, sauf près d'une base habitée. Choisissez la même équipe pour explorer tranquilles.
+- **À chacun son terrain :** chaque joueur se pose et bâtit sur son propre terrain, loin des autres, avec autant de minerai autour. Une balise et une flèche montrent la base des autres : verte pour un allié, rouge pour un adversaire. Des pistes relient les terrains, même pour les chars.
 - Chacun garde sa base et son argent. L'abri et le vaisseau d'un autre joueur protègent aussi tes machines.
 
 **Discuter :** **Entrée** ouvre la ligne, **Entrée** envoie, **Échap** ferme. **Tab** passe de tous à ton équipe. Ça marche partout : au port, dans l'espace et au sol. Ton vaisseau continue pendant que tu écris.
@@ -167,7 +170,7 @@ Un joueur héberge, jusqu'à sept autres le rejoignent. Tout le monde doit avoir
 
 **Ce qui est commun :** la carte, les astéroïdes et leur minerai, les épaves, la météo, le marchand, les bandits qui t'attaquent (un ami peut les abattre, et il touche la prime). **Ce qui est à toi :** vaisseaux, crédits, contrats et bases, dans une sauvegarde à part de tes parties en solo.
 
-**Pas encore à plusieurs :** les planètes. Tu peux y descendre et y bâtir, mais seul : tu disparais de l'espace pour les autres le temps de ta visite. Le nid vorash n'existe qu'en solo.
+**Pas encore à plusieurs :** le nid vorash, qui n'existe qu'en solo.
 
 Si l'hôte quitte, chacun continue seul là où il est.
 
@@ -249,7 +252,7 @@ Si la chaleur dépasse ce que le vaisseau évacue, la poussée est bridée.
 | Estafette | Corvette | 4200 | six moteurs, six canons, scanner |
 | Murène | Raider | 4600 | deux camouflages, torpilles et plasma, aucun bouclier |
 | Sextant | Explorateur | 4800 | réserves et scanner doublés, fort bouclier, drones mineurs |
-| Raie | Bombardier d'altitude | 6200 | quatre soutes à bombes, deux râteliers de bombes planantes, aucun canon |
+| Raie | Bombardier d'altitude | 6200 | quatre soutes à bombes, deux râteliers de bombes planantes, deux lasers et deux canons rapides |
 | Enclume | Escorteur | 5600 | sept armes, blindage partout, presque pas de soute |
 | Albatros | Porte-vaisseaux | 15 000 | douze places de pont, ne se pose pas sans astroport |
 | Moucheron | Chasseur de bord | 420 | minuscule, une place de pont |
@@ -428,7 +431,7 @@ Le radar de chaque vaisseau balaie un secteur et montre ce qu'il trouve sur l'é
 | O | éteint le radar et écoute : on ne se fait plus entendre, mais on ne perçoit que les moteurs et les radars allumés |
 | U | impulsion : montre d'un coup tout ce qui est autour, plus loin que le radar, mais trahit ta position |
 
-Une fois la cible verrouillée, un cadre donne son nom, sa distance, sa vitesse et son état. Tire dans le rond vert : c'est là que l'obus la croisera. Gris et « Trop loin » : le canon ne porte pas jusque-là. Les missiles à radar s'accrochent plus vite sur une cible verrouillée. Elle se perd si elle sort du secteur, passe derrière un astéroïde ou lâche des paillettes.
+Une fois la cible verrouillée, un cadre donne son nom, sa distance, sa vitesse et son état. Tire dans le rond : c'est là que l'obus la croisera. Gris et « Trop loin » : le canon ne porte pas jusque-là. Les missiles à radar s'accrochent plus vite sur une cible verrouillée. Elle se perd si elle sort du secteur, passe derrière un astéroïde ou lâche des paillettes.
 
 Le détecteur prévient quand un ennemi te verrouille. En équipe, les alliés partagent ce que voit leur radar. Au sol, les vaisseaux gardent leur radar, plus faible, et les méchas et speeders ont un sonar.
 
@@ -488,10 +491,10 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 | Noyau | 2 cristal, 1 alliage | 125 |
 | Composants | 1 verre, 1 alliage, 1 or | 165 |
 
-**Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 80 secondes pour revenir. Sinon, chaque tourelle arrête deux pillards, et les autres volent une partie du stock.
+**Pillards.** À partir de trois bâtiments, une base finit par être attaquée. Le compte à rebours s'affiche dans l'espace : tu as 100 secondes pour revenir. Sinon, chaque tourelle ou dôme en bon état en arrête un ou deux et s'y abîme. Ceux qui passent volent une bonne part du stock, cassent des bâtiments et arrêtent la production un moment. Quand ils attaquent sous tes yeux, ils visent le bâtiment le plus proche et repartent une fois tout rasé.
 
 ### Bombarder et se protéger
-- **La Raie** est un bombardier : quatre soutes à bombes, deux râteliers de bombes planantes, une bombe lourde, des leurres, aucun canon. Les soutes se montent aussi sur tes propres vaisseaux (garage, rayon Armes). Elles ne servent qu'au-dessus d'une planète.
+- **La Raie** est un bombardier : quatre soutes à bombes, deux râteliers de bombes planantes, une bombe lourde, des leurres, et de quoi se défendre. Les soutes se montent aussi sur tes propres vaisseaux (garage, rayon Armes). Elles ne servent qu'au-dessus d'une planète.
 - **Bombes :** choisis-les, la vue plonge vers le sol. Les cercles montrent où tombe le tapis ; ils passent au rouge quand un bâtiment est dessous.
 - **Bombe lourde :** une seule par passage, trois à bord. Elle rase une base et souffle tout autour.
 - **Cratères :** chaque bombe creuse vraiment le sol, selon sa taille. Les machines y descendent et en ressortent. Ils restent dans ta sauvegarde, et tous les joueurs d'un même monde voient les mêmes. Sous un bâtiment ou un gisement, le sol noircit sans se creuser.
@@ -519,6 +522,34 @@ Une base se paie en **matières**, prises dans ta soute ou dans son stock. Elle 
 - Le plein se fait au port (**Carburant et munitions**), la moitié est offerte à chaque escale. Une escale sur le pont d'un géant recharge les petits vaisseaux, et un vaisseau d'escorte à sec y rentre tout seul.
 - Au sol, les machines se rechargent près de ton vaisseau, et le vaisseau près d'une de tes bases.
 - Réglage : `chargeur` dans chaque fiche de `donnees/armes/` (0 = énergie). Prix : haut de `scripts/chargeurs.gd`.
+
+### Obus et blindages
+Un obus ne fait tous ses dégâts que s'il perce la tôle.
+
+- **Épaisseur :** plus un vaisseau est solide, plus il est épais. L'avant est le plus épais, l'arrière et le dessus les plus minces. La fiche technique (**I**) donne l'épaisseur des flancs.
+- **Angle :** de biais, il y a plus de tôle à traverser. Au-delà de 70°, l'obus ricoche.
+- **Vitesse :** un obus plus rapide perce plus. C'est la vitesse entre toi et la cible qui compte : foncer sur elle aide, la poursuivre dessert.
+- **Non pénétré :** presque rien pour la coque, mais les tourelles, les moteurs et les radars touchés s'abîment quand même.
+- **Boucliers :** tant qu'il en reste un, le blindage ne joue pas.
+
+| Lieu | Ce que fait l'obus |
+|---|---|
+| Dans l'espace | file tout droit, ne ralentit jamais, garde l'élan du tireur |
+| Sur une planète | tombe avec la pesanteur et ralentit dans l'air : de loin, il perce moins. La hausse se règle toute seule sur la distance |
+
+| Arme | Perce |
+|---|---|
+| Canon rapide | 45 mm |
+| Canon à impulsion | 80 mm |
+| Canon lourd | 190 mm |
+| Canon à rail | 300 mm |
+| Canon titan | 330 mm |
+| Canon de char | 200 mm |
+
+- Les **explosifs** (grenades, obus antiaériens) ne dépendent ni de l'angle ni de la vitesse. Lasers, plasma, flammes et missiles ignorent le blindage.
+- **Canon rapide et fusil à impulsion** tirent sans s'arrêter, puis surchauffent au bout de 8 secondes environ. Leur case se vide à mesure qu'ils chauffent. Tire par rafales.
+- Les canonniers de l'ordinateur mettent un instant à suivre un changement de cap : zigzague.
+- Réglages : `donnees/balistique.tres`, `obus`, `penetration`, `trainee` et `echauffe` dans les fiches de `donnees/armes/`, `blindage` dans celles des machines et des ennemis.
 
 ### Armurerie
 

@@ -17,6 +17,9 @@ var _voit := true
 var part_charge := 0.0        ## faisceau : charge, de 0 à 1
 var tient := 0.0              ## faisceau : secondes de rayon restantes
 var _a_bruler := 0.0          ## faisceau : temps pas encore compté en dégâts
+var chaleur := 0.0            ## canon à tir rapide : à 1, il surchauffe
+var bloquee := false          ## surchauffé, il attend de refroidir
+var _depuis_tir := 9.0
 var coupee := 0.0             ## secondes restantes : une charge ionique ou magnétique l'a fait taire
 var _repit := 0.0             ## elle ne peut pas être coupée de nouveau tout de suite
 var _suivi: Node3D            ## cible que l'on est en train d'accrocher
@@ -53,8 +56,29 @@ func couper_arme(duree: float) -> bool:
 	_repit = coupee + 3.0
 	return true
 
+## Le canon refroidit dès qu'il se tait un instant.
+func _refroidir(delta: float) -> void:
+	_depuis_tir += delta
+	if _depuis_tir > Balistique.reglages().delai:
+		chaleur = maxf(chaleur - Balistique.reglages().froid * delta, 0.0)
+	if bloquee and chaleur <= Balistique.reglages().reprise:
+		bloquee = false
+
+func _chauffer() -> void:
+	if arme.echauffe <= 0.0:
+		return
+	_depuis_tir = 0.0
+	chaleur = minf(chaleur + arme.echauffe, 1.0)
+	if chaleur >= 1.0 and not bloquee:
+		bloquee = true
+		if porteur.conduit and porteur._dit_verrou <= 0.0:
+			porteur._dit_verrou = 1.2
+			Sons.jouer("refus", 0.5)
+
 func _agir(delta: float) -> void:
 	_repit = maxf(_repit - delta, 0.0)
+	if arme.echauffe > 0.0:
+		_refroidir(delta)
 	if coupee > 0.0:
 		coupee -= delta
 		cible = null
@@ -102,7 +126,7 @@ func _agir(delta: float) -> void:
 	var dist := ici.distance_to(cible.position)
 	var vise: Vector3 = cible.position
 	if arme.type == DonneesArme.Type.PROJECTILE:
-		vise += cible.vel * minf(dist / Physique.vitesse_utile(arme, (vise - ici).normalized(), porteur.vitesse()), 1.5)
+		vise = Balistique.solution(arme, ici, vise, _course(delta), porteur.vitesse())
 	var voulu := _pointer(vise - ici, deg_to_rad(arme.vitesse_rotation) * delta * (0.6 if tient > 0.0 else 1.0))
 	if arme.type == DonneesArme.Type.FAISCEAU:
 		_faisceau(delta, ici, tient > 0.0 or dist - cible.demi_long * 0.6 < portee() and absf(angle_difference(angle, voulu)) < 0.3, portee(), porteur.bonus_degats * porteur.bonus_hauteur(cible))
@@ -115,10 +139,19 @@ func _agir(delta: float) -> void:
 		_entre_coups -= delta
 		if _entre_coups <= 0.0:
 			_tirer(ici, vise)
-	elif _recharge <= 0.0 and porteur.a_munitions(arme) and absf(angle_difference(angle, voulu)) < 0.14:
+	elif _recharge <= 0.0 and not bloquee and porteur.a_munitions(arme) and absf(angle_difference(angle, voulu)) < 0.14:
 		_recharge = arme.cadence * randf_range(0.92, 1.08)
 		_coups = arme.rafale
 		_tirer(ici, vise)
+
+## La course de la cible, telle que le canonnier la voit : il met un moment à suivre un virage. Zigzaguer, ça sert.
+var _vu: Node3D
+var _vit_vue := Vector3.ZERO
+func _course(delta: float) -> Vector3:
+	var v: Vector3 = cible.vitesse() if cible is Vaisseau else cible.vel
+	_vit_vue = v if not is_same(_vu, cible) else _vit_vue.lerp(v, 1.0 - exp(-delta / Balistique.reglages().retard))
+	_vu = cible
+	return _vit_vue
 
 ## Tir automatique d'un missile : il lui faut le temps d'accrocher sa cible, et de la voir.
 func _verrouiller(delta: float, ici: Vector3) -> bool:
@@ -173,6 +206,7 @@ func _tirer(ici: Vector3, vise: Vector3) -> void:
 		return
 	_coups -= 1
 	_entre_coups = 0.1
+	_chauffer()
 	var puissance := porteur.bonus_degats * porteur.bonus_hauteur(cible)
 	var partie := porteur.partie
 	var dir := (vise - ici).normalized()
@@ -224,7 +258,9 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 	if is_instance_valid(porteur.cible_tir) and porteur.cible_tir.vivant: # il faut tirer devant une cible qui bouge
 		vise = porteur.cible_tir.position
 		if arme.vitesse_projectile > 0.0 and not arme.type in [DonneesArme.Type.RAYON, DonneesArme.Type.ARC]:
-			vise = Physique.avance(arme, ici, vise, porteur.cible_tir.vel + Vector3.UP * porteur.cible_tir._vit_y, porteur.vitesse())
+			vise = Balistique.solution(arme, ici, vise, porteur.cible_tir.vitesse(), porteur.vitesse())
+			if arme.type == DonneesArme.Type.PROJECTILE: # le viseur est à côté du repère : l'obus passera à côté d'autant
+				vise += porteur.ecart_tir
 	var d := vise - ici
 	var voulu := _pointer(d, deg_to_rad(maxf(arme.vitesse_rotation, 25.0)) * p.vitesse_tourelles * delta * (0.5 if tient > 0.0 else 1.0))
 	if arme.type == DonneesArme.Type.FAISCEAU:
@@ -242,7 +278,7 @@ func _a_la_main(delta: float, ici: Vector3) -> void:
 		if porteur.armes_en_main == arme.nom and porteur._dit_verrou <= 0.0: # pas de cible accrochée : le missile reste au rail
 			porteur._dit_verrou = 1.2
 			Sons.jouer("refus", 0.5)
-	elif porteur.gachette and _recharge <= 0.0 and absf(angle_difference(angle, voulu)) < deg_to_rad(p.tolerance_tir):
+	elif porteur.gachette and _recharge <= 0.0 and not bloquee and absf(angle_difference(angle, voulu)) < deg_to_rad(p.tolerance_tir):
 		_recharge = arme.cadence
 		_coups = arme.rafale
 		_tirer_libre(ici, d.normalized())
@@ -255,6 +291,7 @@ func _tirer_libre(ici: Vector3, dir: Vector3) -> void:
 	porteur.se_devoiler()
 	_coups -= 1
 	_entre_coups = 0.1
+	_chauffer()
 	var partie := porteur.partie
 	var bouche := _bouche(ici, dir) + Vector3.UP
 	var puissance := porteur.bonus_degats * 1.25 * (Vaisseau.BONUS_SURPRISE if porteur.surprise > 0.0 else 1.0) # viser soi-même fait un peu plus mal
@@ -288,7 +325,7 @@ func _faisceau(delta: float, ici: Vector3, veut: bool, jusque: float, puissance:
 		part_charge = minf(part_charge + delta / maxf(arme.charge, 0.05), 1.0)
 		porteur.partie.effets.charger_rayon(bouche, arme.couleur, arme.epaisseur, part_charge)
 		Reseau.rayon_tenu(3, _cle(), bouche, bouche + direction(), arme.couleur, arme.epaisseur, part_charge)
-		if cible is Vaisseau and not porteur.tir_manuel:
+		if not porteur.tir_manuel and is_instance_valid(cible) and cible is Vaisseau:
 			cible.rayon_sur_nous = 0.3 # on voit l'arme s'allumer : on a le temps de s'écarter
 		if part_charge >= 1.0:
 			part_charge = 0.0
@@ -364,7 +401,7 @@ func _rayon_libre(bouche: Vector3, dir: Vector3, puissance: float) -> void:
 		var d := (v.position - bouche).dot(dir)
 		if k == arme.perce:
 			fin = v.position
-		v.encaisser(arme.degats * puissance, arme, bouche + dir * d, dir)
+		partie.projectiles.annoncer(v.encaisser(arme.degats * puissance, arme, bouche + dir * d, dir), v, v.position)
 		if arme.zone > 0.0:
 			partie.projectiles._boum(v.position, arme)
 		depart = bouche + dir * (d + 1.0)

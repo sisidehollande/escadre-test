@@ -53,6 +53,10 @@ var _pattes: Array[Node3D] = []
 var _hanche := 0.0            ## hauteur du corps au-dessus du sol
 var _pas := randf() * TAU
 var _bond := 0.0              ## élan d'une morsure, de 1 à 0
+var _route := PackedVector3Array() ## détour, quand un relief le bloque
+var _depuis_progres := 0.0         ## secondes sans se rapprocher de sa cible
+var _plus_pres := INF
+var _desoeuvre := 0.0              ## secondes sans rien à attaquer
 var _dort := false            ## trop loin de tout : il ne bouge plus
 
 func installer(s: Surface, f: DonneesHostile, p: Vector3) -> void:
@@ -266,6 +270,10 @@ func _process(delta: float) -> void:
 			cible = surface.cible_proche(position, fiche.capteurs * (2.2 if alerte > 0.0 else 1.0), camp == -1)
 		if cible and camp == PARIAS and alerte <= 0.0 and not surface.voit(position + Vector3.UP * 12.0, TirsSol.centre_de(cible)): # un mur suffit à se cacher
 			cible = null
+		if camp == -1:
+			_mener_l_assaut()
+			if not vivant:
+				return
 		if cible is Giravion and cible.en_vol() and est_bete(): # hors de portée
 			cible = null
 		if cible and est_bete() and not surface.peut_chasser(self):
@@ -287,6 +295,54 @@ func _process(delta: float) -> void:
 	_eclat = maxf(_eclat - delta * 4.0, 0.0)
 	_matiere.set_shader_parameter("eclat", _eclat)
 	_matiere.set_shader_parameter("degats", clampf(1.0 - coque / fiche.coque, 0.0, 1.0) * 0.8)
+
+## Un groupe d'attaque a un but : atteindre sa cible, même s'il faut contourner une falaise, et repartir quand il n'y a plus rien.
+const SANS_BUT := 25.0
+const SANS_PROGRES := 5.0
+func _mener_l_assaut() -> void:
+	if cible == null and assaut: # la base est plus loin que ce qu'il voit : il sait où elle est
+		var b := surface.batiment_proche(position)
+		if b:
+			cible = b
+	if cible == null:
+		_route.clear()
+		_desoeuvre += 0.4
+		if _desoeuvre > SANS_BUT:
+			_repartir()
+		return
+	_desoeuvre = 0.0
+	var loin := Machine._plat(cible.position - position).length()
+	if loin < fiche.distance + 90.0 or loin < _plus_pres - 15.0:
+		_plus_pres = loin
+		_depuis_progres = 0.0
+		if loin < fiche.distance + 90.0:
+			_plus_pres = INF
+			_route.clear()
+		return
+	_depuis_progres += 0.4
+	if _depuis_progres < SANS_PROGRES or fiche.comportement == DonneesHostile.Comportement.DRONE:
+		return
+	_depuis_progres = 0.0
+	_plus_pres = INF
+	if _route.is_empty():
+		_route = surface.relief.chemin(position, cible.position)
+		if _route.size() > 2:
+			return
+	# même en contournant, il n'y arrive pas : il reprend son élan ailleurs, hors de vue
+	_route.clear()
+	if surface.camera.global_position.distance_to(position) > 260.0 or not surface.camera.is_position_in_frustum(position):
+		var p := surface.place_d_assaut(cible.position)
+		if p != Vector3.INF:
+			position = Vector3(p.x, surface.relief.hauteur(p.x, p.z) + _garde(), p.z)
+			vit = Vector3.ZERO
+
+## Il s'en va, et disparaît une fois hors de vue.
+func _repartir() -> void:
+	poste = position + Machine._plat(position - surface.camera.global_position).normalized() * 400.0
+	if surface.camera.global_position.distance_to(position) > 900.0 or _desoeuvre > SANS_BUT * 2.5:
+		vivant = false
+		surface.hostile_reparti(self)
+		queue_free()
 
 func _etats(delta: float) -> void:
 	if ionise > 0.0:
@@ -320,8 +376,18 @@ func _se_deplacer(delta: float) -> void:
 		_tour += delta * 0.35 * _sens
 		vise = poste + Vector3(sin(_tour), 0, cos(_tour)) * 95.0
 		vmax *= 0.3
+	if not _route.is_empty(): # il suit son détour, d'un point à l'autre
+		while _route.size() > 1 and Machine._plat(_route[0] - position).length() < 45.0:
+			_route.remove_at(0)
+		if _route.size() <= 1:
+			_route.clear()
+		else:
+			vise = _route[0]
+			vmax *= 0.7
 	var d := Machine._plat(vise - position)
 	var veut := d.normalized() * minf(vmax, d.length() * 1.6 + 8.0)
+	if not _route.is_empty():
+		veut = d.normalized() * vmax
 	for h in surface.hostiles: # ils ne se rentrent pas dedans
 		if h != self:
 			var e := Machine._plat(position - h.position)
@@ -391,6 +457,8 @@ func _animer(delta: float) -> void:
 	_corps.position = Vector3(0, absf(sin(_pas)) * amp * 1.6 + sin(_bond * PI) * 7.0, -sin(_bond * PI) * 12.0)
 	_corps.rotation.x = sin(_bond * PI) * 0.35
 
+var _vu: Node3D
+var _vit_vue := Vector3.ZERO ## sa course, vue avec un temps de retard : un virage serré le trompe
 func _combattre(delta: float) -> void:
 	_recharge -= delta
 	if coupee > 0.0:
@@ -410,7 +478,9 @@ func _combattre(delta: float) -> void:
 		return
 	var but := TirsSol.centre_de(cible)
 	var dist := bouche.distance_to(but)
-	var point := Surface.anticiper(bouche, but, cible.vitesse_reelle(), arme)
+	_vit_vue = cible.vitesse_reelle() if not is_same(_vu, cible) else _vit_vue.lerp(cible.vitesse_reelle(), 1.0 - exp(-delta / Balistique.reglages().retard))
+	_vu = cible
+	var point := Surface.anticiper(bouche, but, _vit_vue, arme)
 	var dir := (point - bouche).normalized()
 	if fixe():
 		var base := Basis.looking_at(dir, Vector3.UP)

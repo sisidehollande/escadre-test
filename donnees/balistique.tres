@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="DonneesBalistique" format=3]
+
+[ext_resource type="Script" path="res://scripts/donnees/donnees_balistique.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+epaisseur = 1.7
+avant = 1.3
+arriere = 0.6
+dessus = 0.75
+piece = 1.3
+ricochet = 70.0
+ricochet_fleche = 79.0
+surcalibre = 3.0
+vitesse = 1.4
+juste = 0.85
+large = 1.15
+perce = 1.15
+limite = 0.4
+arrete = 0.18
+glisse = 0.04
+dehors = 0.5
+souffle = 0.45
+aide_repere = 0.45
+retard = 0.55
+froid = 0.34
+delai = 0.35
+reprise = 0.35

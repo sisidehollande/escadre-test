@@ -83,12 +83,16 @@ func visee_de_tir() -> Array:
 		var p := point_d_avance(v, tenue)
 		if dir.angle_to(tenue.position - oeil) < aide or p != Vector3.INF and dir.angle_to(p - oeil) < aide:
 			return [tenue.position, tenue]
+	var canon := canon_d_avance(v)
 	for e: Vaisseau in partie.flottes[1]:
 		var d := e.position - oeil
 		var t := d.dot(dir)
 		if not e.repere or t < devant or t > devant + 1500.0:
 			continue
 		var ecart := (d - dir * t).length()
+		if canon: # viser son repère d'avance, c'est encore le viser
+			var r := Balistique.solution(canon.arme, v.position, e.position, e.vitesse(), v.vitesse()) - oeil
+			ecart = minf(ecart, (r - dir * r.dot(dir)).length())
 		var marge := (e.demi_long + e.demi_large) * 0.5 + t * tan(deg_to_rad(CameraTactique.pilotage().aide_visee))
 		if ecart < marge and ecart / marge < mieux:
 			mieux = ecart / marge
@@ -101,7 +105,7 @@ func visee_de_tir() -> Array:
 ## Là où l'arme en main doit tirer pour toucher « e » dans sa course. INF : cette arme n'a pas besoin d'avance.
 static func point_d_avance(v: Vaisseau, e: Vaisseau) -> Vector3:
 	var t := canon_d_avance(v)
-	return Physique.avance(t.arme, v.position, e.position, e.vitesse(), v.vitesse()) if t else Vector3.INF
+	return Balistique.solution(t.arme, v.position, e.position, e.vitesse(), v.vitesse()) if t else Vector3.INF
 
 ## Le canon que guide le rond d'avance, ou null : les rayons, eux, n'attendent pas.
 static func canon_d_avance(v: Vaisseau) -> Tourelle:
@@ -135,6 +139,21 @@ func _piloter() -> void:
 	var t := visee_de_tir()
 	v.point_tir = t[0]
 	v.cible_tir = t[1]
+	v.ecart_tir = _ecart_du_repere(v, t[1])
+
+## De combien l'obus doit passer à côté du repère d'avance, parce que le viseur n'est pas dessus. Zéro tout près, ou en visée assistée.
+func _ecart_du_repere(v: Vaisseau, e: Vaisseau) -> Vector3:
+	if e == null or Balistique.assistee():
+		return Vector3.ZERO
+	var p := point_d_avance(v, e)
+	if p == Vector3.INF:
+		return Vector3.ZERO
+	var oeil := partie.camera.oeil_visee()
+	var dir := partie.camera.direction_visee()
+	var loin := oeil.distance_to(p)
+	if dir.angle_to(p - oeil) < deg_to_rad(Balistique.reglages().aide_repere) + minf(e.demi_large, 30.0) * 0.35 / maxf(loin, 1.0):
+		return Vector3.ZERO
+	return oeil + dir * loin - p
 
 func piler() -> void:
 	if is_instance_valid(conduite) and not conduite.freiner_d_urgence():

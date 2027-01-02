@@ -17,7 +17,7 @@ signal accepte
 signal refuse(raison: String)
 
 ## À changer quand les messages échangés changent : deux versions différentes refusent de jouer ensemble.
-const VERSION := "34" ## à changer quand deux versions ne peuvent plus jouer ensemble
+const VERSION := "35" ## à changer quand deux versions ne peuvent plus jouer ensemble
 const FICHIER := "user://reseau.cfg"
 const DOSSIER_ARMES := "res://donnees/armes/"
 const HOTE := 1
@@ -34,11 +34,13 @@ class Joueur:
 	var decalage := INF      ## écart entre son horloge et la nôtre, trajet compris
 	var hostile := -99.0     ## jusqu'à quand nos tourelles le visent
 	var victoires := 0
+	var place := 0           ## son terrain de départ sur chaque planète
 
 var phase := Phase.HORS
 var hote := false
 var pseudo := "Pilote"
 var equipe := 0
+var place := 0                ## notre terrain de départ sur chaque planète : le même tant que personne d'autre ne l'a pris
 var adresse := ""             ## dernière partie rejointe
 var dernier_mode := "1_aventure"
 var derniere_classe := 1
@@ -86,6 +88,7 @@ func _ready() -> void:
 		equipe = clampi(int(c.get_value("joueur", "equipe", 0)), 0, reglages().equipes.size() - 1)
 		adresse = str(c.get_value("joueur", "adresse", ""))
 		dernier_mode = str(c.get_value("joueur", "mode", dernier_mode))
+		place = clampi(int(c.get_value("joueur", "place", 0)), 0, Relief.NB_SITES - 1)
 		derniere_classe = clampi(int(c.get_value("joueur", "classe", 1)), 0, Rencontre.CLASSES.size() - 1)
 	rencontre = Rencontre.new()
 	rencontre.name = "Rencontre"
@@ -111,6 +114,7 @@ func retenir() -> void:
 	c.set_value("joueur", "adresse", adresse)
 	c.set_value("joueur", "mode", dernier_mode)
 	c.set_value("joueur", "classe", derniere_classe)
+	c.set_value("joueur", "place", place)
 	c.save(FICHIER)
 
 static func _propre(t: Variant) -> String:
@@ -214,7 +218,7 @@ func _sur_connexion() -> void:
 	_attente = 25.0 # l'hôte peut être en plein chargement
 	change.emit()
 	_regler_ligne(HOTE)
-	_bonjour.rpc_id(HOTE, {"version": VERSION, "pseudo": pseudo, "equipe": equipe})
+	_bonjour.rpc_id(HOTE, {"version": VERSION, "pseudo": pseudo, "equipe": equipe, "place": place})
 
 ## Pourquoi personne n'a répondu. Une adresse de maison ne marche pas par internet : c'est l'erreur la plus courante.
 func _sans_reponse() -> String:
@@ -311,12 +315,14 @@ func _bonjour(infos: Dictionary) -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(p))
 		return
 	_regler_ligne(p)
+	infos = infos.duplicate()
+	infos["place"] = _place_libre(int(infos.get("place", -1)))
 	var j := _inscrire(p, infos)
 	var autres := {HOTE: _carte_de_visite()}
 	for q: int in joueurs:
 		if q != p:
-			autres[q] = {"pseudo": joueurs[q].pseudo, "equipe": joueurs[q].equipe, "lieu": joueurs[q].lieu, "victoires": joueurs[q].victoires}
-	_bienvenue.rpc_id(p, {"graine": Profil.graine, "libre": Profil.libre, "epuises": Profil.epuises, "stocks": _stocks, "caravane": _caravane_depart, "heure": horloge(), "joueurs": autres, "rencontre": rencontre.ecrire() if rencontre.mode else {}})
+			autres[q] = {"pseudo": joueurs[q].pseudo, "equipe": joueurs[q].equipe, "lieu": joueurs[q].lieu, "victoires": joueurs[q].victoires, "place": joueurs[q].place}
+	_bienvenue.rpc_id(p, {"graine": Profil.graine, "libre": Profil.libre, "epuises": Profil.epuises, "stocks": _stocks, "caravane": _caravane_depart, "heure": horloge(), "place": j.place, "joueurs": autres, "rencontre": rencontre.ecrire() if rencontre.mode else {}})
 	for q: int in joueurs:
 		if q != p:
 			_arrivant.rpc_id(q, p, infos)
@@ -327,7 +333,25 @@ func _bonjour(infos: Dictionary) -> void:
 	change.emit()
 
 func _carte_de_visite() -> Dictionary:
-	return {"pseudo": pseudo, "equipe": equipe, "lieu": _lieu, "victoires": victoires}
+	return {"pseudo": pseudo, "equipe": equipe, "lieu": _lieu, "victoires": victoires, "place": place}
+
+## Un terrain de départ libre : celui qu'il avait la dernière fois si personne ne l'a pris.
+func _place_libre(voulue: int) -> int:
+	var prises := [place]
+	for q: int in joueurs:
+		prises.append(joueurs[q].place)
+	if voulue >= 0 and voulue < Relief.NB_SITES and not voulue in prises:
+		return voulue
+	var mieux := 0
+	var loin := -1.0
+	for i in Relief.NB_SITES: # sinon, le plus loin de tous les autres
+		var d := INF
+		for q: int in prises:
+			d = minf(d, 0.0 if q == i else absf(angle_difference(deg_to_rad(Relief.ANGLES_SITES[i]), deg_to_rad(Relief.ANGLES_SITES[q]))))
+		if d > loin + 0.01:
+			loin = d
+			mieux = i
+	return mieux
 
 func _inscrire(p: int, infos: Dictionary) -> Joueur:
 	var j := Joueur.new()
@@ -335,6 +359,7 @@ func _inscrire(p: int, infos: Dictionary) -> Joueur:
 	j.equipe = clampi(int(infos.get("equipe", 0)), 0, reglages().equipes.size() - 1)
 	j.lieu = str(infos.get("lieu", "au port")).left(40)
 	j.victoires = int(infos.get("victoires", 0))
+	j.place = clampi(int(infos.get("place", 0)), 0, Relief.NB_SITES - 1)
 	joueurs[p] = j
 	return j
 
@@ -353,6 +378,8 @@ func _bienvenue(m: Dictionary) -> void:
 	for p: int in m.joueurs:
 		_inscrire(p, m.joueurs[p])
 	Profil.ouvrir_multi(bool(m.libre))
+	place = clampi(int(m.get("place", 1)), 0, Relief.NB_SITES - 1)
+	retenir()
 	Profil.graine = int(m.graine)
 	Profil.epuises = m.epuises
 	_stocks = m.stocks
@@ -688,7 +715,7 @@ var _tirs: Array = []           ## à envoyer au prochain battement
 var _faisceaux: Array = []
 var _a_jouer: Array[Dictionary] = []  ## tirs reçus, à montrer au bon moment
 
-const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite", "charge", "duree", "coupe", "coupure", "proximite", "energie", "largage", "contre_batiment", "cratere", "souffle", "poussee"]
+const PROPRIETES := ["nom", "type", "modele", "bouche", "degats", "cadence", "rafale", "portee", "contre_bouclier", "contre_coque", "plombs", "zone", "perce", "brulure", "ionisation", "chute", "vitesse_projectile", "dispersion", "couleur", "longueur", "epaisseur", "son", "guidage", "verrouillage", "cone", "agilite", "charge", "duree", "coupe", "coupure", "proximite", "energie", "largage", "contre_batiment", "cratere", "souffle", "poussee", "obus", "penetration", "trainee", "echauffe"]
 
 ## Numéro sous lequel les autres connaissent cette arme. Elle peut être améliorée ou de marque : on envoie toute sa fiche une fois.
 func _numero_arme(a: DonneesArme) -> int:
@@ -723,6 +750,8 @@ func _arme(i: int, d: Dictionary) -> void:
 	a.souffle = clampf(a.souffle, 0.0, 700.0)
 	a.poussee = clampf(a.poussee, 0.0, 400.0)
 	a.degats = clampf(a.degats, 0.0, 5000.0)
+	a.penetration = clampf(a.penetration, 0.0, 800.0)
+	a.trainee = clampf(a.trainee, 0.0, 0.95)
 	a.zone = clampf(a.zone, 0.0, 300.0)
 	a.epaisseur = clampf(a.epaisseur, 0.2, 20.0)
 	j.armes[i] = a
@@ -1007,7 +1036,7 @@ func _encaisser(tireur: int, l: Array) -> void:
 		v.temps_tireur = horloge()
 		if v.camp == Vaisseau.JOUEUR:
 			rendre_hostile(tireur)
-		v.encaisser(x[1], _arme_de(tireur, x[2]), v._corps.to_global(x[3]), v._corps.global_basis.orthonormalized() * x[4], x[5])
+		v.encaisser(x[1], _arme_de(tireur, x[2]), v._corps.to_global(x[3]), v._corps.global_basis.orthonormalized() * x[4].limit_length(3.0), x[5])
 
 # ------------------------------------------------------------------ pannes visibles
 func _envoyer_organes() -> void:

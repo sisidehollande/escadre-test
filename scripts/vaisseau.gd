@@ -58,6 +58,7 @@ var gachette := false
 var armes_en_main := ""      ## armes tenues à la main : un nom, ou vide pour toutes
 var point_tir := Vector3.ZERO
 var cible_tir: Vaisseau     ## ennemi sous le viseur, ou null : chaque canon anticipe sa course
+var ecart_tir := Vector3.ZERO ## de combien le viseur est à côté du repère d'avance
 var montee := 0.0           ## propulseurs verticaux, de -1 à 1
 
 # physique du vol (réglages : donnees/physique.tres)
@@ -631,15 +632,16 @@ func contient(a: Vector3, b: Vector3) -> bool:
 			return true
 	return false
 
-## « dir » : direction du tir, pour savoir quels organes il traverse. « zone » : rayon, pour une explosion.
-func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zone := 0.0) -> void:
+## « dir » : direction du tir, pour savoir quels organes il traverse. Pour un obus, sa longueur est la vitesse d'impact, comparée à celle
+## de la sortie du canon. « zone » : rayon, pour une explosion. Renvoie ce que le blindage en a fait (Balistique.Impact).
+func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zone := 0.0) -> int:
 	if not vivant or _arrivee < 0.6:
-		return
+		return 0
 	if jumeau: # le vrai vaisseau est ailleurs : on montre l'impact, et le coup part vers lui
 		if jumeau.pnj or not Reseau.protege(position):
 			_montrer_impact(ou)
 		Reseau.toucher(self, d, arme, ou, dir, zone)
-		return
+		return _blindage(arme, ou, dir, zone)[0] if bouclier <= 0.0 else 0
 	_depuis_degat = 0.0
 	couper_furtif()
 	if arme and arme.ionisation > 0.0:
@@ -656,7 +658,7 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 		_mat_bulle.set_shader_parameter("impact", (local / _bulle.scale).normalized() + Vector3(0, 0.3, 0))
 		partie.effets.etincelles(ou, COULEUR_MOTEUR[camp], 3, 40.0)
 		if bouclier > 0.0:
-			return
+			return 0
 		d = -bouclier
 		bouclier = 0.0
 		if arme and arme.type == DonneesArme.Type.FAISCEAU: # même en cédant, le bouclier arrête le rayon
@@ -665,6 +667,20 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 			Sons.jouer_ici("bouclier_perdu", position, 0.8)
 	d *= arme.contre_coque if arme else 1.0
 	var l := _corps.to_local(ou)
+	var impact := _blindage(arme, ou, dir, zone)
+	if impact[0] in [Balistique.Impact.RICOCHET, Balistique.Impact.ARRETE]:
+		if impact[0] == Balistique.Impact.ARRETE:
+			armature.effleurer(l, _corps.global_basis.orthonormalized().inverse() * dir, d * Balistique.reglages().dehors)
+			if not vivant:
+				return impact[0]
+		coque -= d * impact[1]
+		partie.effets.etincelles(ou, Color("ffe795"), 4, 90.0, 0.25, 1.3)
+		if coque <= 0.0:
+			_mourir()
+		elif role == Role.GARDE and ordre != Ordre.ATTAQUER:
+			attaquer(partie.plus_proche(position, 1 - camp, 1200.0, self))
+		return impact[0]
+	d *= impact[1]
 	if arme and arme.brulure > 0.0 and randf() < 0.25: # une arme incendiaire met le feu à ce qu'elle touche
 		for o in armature.organes:
 			if o.feu <= 0.0 and o.pv > 0.0 and o.fiche.feu > 0.0 and armature._ecart(o, l) < demi_long * 0.3:
@@ -672,7 +688,7 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 				break
 	var part_coque := armature.souffler(l, zone, d) if zone > 0.0 else armature.traverser(l, _corps.global_basis.orthonormalized().inverse() * dir, d)
 	if not vivant: # un organe a explosé
-		return
+		return impact[0]
 	d *= part_coque
 	coque -= d
 	_eclat = minf(1.0, _eclat + 0.06 + d / coque_max * 2.0)
@@ -683,6 +699,10 @@ func encaisser(d: float, arme: DonneesArme, ou: Vector3, dir := Vector3.ZERO, zo
 		_mourir()
 	elif role == Role.GARDE and ordre != Ordre.ATTAQUER: # on ne se laisse pas tirer dessus sans réagir
 		attaquer(partie.plus_proche(position, 1 - camp, 1200.0, self))
+	return impact[0]
+
+func _blindage(arme: DonneesArme, ou: Vector3, dir: Vector3, zone: float) -> Array:
+	return Balistique.frapper(arme, Balistique.blindage_vaisseau(self), _corps.to_local(ou), _corps.global_basis.orthonormalized().inverse() * dir, armature.demi, zone)
 
 ## Charge ionique ou magnétique : les armes qui la craignent se taisent, près de l'impact. Un géant n'en perd qu'une partie.
 func couper_armes(arme: DonneesArme, ou: Vector3) -> void:
@@ -702,6 +722,14 @@ func coupure_de(nom: String) -> float:
 		if t.arme.nom == nom or nom == "":
 			reste = minf(reste, maxf(t.coupee, 0.0))
 	return reste if reste != INF else 0.0
+
+## Le plus chaud des canons de ce nom : [chaleur de 0 à 1, surchauffé].
+func chaleur_de(nom: String) -> Array:
+	var c := [0.0, false]
+	for t in tourelles:
+		if t.arme.echauffe > 0.0 and (t.arme.nom == nom or nom == "") and t.chaleur >= c[0]:
+			c = [t.chaleur, t.bloquee]
+	return c
 
 ## Tout est réparé et rechargé, entre deux vagues.
 func remettre_a_neuf() -> void:
@@ -975,6 +1003,14 @@ func _reflechir() -> void:
 	else:
 		_reflechir_ennemi()
 
+## Le turbo sert à rattraper une proie ou à fuir, jamais à la dépasser quand elle est à portée de canon.
+func _capacite_utile(v: Vaisseau) -> bool:
+	var d := v.position - position
+	var loin := d.length()
+	if fiche.capacite != DonneesVaisseau.Capacite.POSTCOMBUSTION:
+		return loin < 650.0
+	return loin > maxf(portee_combat * 2.2, 520.0) and avant().dot(d / maxf(loin, 1.0)) > 0.9
+
 func _reflechir_joueur() -> void:
 	if conduit:
 		return
@@ -986,6 +1022,8 @@ func _reflechir_joueur() -> void:
 		var v := partie.plus_proche(position, ENNEMI, 420.0, self)
 		if v:
 			attaquer(v, true)
+	elif ordre == Ordre.ATTAQUER and not jumeau and is_instance_valid(cible) and cible.vivant and capacite_prete() and fiche.capacite == DonneesVaisseau.Capacite.POSTCOMBUSTION and _capacite_utile(cible):
+		utiliser_capacite(cible.position) # nos ailiers savent aussi rattraper
 
 func _reflechir_ennemi() -> void:
 	if pacifique:
@@ -996,7 +1034,7 @@ func _reflechir_ennemi() -> void:
 	if v and v.position.distance_to(position) < fiche.capteurs * maxf(Radar.signature(v), 1.0):
 		if ordre != Ordre.ATTAQUER or position.distance_to(cible.position) > position.distance_to(v.position) * 1.5:
 			attaquer(v, true)
-		if fiche.capacite != DonneesVaisseau.Capacite.AUCUNE and capacite_prete() and v.position.distance_to(position) < 650.0:
+		if capacite_prete() and _capacite_utile(v):
 			utiliser_capacite(v.position + v.vel * fiche.charge_lance * 0.5)
 	elif role == Role.ASSAUT:
 		if ordre == Ordre.AUCUN or not partie.flotte_invisible():

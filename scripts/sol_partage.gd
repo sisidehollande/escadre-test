@@ -73,7 +73,7 @@ func suis_maitre() -> bool:
 
 ## Où apparaître pour ne pas arriver dans un autre joueur.
 func decalage_arrivee() -> Vector3:
-	if not Reseau.actif():
+	if not Reseau.actif() or Profil.multi: # chacun a son propre terrain de départ
 		return Vector3.ZERO
 	var rang := 0
 	for p: int in Reseau.joueurs:
@@ -601,7 +601,11 @@ func _hostile_mort(n: int, tueur: int) -> void:
 	if not _du_maitre():
 		return
 	var h := _hostile(n)
-	if h:
+	if h and tueur < 0: # il est reparti, tout simplement
+		surface.hostiles.erase(h)
+		h.vivant = false
+		h.queue_free()
+	elif h:
 		h.dernier = 0 if tueur == moi() else tueur
 		h._mourir()
 

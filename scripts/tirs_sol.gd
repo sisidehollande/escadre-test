@@ -7,6 +7,12 @@ var surface: Surface
 func _pesanteur() -> float:
 	return Physique.pesanteur(surface.trajet)
 
+func _monde() -> DonneesTrajet:
+	return surface.trajet
+
+func _crier(ou: Vector3, texte: String) -> void:
+	surface.interface.texte_flottant(texte, ou, Jeu.TEXTE_DOUX)
+
 func _fx() -> Effets:
 	return surface.effets
 
@@ -99,12 +105,18 @@ func _touchables(t: Tir) -> Array:
 	return l
 
 ## Un tir touche quelque chose. Chacun décide pour ce qui est à lui.
-func _porter(t: Tir, c: Node3D, d: float, ou: Vector3) -> void:
+func _porter(t: Tir, c: Node3D, d: float, ou: Vector3, souffle := false) -> int:
 	var a_un_autre := est_a_un_autre(c)
 	if t.camp == 0 and t.fantome or t.camp == 1 and a_un_autre:
 		surface.effets.etincelles(ou, t.arme.couleur, 3, 40.0, 0.3, 1.8)
-		return
-	toucher(c, d, t.arme, ou, t.voulu)
+		return 0
+	var q := Balistique.frapper_sol(t.arme, c, ou, Vector3.ZERO if souffle else (t.vit - _vitesse_de(c)) / t.arme.vitesse_projectile)
+	toucher(c, d * q[1], t.arme, ou, t.voulu)
+	if t.voulu:
+		annoncer(q[0], c, ou)
+	if q[0] in [Balistique.Impact.RICOCHET, Balistique.Impact.ARRETE]:
+		surface.effets.etincelles(ou, Color("ffe795"), 4, 90.0, 0.25, 1.3)
+	return q[0]
 
 static func est_a_un_autre(c: Node3D) -> bool:
 	return c is Machine and c.jumeau != null or c is Batiment and c.voisin != 0
@@ -121,8 +133,10 @@ func _touche(t: Tir, avant: Vector3, _i: int) -> bool:
 		var p := centre_de(c)
 		var q := Geometry3D.get_closest_point_to_segment(p, avant, t.pos)
 		if q.distance_to(p) < rayon_de(c) + t.arme.epaisseur * 0.5:
-			_porter(t, c, t.degats, q)
+			var impact := _porter(t, c, t.degats, q)
 			t.deja.append(c)
+			if impact == Balistique.Impact.RICOCHET and _ricocher(t, c):
+				continue
 			if t.perce > 0:
 				t.perce -= 1
 				continue
@@ -140,7 +154,7 @@ func _souffle(t: Tir) -> void:
 	for c in _touchables(t).duplicate():
 		var d := t.pos.distance_to(centre_de(c)) - rayon_de(c)
 		if d < t.arme.zone and not c in t.deja and not surface.a_couvert(centre_de(c), t.pos, t.camp, t.fantome):
-			_porter(t, c, t.degats * lerpf(0.8, 0.3, clampf(d / t.arme.zone, 0.0, 1.0)), centre_de(c))
+			_porter(t, c, t.degats * lerpf(0.8, 0.3, clampf(d / t.arme.zone, 0.0, 1.0)), centre_de(c), true)
 	if not t.fantome and t.camp == 0 and (t.arme.cratere > 0.0 or t.arme.souffle > 0.0):
 		surface.exploser(t.pos, t.arme)
 

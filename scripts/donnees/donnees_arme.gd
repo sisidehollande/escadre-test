@@ -11,6 +11,10 @@ enum Guidage { AUCUN, CHALEUR, INFRAROUGE, RADAR, LOURD, FIL }
 ## Ce qu'une arme fait taire chez l'ennemi. IONIQUE : les armes à énergie. MAGNETIQUE : les canons et les lance-missiles.
 enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 
+## Ce que tire un canon. PERFORANT : il doit percer la tôle, et glisse dessus de biais. FLECHE : pareil, mais bien plus perçant, et il ralentit peu.
+## EXPLOSIF : son souffle fait tout, l'angle et la vitesse n'y changent rien. AUCUN : énergie, bombes et missiles ignorent le blindage.
+enum Obus { AUCUN, PERFORANT, EXPLOSIF, FLECHE }
+
 @export var nom := "Arme"
 @export var type := Type.PROJECTILE
 ## Modèle voxel de la tourelle.
@@ -67,12 +71,21 @@ enum Coupe { RIEN, IONIQUE, MAGNETIQUE }
 ## Munitions emportées par chaque canon de ce type. 0 = arme à énergie, elle ne s'épuise jamais.
 @export var chargeur := 0
 
+@export_group("Obus")
+@export var obus := Obus.AUCUN
+## Épaisseur de blindage percée de face à la sortie du canon, en millimètres.
+@export var penetration := 0.0
+## Part de la vitesse perdue tous les 1000 mètres dans l'air de la Terre. Ne sert à rien dans l'espace.
+@export var trainee := 0.0
+## Chaleur prise à chaque coup. À 1, le canon surchauffe et s'arrête. 0 = il ne chauffe pas.
+@export var echauffe := 0.0
+
 @export_group("Achat")
 @export_multiline var description := ""
 @export var prix := 0
 
 @export_group("Comportement")
-## Poids du projectile (lance-grenades) : 1 = il tombe avec la pesanteur du monde. 0 = tout droit.
+## Poids du projectile : 1 = il tombe avec la pesanteur du monde. 0 = tout droit. Dans l'espace, rien ne tombe.
 @export var chute := 0.0
 ## Vitesse du projectile (inutile pour un rayon).
 @export var vitesse_projectile := 420.0

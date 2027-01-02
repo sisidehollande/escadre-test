@@ -16,6 +16,7 @@ extends Resource
 @export var portee := 1.0
 @export var contre_bouclier := 1.0
 @export var contre_coque := 1.0
+@export var penetration := 1.0
 
 @export_group("Effets ajoutés")
 @export var zone := 0.0

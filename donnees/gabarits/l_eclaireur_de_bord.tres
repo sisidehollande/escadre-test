@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 nom = "Éclaireur de bord"
-description = "Camouflé, avec des yeux partout. Il passe devant pour voir ce qui attend."
+description = "Camouflé, avec des yeux partout et deux longs canons à rail. Il frappe de loin, puis disparaît."
 largeur = 34
 longueur = 26
 pixels = 440

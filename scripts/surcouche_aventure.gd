@@ -237,8 +237,9 @@ func _machines(a: Aventure) -> void:
 		var places := Jeu.ranger_postes(rangs[k], gauche, zone)
 		for q in places:
 			var foreuse: bool = l[i].outil == Aventure.Outil.FOREUSE
+			var chaud := a.vaisseau.chaleur_de(l[i].groupe if l[i].groupe != "" else l[i].nom) if l[i].outil == Aventure.Outil.CANONS and l[i].nom != "Tout" else [0.0, false]
 			Jeu.dessiner_poste(self, Rect2(q[0], size.y - 24 - (rangs.size() - 1 - k) * 20, q[1], 18), i + 1, l[i].nom, i == a.poste_actuel(),
-				a.chaleur if foreuse else 1.0, Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) else Jeu.ACCENT, restes[i])
+				a.chaleur if foreuse else 1.0 - chaud[0], Jeu.ENNEMI if foreuse and (a.surchauffe > 0.0 or a.chaleur > 0.75) or chaud[1] or chaud[0] > 0.75 else Jeu.ACCENT, restes[i])
 			var muette := a.vaisseau.coupure_de(l[i].nom if l[i].groupe != "" or l[i].nom != "Tout" else "") if l[i].outil == Aventure.Outil.CANONS and l[i].nom != "Tout" else 0.0
 			if muette > 0.0: # une charge ionique ou magnétique l'a fait taire
 				var r := Rect2(q[0], size.y - 24 - (rangs.size() - 1 - k) * 20, q[1], 18)

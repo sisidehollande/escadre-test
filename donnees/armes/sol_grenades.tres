@@ -19,3 +19,6 @@ epaisseur = 4.0
 couleur = Color(0.4078, 0.7608, 0.3451, 1)
 son = "canon_lourd"
 chargeur = 40
+obus = 2
+penetration = 45.0
+dispersion = 0.8

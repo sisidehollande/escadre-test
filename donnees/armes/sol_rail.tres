@@ -18,3 +18,5 @@ epaisseur = 3.0
 couleur = Color(0.7059, 0.9686, 0.9608, 1)
 son = "rail"
 chargeur = 40
+obus = 3
+penetration = 260.0

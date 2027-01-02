@@ -382,6 +382,8 @@ func _dessiner_fiche() -> void:
 		var a := Plan._arme_de(f, true)
 		t.append("Dégâts %d/s" % roundi(Armurerie.puissance(a)))
 		t.append("Portée %d" % int(a.portee))
+		if Balistique.perforant(a):
+			t.append("Perce %d mm" % roundi(a.penetration))
 	elif UNITES.has(f.genre) and f.valeur > 0.0:
 		t.append(UNITES[f.genre] % f.valeur)
 	t.append("Masse %.1f" % f.masse)
@@ -864,8 +866,13 @@ func charger_modele(chemin: String) -> void:
 	elif achats > 0:
 		_dire("%d pièces achetées pour %d cr" % [achats, cout])
 
+var _fichier: FileDialog
+
 func _importer() -> void:
+	if is_instance_valid(_fichier): # déjà ouverte
+		return
 	var f := FileDialog.new()
+	_fichier = f
 	f.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	f.access = FileDialog.ACCESS_FILESYSTEM
 	f.use_native_dialog = true

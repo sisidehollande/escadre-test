@@ -21,8 +21,13 @@ const NAVETTE_PERIODE := 75.0
 const NAVETTE_PLACES := 30
 const NAVETTE_PRIX := 0.8
 ## Attaques : délai entre deux, puis temps laissé pour revenir défendre.
-const DELAI_ATTAQUE := Vector2(260, 420)
-const PREAVIS := 80.0
+const DELAI_ATTAQUE := Vector2(400, 700)
+const PREAVIS := 100.0
+## En notre absence : combien de pillards arrête chaque défense, et secondes d'arrêt de la production par pillard qui passe.
+const ARRET_TOURELLE := 1.5
+const ARRET_DOME := 1.5
+const ARRET_ANTIAERIEN := 0.5
+const PANNE_PILLAGE := 75.0
 const BATIMENTS_MIN := 3
 
 var planete := ""
@@ -35,7 +40,9 @@ var machines := {}      ## machines laissées au garage : fiche -> nombre
 var gains := 0          ## crédits rapportés par la navette
 var menace := 0.0       ## secondes avant l'arrivée des pillards, 0 = calme
 var assaillants := 0
+var panne := 0.0        ## secondes avant que la base reprenne, après un pillage
 var a_replacer := false ## la carte a changé depuis la construction : la base sera reposée sur le terrain plat de l'arrivée
+var place := -1         ## à plusieurs : le terrain de départ où elle est bâtie
 var presente := false   ## le joueur est sur place
 
 var _fractions := {}
@@ -137,8 +144,9 @@ func avancer(delta: float) -> Array:
 		return nouvelles
 	var f := fiche()
 	var garages := 0
+	panne = maxf(panne - delta, 0.0)
 	for b in batiments:
-		if not b.alimente:
+		if not b.alimente or panne > 0.0 and not presente:
 			continue
 		var d := fiche_batiment(b.id)
 		match d.role:
@@ -155,7 +163,7 @@ func avancer(delta: float) -> Array:
 						nouvelles.append(["Navette de %s : +%d cr" % [f.nom, g], Jeu.VERT])
 			DonneesBatiment.Role.GARAGE:
 				garages += 1
-	if garages > 0 and not presente: # sur place, les machines sortent vraiment
+	if garages > 0 and not presente and panne <= 0.0: # sur place, les machines sortent vraiment
 		for id: String in machines:
 			var q: float = Profil.fiche_mecha(id).minage * PART_GARAGE * int(machines[id]) * delta
 			verser(f.ressource, q * (1.0 - PART_CRISTAL))
@@ -242,26 +250,49 @@ func _menacer(delta: float, f: DonneesSurface, nouvelles: Array) -> void:
 
 func menacer() -> void:
 	menace = PREAVIS
-	assaillants = clampi(2 + int(valeur() / 1500.0), 2, 7)
+	assaillants = clampi(1 + int(valeur() / 1100.0) + randi_range(0, 2), 2, 9)
 	_prochaine = randf_range(DELAI_ATTAQUE.x, DELAI_ATTAQUE.y)
 
 ## Personne n'est venu : les tourelles font ce qu'elles peuvent.
 func _subir(f: DonneesSurface) -> Array:
 	menace = 0.0
-	var reste := assaillants - compter(DonneesBatiment.Role.TOURELLE) * 2
+	var force := defense()
+	var usure := clampf(assaillants / maxf(force, 0.1) - 0.5, 0.0, 1.0) * 0.16 # un assaut serré abîme les défenses : il faut revenir les réparer
+	for b in batiments:
+		if usure > 0.0 and _arret_de(b) > 0.0:
+			b.coque = maxf(b.coque - usure, 0.1)
+	var reste := ceili(assaillants - force)
 	if reste <= 0:
-		return ["%s : tes tourelles ont repoussé l'attaque" % f.nom, Jeu.VERT]
-	var part := clampf(0.12 * reste, 0.12, 0.5)
+		return ["%s : tes défenses ont repoussé %d pillards%s" % [f.nom, assaillants, ", mais elles sont abîmées" if usure > 0.05 else ""], Jeu.VERT]
+	var part := clampf(0.2 * reste, 0.2, 0.7)
+	panne = maxf(panne, PANNE_PILLAGE * reste)
 	var perdu := 0
 	for id: String in stock.keys():
 		perdu += retirer(id, ceili(contient(id) * part))
-	var b: Dictionary = batiments.pick_random()
-	b.coque = maxf(b.coque - 0.18 * reste, 0.1)
-	return ["%s : base pillée, %d unités volées. Pose des tourelles" % [f.nom, perdu], Jeu.ENNEMI]
+	for i in mini(reste, 3):
+		var b: Dictionary = batiments.pick_random()
+		b.coque = maxf(b.coque - 0.2 * reste, 0.1)
+	return ["%s : base pillée, %d unités volées, production arrêtée %d s. Renforce tes défenses" % [f.nom, perdu, int(panne)], Jeu.ENNEMI]
+
+## Pillards qu'une défense arrête toute seule. Abîmée, elle en arrête moins.
+func _arret_de(b: Dictionary) -> float:
+	if not b.alimente:
+		return 0.0
+	match fiche_batiment(b.id).role:
+		DonneesBatiment.Role.TOURELLE: return ARRET_TOURELLE * b.coque
+		DonneesBatiment.Role.DOME: return ARRET_DOME * b.coque
+		DonneesBatiment.Role.ANTIAERIEN: return ARRET_ANTIAERIEN * b.coque
+	return 0.0
+
+func defense() -> float:
+	var t := 0.0
+	for b in batiments:
+		t += _arret_de(b)
+	return t
 
 # ------------------------------------------------------------------ sauvegarde
 func ecrire() -> Dictionary:
-	return {"batiments": batiments.duplicate(true), "stock": stock, "garder": garder, "gisements": gisements, "vus": vus, "machines": machines, "gains": gains, "menace": menace, "assaillants": assaillants, "prochaine": _prochaine, "a_replacer": a_replacer}
+	return {"batiments": batiments.duplicate(true), "stock": stock, "garder": garder, "gisements": gisements, "vus": vus, "machines": machines, "gains": gains, "menace": menace, "assaillants": assaillants, "prochaine": _prochaine, "a_replacer": a_replacer, "panne": panne, "place": place}
 
 static func lire(id: String, d: Dictionary) -> Colonie:
 	var c := Colonie.new(id)
@@ -274,6 +305,8 @@ static func lire(id: String, d: Dictionary) -> Colonie:
 	for k in d.get("machines", {}):
 		c.machines[k] = int(d.machines[k])
 	c.a_replacer = bool(d.get("a_replacer", false))
+	c.place = int(d.get("place", -1))
+	c.panne = clampf(float(d.get("panne", 0.0)), 0.0, 3600.0)
 	c.garder = d.get("garder", {})
 	c.gisements = d.get("gisements", {})
 	c.vus = d.get("vus", {})

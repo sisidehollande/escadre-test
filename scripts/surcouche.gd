@@ -115,9 +115,10 @@ func _alerter(v: Vaisseau) -> void:
 
 ## Missiles : ceux qui arrivent, et la cible que l'arme en main accroche.
 func _missiles(v: Vaisseau, c: Vector2) -> void:
+	var arrivent := partie.projectiles.menaces(v)
 	if v.rayon_sur_nous > 0.0:
-		HudVol.danger(self, "LASER EN CHARGE", roundf(size.y * 0.5) - 122.0, "", "Écarte-toi, ou garde ton bouclier levé" if v.bouclier > 0.0 else "Écarte-toi", partie.temps)
-	HudMissiles.alerte(self, partie.camera, v, partie.projectiles.menaces(v), v.radar_sur_nous > 0.0, partie.temps, v.armature.hors_service("3_radar"))
+		HudVol.danger(self, "LASER EN CHARGE", roundf(size.y * 0.5) - (122.0 if arrivent.is_empty() else 148.0), "", "Écarte-toi, ou garde ton bouclier levé" if v.bouclier > 0.0 else "Écarte-toi", partie.temps)
+	HudMissiles.alerte(self, partie.camera, v, arrivent, v.radar_sur_nous > 0.0, partie.temps, v.armature.hors_service("3_radar"))
 	if not v.tir_manuel:
 		return
 	var vus := {}
@@ -157,7 +158,13 @@ func _nez(v: Vaisseau) -> void:
 ## Viseur des canons : croix là où l'on pointe, cadre sur l'ennemi pris pour cible, petit cercle là où chaque arme regarde vraiment.
 func _canons(v: Vaisseau, c: Vector2) -> void:
 	var cible := v.cible_tir if is_instance_valid(v.cible_tir) else null
+	var canon := Commandes.canon_d_avance(v)
 	var t := Jeu.ENNEMI if cible else Jeu.TEXTE
+	if cible and canon and Balistique.perforant(canon.arme): # vert : l'obus percera, rouge : non
+		var p := Balistique.pronostic(canon.arme, v.position, cible, v.vitesse())
+		t = p if p != Color.WHITE else Jeu.TEXTE
+	if cible and canon and not Balistique.assistee():
+		_repere_d_avance(v, cible, canon, t)
 	for q in [Vector2(-8, 0), Vector2(5, 0), Vector2(0, -8), Vector2(0, 5)]:
 		draw_rect(Rect2(c + q, Vector2(4, 1) if q.y == 0 else Vector2(1, 4)), t)
 	if cible and cible == v.cible_radar(): # le cadre du radar dit déjà tout
@@ -174,8 +181,9 @@ func _canons(v: Vaisseau, c: Vector2) -> void:
 		draw_rect(Rect2(e - Vector2(8, 8), Vector2(17, 17)), q, false, 1.0)
 		var pannes := cible.armature.soucis().filter(func(o: Armature.Organe) -> bool: return o.pv <= 0.0)
 		for i in mini(pannes.size(), 3): # ce qu'on lui a déjà cassé
-			_ecrire(pannes[i].fiche.court, e + Vector2(12, 12 + i * 9), Color(Jeu.ACCENT, 0.85))
-		_ecrire(str(int(loin / 10.0)) if assez else "%d  trop loin" % int(loin / 10.0), e + Vector2(12, 3), q)
+			_ecrire(pannes[i].fiche.court, (e + Vector2(-Jeu.police_texte.get_string_size(pannes[i].fiche.court, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5, 27 + i * 9)).round(), Color(Jeu.ACCENT, 0.85))
+		var d := str(int(loin / 10.0)) if assez else "%d  trop loin" % int(loin / 10.0)
+		_ecrire(d, (e + Vector2(-Jeu.police_texte.get_string_size(d, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x * 0.5, 18)).round(), q) # dessous : à côté, il y a le repère d'avance
 	if not v.tir_manuel:
 		return
 	var gros: Tourelle = null
@@ -196,6 +204,13 @@ func _canons(v: Vaisseau, c: Vector2) -> void:
 		var e := _ecran(p)
 		if e.distance_to(c) > 6.0 and Rect2(Vector2.ZERO, size).has_point(e):
 			draw_arc(e + Vector2(0.5, 0.5), 3.5, 0, TAU, 10, Color(a.arme.couleur, 0.85), 1.0)
+
+## Le rond à viser pour que l'obus et la cible arrivent ensemble.
+func _repere_d_avance(v: Vaisseau, e: Vaisseau, canon: Tourelle, t: Color) -> void:
+	var p := Commandes.point_d_avance(v, e)
+	if partie.camera.is_position_behind(p) or v.position.distance_to(p) > Commandes.portee_reelle(v, canon, p) * 1.15:
+		return
+	HudVol.repere_d_avance(self, _ecran(e.position), _ecran(p), t)
 
 func _ecrire(s: String, p: Vector2, c: Color) -> void:
 	draw_string(Jeu.police_texte, p + Vector2(1, 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Jeu.FOND)

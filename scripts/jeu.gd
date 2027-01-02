@@ -120,6 +120,9 @@ func lancer_surface(p: DonneesSurface = null) -> void:
 	_charger_sol("res://scenes/surface.tscn", "Descente vers %s..." % planete_choisie.nom)
 
 func _charger_sol(scene: String, texte: String) -> void:
+	if _charge: # déjà en route
+		return
+	_charge = true
 	oublier()
 	aventure = false
 	# le relief se calcule en quelques secondes : on prévient le joueur
@@ -154,7 +157,9 @@ func _charger_sol(scene: String, texte: String) -> void:
 	get_tree().change_scene_to_node(s)
 	await get_tree().scene_changed
 	couche.queue_free()
+	_charge = false
 
+var _charge := false
 var _fil_sol: Thread
 var _relief_sol: Relief
 

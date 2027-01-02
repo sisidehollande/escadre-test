@@ -28,3 +28,4 @@ armes_serie = Array[String](["sol_flak", "sol_missile_antiaerien", "sol_impulsio
 montage = Vector3(0, 0.5, -0.2)
 emplacements = 3
 sonar = 900.0
+blindage = 40.0

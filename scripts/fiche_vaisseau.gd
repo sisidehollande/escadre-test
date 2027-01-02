@@ -327,6 +327,7 @@ static func d_un_vaisseau(v: Vaisseau, plan: Plan, commun: bool) -> Dictionary:
 		["Masse", "%d t" % roundi(masse)], ["Cargaison", "+%d t" % roundi(cargaison), Jeu.ACCENT if cargaison > masse * 0.1 else Jeu.TEXTE]]
 	d.chiffres.append(_du_radar(v.fiche.radar_portee, v.armature))
 	d.chiffres.append(["Balaie", "%d°" % roundi(v.fiche.radar_secteur)])
+	d.chiffres.append(["Blindage", "%d mm" % roundi(Balistique.blindage_vaisseau(v))])
 	if v.fiche.furtivite > 0.0:
 		d.chiffres.append(["Furtif", "%d %%" % roundi(v.camouflage * 100.0)])
 	if v.fiche.onde > 0.0:
@@ -381,5 +382,7 @@ static func d_une_machine(m: Machine) -> Dictionary:
 		d.barres.append(["Turbo", "%d %%" % roundi(m.turbo * 100.0), m.turbo, Jeu.ACCENT])
 	d["chiffres"] = [["Vitesse", _kmh(m.fiche.vitesse, true)], ["Masse", "%d t" % roundi(m.fiche.masse)], ["Pesanteur", _g(Physique.pesanteur(m.convoi.trajet))], ["Tenue", "x%s" % str(snappedf(1.0 / maxf(m.fiche.fragilite, 0.1), 0.1)).replace(".", ",")]]
 	d.chiffres.append(["Sonar", str(roundi(m.fiche.sonar / 10.0))])
+	if m.fiche.blindage > 0.0:
+		d.chiffres.append(["Blindage", "%d mm" % roundi(m.fiche.blindage)])
 	d["armes"] = _les_armes(m.arsenal.map(func(a: ArmeSol) -> DonneesArme: return a.arme), m.chargeurs, null, func(_nom: String, n: int) -> int: return n)
 	return d

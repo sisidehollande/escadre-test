@@ -27,6 +27,8 @@ class Tir:
 	var pv := 10.0
 	var moteur := INF       ## son moteur s'éteint à cet âge
 	var voulu := false      ## tiré par un joueur aux commandes, pas par une défense automatique
+	var frein := 0.0        ## ce que l'air lui prend à chaque unité parcourue
+	var trace := true       ## balle traçante
 
 	func missile() -> bool:
 		return arme.type == DonneesArme.Type.MISSILE
@@ -74,9 +76,12 @@ func montrer(arme: DonneesArme, pos: Vector3, dir: Vector3, vit_tireur: Vector3,
 			tirs[-1].fantome = peer
 			tirs[-1].n = numero
 
-## Dans l'espace, un obus file tout droit. Redéfini au sol.
+## Dans l'espace, un obus file tout droit et rien ne le freine. Redéfini au sol.
 func _pesanteur() -> float:
 	return 0.0
+
+func _monde() -> DonneesTrajet:
+	return null
 
 ## Les effets de la scène. Redéfini au sol.
 func _fx() -> Effets:
@@ -86,10 +91,9 @@ func _un_tir(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: fl
 	if tirs.size() >= MAX - 60:
 		return
 	var t := Tir.new()
-	var ecart := deg_to_rad(arme.dispersion)
-	dir = dir.rotated(Vector3.UP, randf_range(-ecart, ecart))
-	if arme.plombs > 1:
-		dir = (dir + Vector3.UP * randf_range(-ecart, ecart) * 0.7).normalized()
+	if arme.dispersion > 0.0: # un cône autour du canon
+		var cote := dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized()
+		dir = dir.rotated(cote.rotated(dir, randf() * TAU), deg_to_rad(arme.dispersion) * sqrt(randf())).normalized()
 	t.pos = pos
 	t.vit = dir * Physique.vitesse_utile(arme, dir, vit_tireur)
 	if arme.type == DonneesArme.Type.MISSILE:
@@ -104,8 +108,12 @@ func _un_tir(arme: DonneesArme, pos: Vector3, dir: Vector3, camp: int, bonus: fl
 			t.vit = vit_tireur + dir * arme.vitesse_projectile
 		t.pv = Leurres.reglages().solidite + arme.degats * 0.12
 		t.n = _numero
+	if t.tireur == null and arme.obus != DonneesArme.Obus.AUCUN:
+		t.tireur = tireur
 	t.voulu = tireur is Machine and tireur.conduit
-	t.vie = arme.portee * 1.25 * allonge / arme.vitesse_projectile if not arme.largage or arme.type == DonneesArme.Type.MISSILE else 25.0
+	t.frein = Balistique.frein(arme, _monde())
+	t.trace = arme.echauffe <= 0.0 or tirs.size() % 3 == 0
+	t.vie = arme.portee * (1.6 if arme.obus != DonneesArme.Obus.AUCUN else 1.25) * allonge / arme.vitesse_projectile if not arme.largage or arme.type == DonneesArme.Type.MISSILE else 25.0
 	if arme.type == DonneesArme.Type.MISSILE:
 		t.vie *= 1.7
 	t.moteur = t.vie * Physique.reglages().missile_moteur
@@ -132,6 +140,8 @@ func _process(delta: float) -> void:
 			continue
 		var avant := t.pos
 		t.vit.y -= t.arme.chute * _pesanteur() * delta
+		if t.frein > 0.0:
+			t.vit /= 1.0 + t.frein * t.vit.length() * delta
 		t.pos += t.vit * delta
 		if t.vie <= 0.0 or t.arme.proximite > 0.0 and t.age > 0.15 and not t.fantome and _frole(t) or _touche(t, avant, i):
 			if t.arme.zone > 0.0 and (t.vie > 0.0 or t.arme.proximite > 0.0 or t.arme.type == DonneesArme.Type.MISSILE or t.arme.chute > 0.0):
@@ -380,8 +390,13 @@ func _touche(t: Tir, avant: Vector3, i: int) -> bool:
 		if absf(d.y) < v.demi_haut + 10.0 and v.contient(avant, t.pos):
 			if v in t.deja:
 				continue
-			v.encaisser(t.degats, t.arme, t.pos, t.vit.normalized())
+			var d_impact := (t.vit - v.vitesse()) / t.arme.vitesse_projectile if t.arme.obus != DonneesArme.Obus.AUCUN else t.vit.normalized()
+			var impact := v.encaisser(t.degats, t.arme, t.pos, d_impact)
 			t.deja.append(v)
+			if is_instance_valid(t.tireur) and t.tireur is Vaisseau and t.tireur.conduit:
+				annoncer(impact, v, t.pos)
+			if impact == Balistique.Impact.RICOCHET and _ricocher(t, v):
+				continue
 			if t.perce > 0:
 				t.perce -= 1
 				continue
@@ -398,6 +413,33 @@ func _touche(t: Tir, avant: Vector3, i: int) -> bool:
 		partie.effets.etincelles(t.pos, Color("8e7763"), 4, 30.0)
 		return true
 	return false
+
+var _dit := {} ## cible -> jusqu'à quand se taire
+## Ce que le blindage a fait de l'obus, près de l'impact. Pas plus d'une fois par seconde et par cible.
+func annoncer(impact: int, c: Node3D, ou: Vector3) -> void:
+	var texte: String = Balistique.TEXTES[impact]
+	var n := Time.get_ticks_msec()
+	if texte == "" or _dit.get(c.get_instance_id(), 0) > n:
+		return
+	if _dit.size() > 60:
+		_dit.clear()
+	_dit[c.get_instance_id()] = n + 1000
+	_crier(ou, texte)
+
+func _crier(ou: Vector3, texte: String) -> void:
+	partie.interface.texte_flottant(texte, ou, Jeu.TEXTE_DOUX)
+
+## Il repart de travers, affaibli.
+func _ricocher(t: Tir, c: Node3D) -> bool:
+	if t.arme.plombs > 1:
+		return false
+	var v := t.vit.length()
+	var dehors := (t.pos - c.position).normalized()
+	t.vit = (t.vit / v + dehors * randf_range(0.25, 0.55) + Effets._hasard() * 0.12).normalized() * v * 0.6
+	t.degats *= 0.35
+	t.vie = minf(t.vie, 0.6)
+	t.trace = true
+	return true
 
 func _drone_distant(t: Tir, avant: Vector3) -> bool:
 	for v: Vaisseau in partie.flottes[1]:
@@ -439,7 +481,10 @@ func _dessiner() -> void:
 			continue
 		if n >= MAX:
 			break
-		_poser(n, x * e, y * e, z * l, t.pos, t.arme.couleur)
+		if not t.trace:
+			e *= 0.6
+			l *= 0.45
+		_poser(n, x * e, y * e, z * l, t.pos, t.arme.couleur if t.trace else t.arme.couleur.darkened(0.35))
 		n += 1
 	_mm.visible_instance_count = n
 	if n > 0:

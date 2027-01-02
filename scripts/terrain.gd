@@ -4,6 +4,9 @@ extends Node3D
 
 const CASE := 256.0
 
+## Aucun astéroïde à moins de cette distance du bord de la zone.
+const MARGE_BORD := 700.0
+
 var secteur: DonneesSecteur
 var station_pos := Vector3.ZERO
 var positions_nids: Array[Vector3] = []
@@ -102,6 +105,10 @@ func _champ_asteroides(rng: RandomNumberGenerator, centre: Vector3, nb: int, eta
 func _rocher(rng: RandomNumberGenerator, p: Vector3, echelle: float, solide: bool) -> void:
 	if secteur.mondes and altitude_sur(monde_proche(p), p) < 420.0: # pas de rocher dans l'air d'une planète
 		return
+	if secteur.mondes: # ni hors de la zone : on ne doit pas mourir pour l'avoir miné
+		var bord := secteur.taille * 0.5 - MARGE_BORD
+		if maxf(absf(p.x), absf(p.z)) > bord:
+			return
 	var num := 1 + (rng.randi() % 2 if rng.randf() < 0.75 else 2 + rng.randi() % 2)
 	var mod := LecteurVox.charger("res://modeles/asteroide_%d.vox" % num)
 	if num > 2:

@@ -28,3 +28,4 @@ montage = Vector3(0, 0.1, -0.72)
 emplacements = 3
 masse = 0.8
 sonar = 1050.0
+blindage = 3.0

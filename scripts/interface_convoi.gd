@@ -91,7 +91,9 @@ func installer(c: Convoi) -> void:
 	Touches.ecrire(_conduire, "[{vue}] Conduire")
 	_conduire.tooltip_text = "Prends toi-même les commandes, à la souris.\nViser : souris.  Avancer : clic droit.  Agir : clic gauche."
 	_conduire.focus_mode = Control.FOCUS_NONE
-	_conduire.pressed.connect(func() -> void: c.commandes.conduire(c.commandes.selection[0]))
+	_conduire.pressed.connect(func() -> void:
+		if not c.commandes.selection.is_empty():
+			c.commandes.conduire(c.commandes.selection[0]))
 	_racine.add_child(_conduire)
 	_conduire.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	_conduire.offset_left = -84
@@ -413,8 +415,8 @@ func _outils(d: Control, m: Machine) -> void:
 		if l[i][0] == Machine.Outil.ARME:
 			reste = l[i][1].compte()
 			t = l[i][1].arme.nom
-			plein = l[i][1].charge()
-			teinte = l[i][1].arme.couleur
+			plein = l[i][1].charge() if l[i][1].arme.echauffe <= 0.0 else 1.0 - l[i][1].chaleur
+			teinte = l[i][1].arme.couleur if not l[i][1].bloquee and l[i][1].chaleur < 0.75 else Jeu.ENNEMI
 		elif l[i][0] == Machine.Outil.CAPACITE:
 			t = NOMS[m.fiche.capacite]
 			plein = 1.0 - m.recharge / m.fiche.recharge_capacite

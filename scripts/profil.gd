@@ -6,7 +6,7 @@ signal change
 
 const FICHIER := "user://aventure.json"
 ## Change quand la carte change : une vieille sauvegarde est alors adaptée (voir _adapter).
-const VERSION := 10
+const VERSION := 11
 ## Navires ajoutés en version 16 : offerts en partie libre, même dans une sauvegarde plus ancienne.
 const NOUVEAUX := ["e_harpie", "f_requin", "g_vagabond", "h_estafette", "i_crabe", "j_sextant", "k_murene", "l_enclume", "m_albatros", "n_bastion"]
 ## Navire et pièces de la version 17 : missiles et leurres.
@@ -319,8 +319,20 @@ func charger() -> bool:
 				var e := Garage.essayer(v.plan, LOURDE)
 				if e.refus == "" and e.retire < 0:
 					v.plan.modules.append(e.pose.duplicate())
+	if int(d.get("version", 1)) < 11:
+		_armer_la_raie_et_la_fouine()
 	completer_escadres()
 	return true
+
+## Version 35 : la Raie et la Fouine d'origine reçoivent de quoi se battre. Un dessin modifié par le joueur n'est pas touché.
+func _armer_la_raie_et_la_fouine() -> void:
+	for v: Dictionary in flotte:
+		var canons: Array = v.plan.modules.filter(func(m: Dictionary) -> bool: return Plan.module(m.id).genre == DonneesModule.Genre.CANON)
+		if v.plan.nom == "Raie" and canons.is_empty() or v.plan.nom == "Fouine" and canons.size() == 2 and canons.all(func(m: Dictionary) -> bool: return m.id == "05_laser@3_plume"):
+			var neuf := Plan.charger(Plan.DOSSIER_PLANS + ("u_raie" if v.plan.nom == "Raie" else "s_fouine") + ".json")
+			if v.plan.couleur == neuf.couleur:
+				v.plan.modules = neuf.modules
+				v.organes = {}
 
 ## Versions 14 et 19 : la carte de l'espace et celles des planètes ont grandi. On garde tout, sauf ce qui dépendait des anciennes places.
 func _adapter() -> void:

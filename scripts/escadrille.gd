@@ -193,7 +193,7 @@ func ennemi_proche(portee: float) -> Node3D:
 	return mieux
 
 func tirer(d: Drone, sur: Node3D, arme: DonneesArme) -> void:
-	var but := centre(sur) + vitesse(sur) * minf(d.position.distance_to(centre(sur)) / arme.vitesse_projectile, 1.0)
+	var but := Balistique.solution(arme, d.position, centre(sur), vitesse(sur), Vector3.ZERO)
 	var dir := (but - d.position).normalized()
 	if arme.type == DonneesArme.Type.RAYON:
 		effets().rayon(d.position + dir * 8.0, centre(sur), arme.couleur, arme.epaisseur, 0.12)

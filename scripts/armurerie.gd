@@ -61,6 +61,7 @@ static func reglee(id: String) -> DonneesArme:
 	a.portee *= m.portee
 	a.contre_bouclier *= m.contre_bouclier
 	a.contre_coque *= m.contre_coque
+	a.penetration *= m.penetration
 	a.zone = maxf(a.zone, m.zone) if a.zone <= 0.0 else a.zone + m.zone * 0.6
 	a.perce += m.perce
 	a.brulure += m.brulure

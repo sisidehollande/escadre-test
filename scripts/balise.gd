@@ -12,19 +12,19 @@ var _t := 0.0
 var _large := 1.0
 
 ## haut : longueur de la colonne de lumière. taille : grosseur de la lampe.
-func installer(haut: float, taille: float) -> void:
+func installer(haut: float, taille: float, couleur := COULEUR) -> void:
 	_large = taille
 	_mat = StandardMaterial3D.new()
 	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat.albedo_color = Color(COULEUR, 0.35)
+	_mat.albedo_color = Color(couleur, 0.35)
 	_colonne = _boite(Vector3(taille * 0.35, haut, taille * 0.35), _mat)
 	_colonne.position.y = haut * 0.5
 	var plein := StandardMaterial3D.new()
 	plein.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	plein.albedo_color = COULEUR
+	plein.albedo_color = couleur
 	_lampe = _boite(Vector3.ONE * taille, plein)
 	_lampe.rotation = Vector3(PI / 4.0, 0, PI / 4.0)
 

@@ -28,3 +28,4 @@ armes_serie = Array[String](["sol_impulsion", "sol_roquettes", "sol_missile_ir"]
 montage = Vector3(0, -0.45, -0.72)
 emplacements = 3
 sonar = 600.0
+blindage = 12.0

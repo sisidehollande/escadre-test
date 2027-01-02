@@ -1040,7 +1040,12 @@ func _fiche_arme(v: VBoxContainer) -> void:
 	g.add_theme_constant_override("v_separation", 1)
 	v.add_child(g)
 	var p := Armurerie.puissance(a)
-	for l in [["Dégâts par seconde", "%d" % roundi(p), p / 60.0], ["Portée", "%d" % int(a.portee), a.portee / 750.0], ["Contre la coque", "x%.1f" % a.contre_coque, a.contre_coque / 2.0], ["Contre le bouclier", "x%.1f" % a.contre_bouclier, a.contre_bouclier / 2.5]]:
+	var lignes := [["Dégâts par seconde", "%d" % roundi(p), p / 60.0], ["Portée", "%d" % int(a.portee), a.portee / 750.0], ["Contre la coque", "x%.1f" % a.contre_coque, a.contre_coque / 2.0], ["Contre le bouclier", "x%.1f" % a.contre_bouclier, a.contre_bouclier / 2.5]]
+	if a.obus != DonneesArme.Obus.AUCUN:
+		lignes.insert(1, ["Pénétration", "%d mm" % roundi(a.penetration), a.penetration / 330.0])
+	if a.type == DonneesArme.Type.PROJECTILE and not a.largage:
+		lignes.insert(2, ["Vitesse de l'obus" if a.obus != DonneesArme.Obus.AUCUN else "Vitesse du tir", "%d m/s" % roundi(a.vitesse_projectile), a.vitesse_projectile / 1300.0])
+	for l in lignes:
 		if _module_vu == "" and l[0] == "Contre le bouclier": # rien n'a de bouclier au sol
 			continue
 		g.add_child(_label(l[0], Jeu.TEXTE_DOUX))

@@ -10,6 +10,8 @@ enum Comportement { MOTARD, TOURELLE, DRONE, BETE, MARCHEUR }
 @export var comportement := Comportement.MOTARD
 @export_file("*.vox") var modele := "res://modeles/hostile_motard.vox"
 @export var coque := 50.0
+## Épaisseur de sa tôle ou de sa carapace, en millimètres. 0 = aucune.
+@export var blindage := 0.0
 @export var vitesse := 150.0
 ## Poids, comparé à une moto (1), quand on le percute.
 @export var masse := 1.0

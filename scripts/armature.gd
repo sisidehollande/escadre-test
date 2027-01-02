@@ -188,7 +188,29 @@ func soucis() -> Array[Organe]:
 		return a.etat() > b.etat() if a.etat() != b.etat() else a.fiche.urgence < b.fiche.urgence)
 	return l
 
+## Une pièce de blindage est-elle encore debout ?
+func blinde() -> bool:
+	return organes.any(func(o: Organe) -> bool: return o.id == "g_blindage" and o.pv > 0.0)
+
 # ------------------------------------------------------------------ dégâts
+## Ce qui dépasse de la coque : même un obus arrêté par la tôle peut l'abîmer.
+const DEHORS := ["a_canon", "3_radar", "5_moteur", "d_aile", "e_outil", "f_radiateur"]
+func effleurer(p: Vector3, dir: Vector3, d: float) -> bool:
+	p = p.clamp(-demi * 0.95, demi * 0.95)
+	dir = dir.normalized()
+	var a := p + dir * _boite(p, dir, Vector3.ZERO, demi).x
+	var o: Organe = null
+	var mieux := maxf(demi.x * 0.5, 6.0)
+	for x in organes:
+		if x.pv > 0.0 and x.id in DEHORS:
+			var t := _boite(a, dir, x.centre, x.demi)
+			if t.y >= maxf(t.x, 0.0) and t.x < mieux:
+				mieux = t.x
+				o = x
+	if o:
+		_toucher(o, d, false)
+	return o != null
+
 func _toucher(o: Organe, d: float, choc: bool) -> void:
 	if o.pv <= 0.0 or d <= 0.0:
 		return

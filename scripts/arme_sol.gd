@@ -23,6 +23,9 @@ var _a_bruler := 0.0
 ## Une arme de mécha est trop grosse pour une moto.
 const TAILLE_SPEEDER := 0.66
 var taille := 1.0
+var chaleur := 0.0            ## tir rapide : à 1, l'arme surchauffe
+var bloquee := false
+var _depuis_tir := 9.0
 var par_coup := 1 ## canons qui tirent ensemble : autant de munitions à chaque coup
 
 func installer(a: DonneesArme, m: Machine, matiere: Material) -> void:
@@ -57,7 +60,15 @@ func charge() -> float:
 func compte() -> int:
 	return machine.chargeurs.compte(arme.nom) if machine.chargeurs else -1
 
+func _tiedir(delta: float) -> void:
+	_depuis_tir += delta
+	if _depuis_tir > Balistique.reglages().delai:
+		chaleur = maxf(chaleur - Balistique.reglages().froid * delta, 0.0)
+	if bloquee and chaleur <= Balistique.reglages().reprise:
+		bloquee = false
+
 func refroidir(delta: float) -> void:
+	_tiedir(delta)
 	_recharge = maxf(_recharge - delta, 0.0)
 	_coups = 0
 	verrou = 0.0
@@ -75,6 +86,7 @@ func actualiser(delta: float) -> void:
 	if s == null or s.en_transit:
 		return
 	_recharge = maxf(_recharge - delta, 0.0)
+	_tiedir(delta)
 	_recul = lerpf(_recul, 0.0, 1.0 - exp(-12.0 * delta))
 	_mesh.position.z = _recul
 	var ici := global_position
@@ -121,7 +133,7 @@ func actualiser(delta: float) -> void:
 		_recharge = 0.8
 		if machine.conduit:
 			Sons.jouer("refus", 0.5)
-	elif gachette and _recharge <= 0.0 and -global_basis.z.dot(d) > 0.94 and (not machine is Char or machine.aligne(d)):
+	elif gachette and _recharge <= 0.0 and not bloquee and -global_basis.z.dot(d) > 0.94 and (not machine is Char or machine.aligne(d)):
 		_recharge = arme.cadence
 		_coups = arme.rafale
 		_tirer(s, point)
@@ -236,6 +248,13 @@ func _tirer(s: Surface, point: Vector3) -> void:
 			s.message.emit("%s : plus de munitions" % arme.nom, Jeu.ENNEMI)
 	_coups -= 1
 	_entre = 0.12
+	if arme.echauffe > 0.0:
+		_depuis_tir = 0.0
+		chaleur = minf(chaleur + arme.echauffe, 1.0)
+		if chaleur >= 1.0 and not bloquee:
+			bloquee = true
+			if machine.conduit:
+				Sons.jouer("refus", 0.5)
 	_recul = clampf(arme.degats * arme.plombs * 0.12, 0.6, 4.0)
 	var dir := (point - global_position).normalized()
 	var bouche := global_position + dir * bouche_a()

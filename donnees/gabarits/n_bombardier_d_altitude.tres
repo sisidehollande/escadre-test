@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 nom = "Bombardier d'altitude"
-description = "Une aile pleine de bombes, pour raser une base. Aucun canon : il se fait escorter."
+description = "Une aile pleine de bombes, pour raser une base. Quatre petites tourelles le défendent, pas plus : mieux vaut une escorte."
 largeur = 88
 longueur = 52
 echelle = 1.2
